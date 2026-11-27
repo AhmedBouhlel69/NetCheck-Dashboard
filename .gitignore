@@ -1,0 +1,15 @@
+# personal data: usage history, saved router password (DPAPI), applied tweaks, logs
+data/
+*.db
+*.cred
+*.log
+optimizations.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# local backups and per-machine settings
+.backup/
+.claude/settings.local.json

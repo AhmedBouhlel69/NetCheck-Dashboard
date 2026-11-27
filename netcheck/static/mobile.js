@@ -1,0 +1,173 @@
+// NetCheck mobile link (5G NSA): live 4G anchor + 5G leg readings, SINR timeline, link events,
+// latency/loss by radio state, and placement mode. Uses helpers from index.html and timeChart from insights.js.
+(() => {
+const pad2 = n => String(n).padStart(2, "0");
+const parseT = s => { const [d, t] = s.split(" "); const [y, m, dd] = d.split("-").map(Number); const [hh, mi] = t.split(":").map(Number); return new Date(y, m - 1, dd, hh, mi); };
+const hm = d => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+const SCALE = {rsrp: [-125, -70], rsrq: [-25, -5], sinr: [-10, 30]};
+const UNIT = {rsrp: "dBm", rsrq: "dB", sinr: "dB"};
+const fmtV = v => v == null ? "–" : (Math.round(v * 10) / 10).toString();
+let D = null, placing = false, placeTimer = null, placeStart = 0, trail = [];
+
+function meter(metric, v, g) {
+  const [lo, hi] = SCALE[metric], p = v == null ? 0 : Math.max(3, Math.min(100, 100 * (v - lo) / (hi - lo)));
+  const col = g === "poor" ? "var(--critical)" : g === "fair" ? "var(--warning)" : "var(--good)";
+  return `<div class="meter-row"><span class="sub">${metric.toUpperCase()}</span><span class="num">${fmtV(v)} ${UNIT[metric]}</span>
+    <div class="meter"><i style="width:${p}%;background:${col}"></i></div><span class="g-${g || ""}" style="font-size:12px">${g || "–"}</span></div>`;
+}
+
+function legBox(title, leg, detail) {
+  if (!leg) return `<div class="leg"><div class="leg-h"><b>${title}</b></div><p class="sub" style="margin:10px 0">Not connected right now.</p></div>`;
+  const g = leg.grades || {};
+  return `<div class="leg"><div class="leg-h"><b>${title}</b><span class="sub">${esc(detail)}</span></div>
+    <div class="leg-big"><span class="big g-${g.sinr || ""}">${fmtV(leg.sinr)} dB</span><span class="sub">SINR (signal vs. interference) · ${g.sinr || "–"}</span></div>
+    ${meter("sinr", leg.sinr, g.sinr)}${meter("rsrp", leg.rsrp, g.rsrp)}${meter("rsrq", leg.rsrq, g.rsrq)}</div>`;
+}
+
+// no PCI: this router's PCI fields rotate between readings of the same cell, so showing them would mislead
+const lteDetail = l => [l.band && `B${l.band}`, l.mhz && `${Math.round(l.mhz)} MHz`, l.cell && `cell ${l.cell}`].filter(Boolean).join(" · ");
+const nrDetail = n => [n.band, n.mhz && `${Math.round(n.mhz)} MHz`].filter(Boolean).join(" · ");
+
+function renderNow() {
+  const r = D?.now;
+  if (!r) {
+    $("#mobNow").innerHTML = `<p class="sub" style="margin:0">${liveState?.router?.logged_in ? (D?.error ? `Couldn't read the radio status: ${esc(D.error)}` : "Waiting for the first reading…")
+      : "Log in to the router (Router card) to see the 4G/5G signal."}</p>`;
+    return;
+  }
+  const st = D.stats || {};
+  $("#mobMeta").textContent = `${r.operator || ""} · ${r.mode || ""} · updated ${ago(r.at)}`;
+  const chips = [
+    `<span class="chip"><span class="dot ${r.endc ? "good" : "warning"}"></span>${r.endc ? "5G paired with 4G (EN-DC)" : "4G only: no 5G leg right now"}</span>`,
+    r.ca && `<span class="chip" data-tip="Carriers in use (4G anchor / 5G leg)">${esc(r.ca)}${r.bandwidth ? ` · ${esc(r.bandwidth.replace("-", " + "))} MHz` : ""}</span>`,
+    r.cqi != null && `<span class="chip" data-tip="Channel quality the modem reports (0–15). Higher lets the tower use faster modulation.">CQI ${r.cqi} / 15</span>`,
+    r.mod_dl && `<span class="chip" data-tip="Modulation in use. QPSK is the slowest and most robust, 256QAM the fastest.">↓ ${esc(r.mod_dl)} · ↑ ${esc(r.mod_ul || "–")}</span>`,
+  ].filter(Boolean).join("");
+  const sline = st.readings ? `Last 24 h: 5G paired <b>${st.paired_pct}%</b> of the time · <b>${st.drops}</b> 5G drop${st.drops === 1 ? "" : "s"} · <b>${st.handovers}</b> cell change${st.handovers === 1 ? "" : "s"} · median SINR 4G ${fmtV(st.lte_sinr)} dB / 5G ${fmtV(st.nr_sinr)} dB` : "";
+  const weak = [r.lte?.grades?.sinr, r.nr?.grades?.sinr].includes("poor");
+  $("#mobNow").innerHTML = `<div class="chips">${chips}</div>
+    <div class="legs">${legBox("4G anchor (LTE)", r.lte, lteDetail(r.lte || {}))}${legBox("5G leg (NR)", r.nr, r.nr ? nrDetail(r.nr) : "")}</div>
+    ${sline ? `<p class="sub" style="margin:0 0 8px">${sline}</p>` : ""}
+    ${weak ? `<p class="note warn" style="margin:0 0 10px">SINR below 0 dB means interference is as strong as the signal: the tower falls back to slow modulation and resends data, which shows up as lag and packet loss.
+      Moving the router often helps more than anything else. Try <b>Placement mode</b> and aim for SINR above 5 dB on both legs.</p>` : ""}`;
+}
+
+function renderChart() {
+  const el = $("#mobChart"); if (!el || !window.timeChart || !D) return;
+  const ser = (D.series || []).map(r => ({...r, t: parseT(r.t)}));
+  const shade = []; let start = null;
+  ser.forEach((r, i) => { const off = r.endc != null && r.endc < 0.5;
+    if (off && !start) start = r.t; if ((!off || i === ser.length - 1) && start) { shade.push({from: start, to: off ? new Date(r.t.getTime() + 120e3) : r.t}); start = null; } });
+  const ev = (D.events || []).filter(e => e.kind !== "5g_back").map(e => ({t: new Date(e.t * 1000), tip: `<b>${hm(new Date(e.t * 1000))}</b><br>${esc(e.text)}`}));
+  $("#mobLegend").innerHTML = `<span class="legend"><span><i style="background:var(--down)"></i>4G anchor</span><span><i style="background:var(--up)"></i>5G leg</span>
+    <span><i style="background:color-mix(in srgb, var(--warning) 35%, transparent)"></i>4G only</span><span><i style="background:var(--critical)"></i>Event</span></span>`;
+  timeChart(el, {
+    x: ser.map(r => r.t), step: 120e3, height: 200, label: "SINR of the 4G anchor and 5G leg over the last 24 hours",
+    series: [{type: "line", color: "var(--down)", values: ser.map(r => r.lte_sinr)}, {type: "line", color: "var(--up)", values: ser.map(r => r.nr_sinr)}],
+    refLine: {v: 0, label: "0 dB: below is poor"}, shade, markers: ev,
+    yFmt: v => `${Math.round(v)} dB`, xFmt: hm,
+    tip: i => { const r = ser[i]; return `<b>${hm(r.t)}</b><br>4G SINR ${fmtV(r.lte_sinr)} dB · RSRP ${fmtV(r.lte_rsrp)} dBm<br>5G SINR ${fmtV(r.nr_sinr)} dB · RSRP ${fmtV(r.nr_rsrp)} dBm` +
+      (r.endc != null && r.endc < 1 ? `<br>5G paired ${Math.round(r.endc * 100)}% of these 2 min` : ""); },
+    empty: "Readings arrive every 15 s while NetCheck is logged in to the router.",
+  });
+}
+
+function renderCompare() {
+  const c = D?.compare || [];
+  $("#mobCompare").innerHTML = c.length ? `<table><thead><tr><th>When the link was…</th><th class="num">Time</th><th class="num">Median ping</th><th class="num">90% under</th><th class="num">Loss</th></tr></thead><tbody>` +
+    c.map(r => `<tr><td>${esc(r.label)}</td><td class="num">${r.share}%</td><td class="num">${r.median == null ? "–" : Math.round(r.median) + " ms"}</td>
+      <td class="num">${r.p90 == null ? "–" : Math.round(r.p90) + " ms"}</td><td class="num">${r.loss.toFixed(1)}%</td></tr>`).join("") + "</tbody></table>" +
+    `<p class="sub" style="margin:8px 0 0">Each 30-s latency sample is matched to the radio reading taken just before it. A state shows up after 10+ minutes in it.</p>`
+    : `<p class="sub" style="margin:8px 0">Compares latency and packet loss between radio states (5G paired vs. 4G only, weak vs. decent SINR) once there are 10+ minutes of each.</p>`;
+}
+
+function renderEvents() {
+  const ev = (D?.events || []).slice().reverse().slice(0, 12);
+  const dot = {"5g_lost": "warning", "5g_back": "good", cell: ""};
+  $("#mobEvents").innerHTML = ev.length ? `<ul class="anoms">${ev.map(e => `<li><span class="dot ${dot[e.kind] ?? ""}"></span><div>${esc(e.text)} <span class="sub">${esc(hm(new Date(e.t * 1000)))}</span></div></li>`).join("")}</ul>`
+    : `<p class="sub" style="margin:8px 0">No 5G drops or cell changes recorded in the last 24 h.</p>`;
+}
+
+// ---------------- placement mode ----------------
+const SPOTS_KEY = "netcheck.spots";
+const spots = () => { try { return JSON.parse(localStorage.getItem(SPOTS_KEY) || "[]"); } catch { return []; } };
+const score = s => ((s.lte_sinr ?? -20) + (s.nr_sinr ?? (s.lte_sinr ?? -20) - 10)) / 2;  // both legs matter in NSA
+
+function spark(key, color) {
+  const pts = trail.filter(p => p[key] != null); if (pts.length < 2) return "";
+  const W = 300, H = 60, vals = pts.map(p => p[key]), lo = Math.min(...vals, -5) - 1, hi = Math.max(...vals, 10) + 1, t0 = pts[0].at, t1 = pts[pts.length - 1].at;
+  const xy = pts.map(p => `${(W * (p.at - t0) / Math.max(t1 - t0, 1)).toFixed(1)},${(H - H * (p[key] - lo) / (hi - lo)).toFixed(1)}`).join(" ");
+  const y0 = H - H * (0 - lo) / (hi - lo);
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none"><line x1="0" x2="${W}" y1="${y0}" y2="${y0}" stroke="var(--line)" stroke-dasharray="4 3"/>
+    <polyline points="${xy}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+function renderPlace(r, err) {
+  const el = $("#mobPlace"), lte = r?.lte || {}, nr = r?.nr || {}, best = spots().slice().sort((a, b) => score(b) - score(a))[0];
+  const big = (label, v, g, rsrp) => `<div><div class="sub">${label}</div><div class="huge g-${g || ""}">${fmtV(v)}<span style="font-size:18px;font-weight:500"> dB</span></div>
+    <div class="sub">SINR ${g || "–"} · RSRP ${fmtV(rsrp)} dBm</div></div>`;
+  const list = spots().sort((a, b) => score(b) - score(a));
+  el.innerHTML = `<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap"><b>Placement mode</b>
+      <span class="chip"><span class="dot ${r?.endc ? "good" : "warning"}"></span>${r ? (r.endc ? "5G paired" : "4G only") : "…"}</span>
+      <span class="sub">${err ? `<span class="err">${esc(err)}</span>` : r ? `live, every 2 s · ${trail.length} readings` : "starting…"}</span>
+      <span style="margin-left:auto;display:flex;gap:8px"><button id="btnSpot" class="primary" ${r ? "" : "disabled"}>Save this spot</button><button id="btnPlaceStop">Stop</button></span></div>
+    <div class="place-legs">${big("4G anchor (LTE)", lte.sinr, lte.grades?.sinr, lte.rsrp)}${big("5G leg (NR)", nr.sinr, nr.grades?.sinr, nr.rsrp)}
+      <div><div class="sub">Last minutes <span class="legend" style="display:inline-flex;margin-left:6px"><span><i style="background:var(--down)"></i>4G</span><span><i style="background:var(--up)"></i>5G</span></span></div>
+        ${spark("lte_sinr", "var(--down)")}${spark("nr_sinr", "var(--up)")}</div></div>
+    <p class="sub" style="margin:10px 0 0">Move the router slowly and wait about 10 s at each spot: the modem averages over a few seconds.
+      SINR matters more than RSRP. Try window sills, higher shelves and the side of the house facing the tower; keep it away from metal, mirrors and the microwave.
+      ${best ? `Best spot so far: <b>${esc(best.name)}</b> (4G ${fmtV(best.lte_sinr)} dB, 5G ${fmtV(best.nr_sinr)} dB).` : ""}</p>
+    ${list.length ? `<table style="margin-top:10px"><thead><tr><th>Spot</th><th class="num">4G SINR</th><th class="num">5G SINR</th><th class="num">4G RSRP</th><th class="num">5G RSRP</th><th class="num">5G paired</th><th></th></tr></thead><tbody>` +
+      list.map((s, i) => `<tr><td>${i === 0 ? "★ " : ""}<b>${esc(s.name)}</b> <span class="sub">${esc(new Date(s.at).toLocaleString([], {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}))}</span></td>
+        <td class="num">${fmtV(s.lte_sinr)} dB</td><td class="num">${fmtV(s.nr_sinr)} dB</td><td class="num">${fmtV(s.lte_rsrp)}</td><td class="num">${fmtV(s.nr_rsrp)}</td>
+        <td class="num">${Math.round(100 * s.endc)}%</td><td class="num"><button data-delspot="${s.at}" style="padding:1px 8px">✕</button></td></tr>`).join("") + "</tbody></table>" : ""}`;
+  $("#btnPlaceStop").onclick = stopPlace;
+  if ($("#btnSpot")) $("#btnSpot").onclick = saveSpot;
+  document.querySelectorAll("[data-delspot]").forEach(b => b.onclick = () => {
+    localStorage.setItem(SPOTS_KEY, JSON.stringify(spots().filter(s => String(s.at) !== b.dataset.delspot))); renderPlace(r); });
+}
+
+function saveSpot() {
+  const recent = trail.slice(-5); if (!recent.length) return;
+  const name = prompt("Name this spot (e.g. living room window):", `Spot ${spots().length + 1}`); if (name === null) return;
+  const avg = k => { const v = recent.map(p => p[k]).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const s = {name: name.trim() || `Spot ${spots().length + 1}`, at: Date.now(), lte_sinr: avg("lte_sinr"), nr_sinr: avg("nr_sinr"),
+    lte_rsrp: avg("lte_rsrp"), nr_rsrp: avg("nr_rsrp"), endc: recent.filter(p => p.endc).length / recent.length};
+  localStorage.setItem(SPOTS_KEY, JSON.stringify(spots().concat([s]).slice(-30)));
+  renderPlace(trail.length ? lastLive : null);
+}
+
+let lastLive = null;
+async function tickPlace() {
+  if (!placing) return;
+  if (Date.now() - placeStart > 15 * 60e3) { stopPlace(); return; }  // don't keep polling if it was forgotten open
+  try {
+    const r = await api("/api/radio/live"); lastLive = r;
+    if (!trail.length || trail[trail.length - 1].at !== r.at)
+      trail.push({at: r.at, lte_sinr: r.lte?.sinr, nr_sinr: r.nr?.sinr, lte_rsrp: r.lte?.rsrp, nr_rsrp: r.nr?.rsrp, endc: r.endc});
+    trail = trail.filter(p => p.at >= r.at - 300);
+    renderPlace(r);
+  } catch (e) { renderPlace(lastLive, e.message); }
+  placeTimer = setTimeout(tickPlace, 2000);
+}
+function startPlace() {
+  placing = true; placeStart = Date.now(); trail = [];
+  $("#mobPlace").style.display = ""; $("#btnPlace").textContent = "Stop placement mode";
+  renderPlace(null); tickPlace();
+}
+function stopPlace() {
+  placing = false; clearTimeout(placeTimer);
+  $("#mobPlace").style.display = "none"; $("#btnPlace").textContent = "Placement mode";
+}
+$("#btnPlace").onclick = () => placing ? stopPlace() : startPlace();
+
+// ---------------- load ----------------
+async function load() {
+  try { D = await api("/api/radio"); renderNow(); renderChart(); renderCompare(); renderEvents(); }
+  catch (e) { $("#mobMeta").textContent = "couldn't load: " + e.message; }
+}
+let lastW = 0, rt;
+new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w === lastW) return; lastW = w;
+  clearTimeout(rt); rt = setTimeout(renderChart, 120); }).observe($("#mobCard"));
+load(); setTimeout(load, 8000); setInterval(load, 30000);
+})();

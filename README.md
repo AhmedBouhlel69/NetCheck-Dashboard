@@ -1,0 +1,105 @@
+# NetCheck
+
+Local dashboard for your internet connection and every device on your Wi-Fi, including how much data each one uses.
+
+Start it with **`NetCheck.bat`**. It opens http://127.0.0.1:8765, and if NetCheck is already running it just opens the page.
+History only builds while NetCheck runs, so the best setup is the background mode:
+- **`netcheck_service.pyw`** runs NetCheck without a window (log: `data/netcheck.log`).
+- **NetCheck app card > “Start NetCheck when I log in”** creates a scheduled task that starts it hidden at every logon. It runs as you, without admin rights.
+- **“Quit NetCheck”** on the same card stops it.
+
+## Phone view
+Turn it on in the NetCheck app card. Windows asks once for admin permission to let devices on your Wi-Fi reach port 8766. Then open the address shown (for example `http://192.168.1.50:8766/m`) on your phone and enter the 6-digit PIN.
+- The phone page shows internet status, both signal legs with **placement mode** (handy while you walk around with the router), today's usage and alerts. “Full dashboard” opens the whole page.
+- Phones can look and run the connection check. Everything that changes something (Optimize, router login, settings) only works on the PC.
+- Phone view closes by itself whenever this PC is on a different network. A new PIN logs out every phone, and turning it off removes the firewall rule.
+
+## What it shows
+- **Internet connection**: latency, jitter and packet loss to the router and to the internet; DNS speed; public IP and provider; an optional speed test with a data cap.
+- **Router** (after logging in with the router's admin account): total data used today and since the router started, live whole-network speed, WAN/4G link details.
+- **Devices**: every device on the LAN with name, maker, type, IP/MAC, open ports, live speed, data used today and in total, and a 24-hour chart per device (click a row). Devices can be renamed.
+
+## Mobile link (5G NSA)
+Your line is 5G NSA: a 4G anchor (band 20, 800 MHz) plus a 5G leg (n3, 1810 MHz). The router labels it "4G". NetCheck reads the router's own status endpoint every 15 s and shows:
+- each leg's SINR, RSRP and RSRQ with grades, whether the 5G leg is paired (EN-DC), CQI, modulation and bandwidth;
+- a 24-hour SINR chart, with periods of "4G only" shaded and events marked (5G leg dropped, 4G anchor changed cell);
+- latency and packet loss compared between radio states (5G paired vs. 4G only, SINR above vs. below 0 dB);
+- **Placement mode:** live readings every 2 s while you move the router. "Save this spot" averages the last 5 readings, and saved spots are ranked by SINR.
+
+SINR is the number to optimize: below 0 dB, interference is as strong as the signal, so the tower uses slow modulation and resends data.
+
+## Reliability & alerts
+- **Outage log.** "Internet down" is recorded only when 1.1.1.1, 8.8.8.8 and an HTTPS check all fail while the router still answers. "PC lost the router" and "bad connection" (90 s+ of ≥50% loss or >400 ms) are logged separately. During an outage NetCheck samples every ~10 s, so start and end times are accurate.
+- **Uptime %** over 24 h, 7 days and 30 days. Time NetCheck wasn't running, and time this PC was off the Wi-Fi, don't count.
+- **Speed test history.** Every test is saved. Optional scheduled small tests, off by default, with the monthly data cost shown. They're skipped during outages and once the data plan is 90% used.
+- **CSV exports** of outages and speed tests, ready to send to your ISP.
+- **Windows notifications** for: internet down and back up, data plan at 80/95/100%, a new device on the Wi-Fi, a device using far more than usual, and optionally long stretches of bad connection. Each type can be turned on or off. Every alert is also listed in the page.
+- **Router responsiveness chart.** The connection-table read is the expensive call, so NetCheck slows it down (up to every 60 s) when the router answers slowly and speeds back up when it recovers. The cheap whole-network counters stay on every 5 s.
+- **Automatic recovery (off by default).** Restarts the router after 5–30 minutes of "Internet down" while the router still answers. Once per outage, at most every 2 hours, and logged and notified.
+- **Router session recovery.** If the router forgets NetCheck's login, NetCheck logs in again by itself, with a backoff. It stops if the router rejects the saved password. If the router is unreachable at startup, it keeps retrying in the background.
+
+See `ROADMAP.md` for what's next (5G NSA signal monitor, QoS throttling, Wi-Fi channel advisor).
+
+## Optimize
+**Analyze** runs read-only checks and ranks what to fix:
+- **4G link quality**: latency, jitter and loss, with router placement tips.
+- **Latency under load (bufferbloat)**: how much your ping rises while the line is busy. This is opt-in because it uses about 40 MB.
+- **Metered connection**: whether Windows treats your 4G Wi-Fi as unlimited, plus how much Windows Update downloaded this month.
+- **DNS**: benchmarks your current DNS, the router's upstream, Cloudflare, Google, Quad9 and AdGuard.
+- **Packet size (MTU)**: path MTU test.
+- **Windows TCP settings**: auto-tuning and receive-side scaling.
+- **Wi-Fi adapter**: preferred band, roaming aggressiveness, transmit power.
+- **Router health**: RAM, connection table, uptime.
+- **Biggest data users** and **apps online on this PC**.
+- **Big downloads**: the Windows Update (Delivery Optimization) cap and Steam's own download limit. Windows can only slow uploads, so download limits are set per app. If Windows Update has no cap, there's a one-click cap sized to keep the extra lag around 30 ms.
+- **Upload cap for this PC**: a Windows QoS policy at 80% of your measured upload speed, so a big upload from this PC can't fill the line. Needs a speed test first.
+- **Wi-Fi bands and channels**: how traffic splits between 2.4 and 5 GHz, and the quietest channels from this PC's scan of nearby networks. The scan needs Windows Location on. NetCheck never asks the router to scan, because that stalls this router.
+- **Carrier NAT**: why port forwarding can't work on your line, and what to use instead.
+
+Fixes are one click. Windows changes show a UAC prompt that you approve, and every change keeps its previous value in `data/optimizations.json`, so **Undo** restores it. The router restart asks for confirmation first.
+
+## Insights & predictions (statistics + ML)
+NetCheck samples latency, packet loss and whole-network throughput every 30 s (`quality` table). It also records hourly usage per device. Models retrain in the background every 5 minutes, and each one shows its status, how much training data it has and its accuracy in the **Models** table:
+
+| Model | Method | Needs |
+|---|---|---|
+| Usage forecaster (next 24 h, end of billing period, data-plan run-out date) | Gradient boosting, quantile loss (10/50/90%), calendar and lag features. Until it has 48 h of history it uses the router's own average since boot. | 48 h |
+| Latency anomaly detector (outages, loss bursts, spikes) | IsolationForest on latency, jitter, loss, the Wi-Fi hop and hour of day | 1 h (120 samples) |
+| Load → latency (how much each Mb/s of traffic raises ping) | Huber robust regression | 60 samples incl. busy moments |
+| Best hours to game or call | Latency distribution per hour of day | 6 hours of the day covered |
+| Usage anomalies per device | Robust z-score against the same hour on other days | 24 h per device |
+| Device behavior groups | KMeans on usage-pattern features | 4 devices with 3+ h |
+
+Charts: hourly usage with the forecast band, latency and throughput timelines with incident markers, a 7-day day × hour heatmap, latency by hour of day, load-vs-latency scatter with the regression line, and device share (24 h / 7 days). Every chart has hover tooltips. Set your monthly data plan and billing day in the section header to get run-out predictions.
+
+The models were checked on synthetic history with known answers:
+- learned lag per Mb/s: 6.55 ms vs 6.0 ms true (R² 0.91);
+- planted 4-minute outage and planted camera spike: both detected;
+- peak hour and best/worst hours: correct;
+- 24 h forecast: within about 10%.
+
+`NETCHECK_DATA=<folder>` runs NetCheck on a different data folder (useful for demos).
+
+## How per-device data is measured
+A PC on Wi-Fi can't see other devices' traffic, so NetCheck reads the router (OpenWrt ubus API):
+1. Per-station Wi-Fi byte counters, if the router's driver provides them (yours doesn't: MediaTek `mtkwifi`).
+2. Otherwise the router's connection table: byte growth of every internet connection, summed per device every 5 s, and capped by what the router's internet link actually carried in the same window. Download/upload is split ~90/10 because the table gives one total per connection.
+
+Checked on this network: an 8 MB test download was credited as 8.82 MB to this PC while the router's link moved 8.81 MB.
+
+## Files
+- `netcheck/server.py`: API and background polling
+- `netcheck/router.py`: router client; the "remember me" password is encrypted with Windows DPAPI in `data/router.cred`
+- `netcheck/usage.py`: usage accounting (SQLite `data/netcheck.db`)
+- `netcheck/history.py`: 30-s quality samples, outage detector and log, uptime, speed-test history, router health, settings
+- `netcheck/lan.py`, `netcheck/appctl.py`, `netcheck_service.pyw`: phone view (PIN, rules, listener), start at logon, quit, background launcher
+- `netcheck/static/phone.html`, `pin.html`: phone page and PIN page
+- `netcheck/wifiscan.py`: parses this PC's Wi-Fi scan and scores channels (2.4 GHz overlap, 5 GHz 80 MHz blocks, DFS)
+- `netcheck/radio.py`: 4G/5G radio readings (parser, band math, grades), link events, radio-state vs. latency analysis
+- `netcheck/notify.py`: Windows notifications (WinRT through Windows PowerShell, nothing to install) and the alert log
+- `netcheck/scanner.py`, `conn.py`, `identify.py`, `dnsmini.py`: discovery and connection tests
+- `netcheck/static/index.html`: the dashboard
+
+External services used: ipinfo.io (public IP), api.macvendors.com (only the first 3 bytes of a MAC), speed.cloudflare.com (speed test, only when you click it).
+
+Wi-Fi name/signal for this PC needs Windows Location turned on (Settings > Privacy & security > Location).

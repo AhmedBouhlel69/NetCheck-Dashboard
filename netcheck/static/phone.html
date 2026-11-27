@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111110">
+<title>NetCheck</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f4f4f2; --surface: #fcfcfb; --surface-2: #f0efec; --line: #e2e1dc;
+  --text: #0b0b0b; --text-2: #52514e; --muted: #85847f; --track: #e8e7e2;
+  --down: #2a78d6; --up: #eb6834; --good: #0ca30c; --warning: #fab219; --critical: #d03b3b; --accent: #2a78d6;
+}
+@media (prefers-color-scheme: dark) {
+  :root { color-scheme: dark; --bg: #111110; --surface: #1a1a19; --surface-2: #232321; --line: #2f2f2c;
+    --text: #f0efec; --text-2: #c3c2b7; --muted: #8b8a83; --track: #2c2c29; --down: #3987e5; --up: #d95926; --accent: #3987e5; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, "Segoe UI", sans-serif;
+  padding: max(12px, env(safe-area-inset-top)) 12px 40px; }
+header { display: flex; align-items: center; gap: 10px; margin: 2px 4px 12px; }
+header h1 { font-size: 18px; margin: 0; }
+header .sub { margin-left: auto; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+.card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+.card h2 .r { margin-left: auto; text-transform: none; letter-spacing: 0; }
+.sub { color: var(--muted); font-size: 13px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; display: inline-block; }
+.dot.good { background: var(--good); } .dot.warning { background: var(--warning); } .dot.serious { background: #ec835a; } .dot.critical { background: var(--critical); }
+.status { display: flex; gap: 10px; align-items: center; font-weight: 600; font-size: 16px; }
+.big { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.01em; line-height: 1.1; }
+.huge { font-size: 52px; font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -.02em; line-height: 1; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.leg { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
+.leg .t { font-size: 13px; font-weight: 600; }
+.g-excellent, .g-good { color: var(--good); } .g-fair { color: var(--warning); } .g-poor { color: var(--critical); }
+.chip { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); }
+button { font: inherit; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.kv { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; font-size: 14px; }
+.kv .v { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; font-size: 14px; }
+.list li { display: flex; gap: 8px; } .list .dot { margin-top: 6px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+td, th { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: left; } td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+.note { font-size: 13px; color: var(--text-2); background: var(--surface-2); border-radius: 8px; padding: 8px 10px; margin-top: 10px; }
+a { color: var(--accent); }
+.place { border-color: var(--accent); }
+</style>
+</head>
+<body>
+<header><h1>NetCheck</h1><span class="sub" id="upd"></span></header>
+
+<section class="card"><div class="status"><span class="dot" id="sDot"></span><span id="sText">Loading…</span></div>
+  <div class="sub" id="sSub" style="margin-top:4px"></div></section>
+
+<section class="card" id="sigCard"><h2>Mobile signal · 5G NSA <span class="r"><button class="primary" id="btnPlace">Placement mode</button></span></h2>
+  <div id="sig"><p class="sub">Waiting for the router…</p></div>
+  <div id="place"></div></section>
+
+<section class="card"><h2>Today</h2><div class="kv" id="today"></div></section>
+
+<section class="card"><h2>Recent alerts</h2><ul class="list" id="alerts"></ul></section>
+
+<p class="sub" style="text-align:center"><a href="/">Full dashboard</a> · <a href="#" id="logout">Log out this phone</a></p>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const fmtB = b => { if (b == null) return "–"; const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0; b = +b; while (b >= 1000 && i < 4) { b /= 1000; i++; } return (b >= 100 || i === 0 ? b.toFixed(0) : b.toFixed(1)) + " " + u[i]; };
+const fmtRate = bps => bps == null ? "–" : (bps * 8 >= 1e6 ? (bps * 8 / 1e6).toFixed(1) + " Mb/s" : Math.round(bps * 8 / 1e3) + " kb/s");
+const fmtDur = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} h ${m} min` : m ? `${m} min` : `${s} s`; };
+const v1 = v => v == null ? "–" : (Math.round(v * 10) / 10).toString();
+const api = async (path, opts = {}) => { const r = await fetch(path, {headers: {"Content-Type": "application/json"}, ...opts});
+  if (r.status === 401) { location.href = "/m"; throw new Error("PIN needed"); }
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.detail || r.statusText); return j; };
+
+let S = null, placing = false, trail = [], lastLive = null, timer = null, placeStart = 0;
+
+function legHtml(name, leg, detail) {
+  if (!leg) return `<div class="leg"><div class="t">${name}</div><div class="sub" style="margin-top:8px">not connected</div></div>`;
+  const g = leg.grades || {};
+  return `<div class="leg"><div class="t">${name}</div><div class="sub">${esc(detail)}</div>
+    <div class="big g-${g.sinr || ""}" style="margin-top:6px">${v1(leg.sinr)}<span style="font-size:14px"> dB</span></div>
+    <div class="sub">SINR ${g.sinr || "–"} · RSRP ${v1(leg.rsrp)} dBm</div></div>`;
+}
+
+function render() {
+  if (!S) return;
+  const q = S.quality, inc = S.incident, r = S.radio;
+  $("#upd").textContent = new Date(S.at * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", second: "2-digit"});
+  if (inc) { $("#sDot").className = "dot critical"; $("#sText").textContent = inc.label; $("#sSub").textContent = `for ${fmtDur(inc.duration_s)} so far`; }
+  else if (q) {
+    const lvl = q.loss >= 50 || (q.rtt ?? 999) > 200 ? "serious" : q.loss > 0 || (q.rtt ?? 0) > 80 ? "warning" : "good";
+    $("#sDot").className = "dot " + lvl;
+    $("#sText").textContent = q.rtt == null ? "No reply from the internet" : `Internet ${lvl === "good" ? "OK" : lvl === "warning" ? "unstable" : "poor"} · ${Math.round(q.rtt)} ms`;
+    const u = S.uptime24;
+    $("#sSub").textContent = `${q.loss ? Math.round(q.loss) + "% loss · " : ""}Wi-Fi to router ${q.rtt_gw == null ? "–" : Math.round(q.rtt_gw) + " ms"}` +
+      (u && u.pct != null ? ` · uptime 24 h ${u.pct}%` : "");
+  }
+  if (!placing) {
+    $("#sig").innerHTML = r ? `<div class="row" style="margin-bottom:10px"><span class="chip"><span class="dot ${r.endc ? "good" : "warning"}"></span>${r.endc ? "5G paired" : "4G only"}</span>
+        ${r.ca ? `<span class="chip">${esc(r.ca)}</span>` : ""}${r.cqi != null ? `<span class="chip">CQI ${r.cqi}</span>` : ""}</div>
+      <div class="two">${legHtml("4G anchor", r.lte, r.lte?.band ? `B${r.lte.band}` : "")}${legHtml("5G leg", r.nr, r.nr?.band || "")}</div>` +
+      ([r.lte?.grades?.sinr, r.nr?.grades?.sinr].includes("poor") ? `<p class="note">SINR below 0 dB causes lag and packet loss. Try <b>Placement mode</b> while you move the router; aim for 5 dB or more on both.</p>` : "")
+      : `<p class="sub">${S.router?.logged_in ? "Waiting for the first radio reading…" : "NetCheck isn't logged in to the router."}</p>`;
+  }
+  const t = S.today || {}, mo = S.month;
+  const rows = [["Used today (whole network)", fmtB((t.today_down || 0) + (t.today_up || 0))],
+    ["Network speed now", `↓ ${fmtRate(S.wan_rate?.down_bps)} · ↑ ${fmtRate(S.wan_rate?.up_bps)}`],
+    ["Devices online", S.devices_online]];
+  if (mo && mo.quota_gb) rows.push(["Data plan left", fmtB(Math.max(mo.quota_left || 0, 0))], ["Runs out", mo.quota_date || `not before ${mo.period_end}`]);
+  else if (mo) rows.push(["This billing period", fmtB(mo.used)]);
+  $("#today").innerHTML = rows.map(([k, v]) => `<span>${esc(k)}</span><span class="v">${esc(v)}</span>`).join("");
+  const al = S.alerts || [];
+  const dot = {outage: "critical", degraded: "warning", quota: "warning", usage_spike: "serious"};
+  $("#alerts").innerHTML = al.length ? al.map(a => `<li><span class="dot ${dot[a.category] || ""}"></span><div><b>${esc(a.title)}</b>
+      <div class="sub">${esc(a.body)}</div></div></li>`).join("") : `<li class="sub">No alerts.</li>`;
+}
+
+// ---------- placement mode (readings every 2 s, spots saved on this phone) ----------
+const KEY = "netcheck.spots";
+const spots = () => { try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch { return []; } };
+const score = s => ((s.lte_sinr ?? -20) + (s.nr_sinr ?? (s.lte_sinr ?? -20) - 10)) / 2;
+
+function renderPlace(err) {
+  const r = lastLive, lte = r?.lte || {}, nr = r?.nr || {};
+  const big = (name, v, g, rsrp) => `<div class="leg"><div class="t">${name} SINR</div><div class="huge g-${g || ""}">${v1(v)}</div><div class="sub">${g || "–"} · RSRP ${v1(rsrp)} dBm</div></div>`;
+  const list = spots().sort((a, b) => score(b) - score(a));
+  $("#sig").innerHTML = `<div class="row" style="margin-bottom:10px"><span class="chip"><span class="dot ${r?.endc ? "good" : "warning"}"></span>${r ? (r.endc ? "5G paired" : "4G only") : "…"}</span>
+      <span class="sub">${err ? `<span style="color:var(--critical)">${esc(err)}</span>` : `live · ${trail.length} readings`}</span></div>
+    <div class="two">${big("4G", lte.sinr, lte.grades?.sinr, lte.rsrp)}${big("5G", nr.sinr, nr.grades?.sinr, nr.rsrp)}</div>
+    <div class="row" style="margin-top:10px"><button class="primary" id="btnSpot" ${r ? "" : "disabled"}>Save this spot</button><button id="btnStop">Stop</button></div>
+    <p class="note">Move the router slowly and wait ~10 s at each spot. SINR matters most. Try window sills, higher shelves, the side facing the tower.</p>
+    ${list.length ? `<table><tr><th>Spot</th><th class="n">4G</th><th class="n">5G</th><th></th></tr>${list.map((s, i) => `<tr><td>${i === 0 ? "★ " : ""}${esc(s.name)}</td>
+      <td class="n">${v1(s.lte_sinr)}</td><td class="n">${v1(s.nr_sinr)}</td><td class="n"><button data-del="${s.at}" style="padding:2px 8px">✕</button></td></tr>`).join("")}</table>` : ""}`;
+  $("#btnStop").onclick = stopPlace;
+  $("#btnSpot").onclick = () => {
+    const recent = trail.slice(-5); if (!recent.length) return;
+    const name = prompt("Name this spot:", `Spot ${spots().length + 1}`); if (name === null) return;
+    const avg = k => { const v = recent.map(p => p[k]).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+    localStorage.setItem(KEY, JSON.stringify(spots().concat([{name: name.trim() || "Spot", at: Date.now(), lte_sinr: avg("lte"), nr_sinr: avg("nr")}]).slice(-30)));
+    renderPlace();
+  };
+  document.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { localStorage.setItem(KEY, JSON.stringify(spots().filter(s => String(s.at) !== b.dataset.del))); renderPlace(); });
+}
+async function tick() {
+  if (!placing) return;
+  if (Date.now() - placeStart > 15 * 60e3) return stopPlace();
+  try {
+    lastLive = await api("/api/radio/live");
+    if (!trail.length || trail[trail.length - 1].at !== lastLive.at) trail.push({at: lastLive.at, lte: lastLive.lte?.sinr, nr: lastLive.nr?.sinr});
+    trail = trail.slice(-150); renderPlace();
+  } catch (e) { renderPlace(e.message); }
+  timer = setTimeout(tick, 2000);
+}
+function startPlace() { placing = true; placeStart = Date.now(); trail = []; $("#btnPlace").textContent = "Stop"; $("#sigCard").classList.add("place"); renderPlace(); tick(); }
+function stopPlace() { placing = false; clearTimeout(timer); $("#btnPlace").textContent = "Placement mode"; $("#sigCard").classList.remove("place"); render(); }
+$("#btnPlace").onclick = () => placing ? stopPlace() : startPlace();
+
+$("#logout").onclick = async e => { e.preventDefault(); await fetch("/api/lan/logout", {method: "POST"}); location.href = "/m"; };
+
+async function load() { try { S = await api("/api/summary"); render(); } catch (e) { $("#sText").textContent = "Can't reach NetCheck (" + e.message + ")"; } }
+load(); setInterval(load, 5000);
+</script>
+</body>
+</html>

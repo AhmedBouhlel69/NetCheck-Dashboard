@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetCheck</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f4f4f2; --surface: #fcfcfb; --surface-2: #f0efec; --line: #e2e1dc;
+  --text: #0b0b0b; --text-2: #52514e; --muted: #85847f;
+  --down: #2a78d6; --up: #eb6834; --track: #e8e7e2;
+  --good: #0ca30c; --warning: #fab219; --serious: #ec835a; --critical: #d03b3b;
+  --accent: #2a78d6;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #111110; --surface: #1a1a19; --surface-2: #232321; --line: #2f2f2c;
+    --text: #f0efec; --text-2: #c3c2b7; --muted: #8b8a83;
+    --down: #3987e5; --up: #d95926; --track: #2c2c29; --accent: #3987e5;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, "Segoe UI", sans-serif; }
+header { display: flex; align-items: center; gap: 16px; padding: 14px 24px; background: var(--surface);
+  border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; flex-wrap: wrap; }
+header h1 { font-size: 18px; margin: 0; font-weight: 650; letter-spacing: -.01em; }
+.livebar { display: flex; gap: 22px; margin-left: auto; flex-wrap: wrap; }
+.livebar .k { color: var(--muted); font-size: 12px; }
+.livebar .v { font-variant-numeric: tabular-nums; font-weight: 600; }
+main { padding: 20px 24px 60px; max-width: 1400px; margin: 0 auto; display: grid; gap: 18px;
+  grid-template-columns: repeat(12, 1fr); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; min-width: 0; }
+.span-7 { grid-column: span 7; } .span-5 { grid-column: span 5; } .span-12 { grid-column: span 12; }
+@media (max-width: 1000px) { .span-7, .span-5 { grid-column: span 12; } }
+.card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); margin: 0 0 12px;
+  display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.card h2 .right { margin-left: auto; display: flex; gap: 8px; text-transform: none; letter-spacing: 0; }
+button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface-2);
+  color: var(--text); cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button:disabled { opacity: .55; cursor: progress; }
+input, select { font: inherit; padding: 6px 9px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface);
+  color: var(--text); }
+.verdict { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; background: var(--surface-2);
+  margin-bottom: 14px; font-weight: 550; }
+.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--muted); }
+.dot.good { background: var(--good); } .dot.warning { background: var(--warning); }
+.dot.serious { background: var(--serious); } .dot.critical { background: var(--critical); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 22px; }
+@media (max-width: 700px) { .grid2 { grid-template-columns: 1fr; } }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; font-size: 13px; }
+.kv .k { color: var(--muted); }
+.kv .v { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+h3 { font-size: 12px; color: var(--text-2); margin: 0 0 6px; font-weight: 600; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line);
+  white-space: nowrap; cursor: default; }
+th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+th.sortable { cursor: pointer; } th.sortable:hover { color: var(--text); }
+td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+tr.dev:hover td { background: var(--surface-2); cursor: pointer; }
+tr.offline td { color: var(--muted); }
+.name { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.name .ico { width: 26px; height: 26px; border-radius: 6px; background: var(--surface-2); display: grid; place-items: center;
+  font-size: 14px; flex: none; }
+.sub { color: var(--muted); font-size: 12px; font-weight: 400; }
+.tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--surface-2); color: var(--text-2);
+  margin-right: 4px; }
+.bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--track); min-width: 90px; gap: 2px; }
+.bar span { display: block; height: 100%; }
+.bar .d { background: var(--down); border-radius: 4px 0 0 4px; } .bar .u { background: var(--up); border-radius: 0 4px 4px 0; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-2); align-items: center; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.note { font-size: 12px; color: var(--text-2); background: var(--surface-2); border-radius: 8px; padding: 10px 12px; margin: 10px 0 0; }
+.note.warn { border-left: 3px solid var(--warning); }
+.err { color: var(--critical); font-size: 13px; }
+form.login { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+form.login label { font-size: 12px; color: var(--muted); display: grid; gap: 3px; }
+form.login .full { grid-column: span 2; }
+.sig { font-variant-numeric: tabular-nums; }
+.details td { background: var(--surface-2); }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: 170px; overflow: visible; }
+.tip { position: fixed; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+  padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.15); display: none; z-index: 20; white-space: nowrap; }
+.big { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.stat { display: grid; gap: 2px; }
+.stats { display: flex; gap: 28px; flex-wrap: wrap; margin-bottom: 12px; }
+.spin::after { content: ""; display: inline-block; width: 10px; height: 10px; border: 2px solid currentColor; border-right-color: transparent;
+  border-radius: 50%; animation: s .8s linear infinite; margin-left: 6px; vertical-align: -1px; }
+.opt { border-top: 1px solid var(--line); }
+.opt-row { display: grid; grid-template-columns: 110px 1fr auto; gap: 14px; padding: 12px 4px; border-bottom: 1px solid var(--line); align-items: start; }
+.opt-row .st { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--text-2); padding-top: 2px; }
+.opt-row .t { font-weight: 600; }
+.opt-row ul { margin: 6px 0 0; padding-left: 18px; color: var(--text-2); font-size: 13px; }
+.opt-row ul li { margin: 2px 0; }
+.opt-row .act { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 170px; }
+.opt-row .act .sub { text-align: right; max-width: 220px; }
+.ok-msg { color: var(--good); font-size: 12px; } 
+@media (max-width: 700px) { .opt-row { grid-template-columns: 1fr; } .opt-row .act { align-items: flex-start; } }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.tile { background: var(--surface-2); border-radius: 8px; padding: 10px 12px; display: grid; gap: 2px; }
+.tile .big { font-size: 22px; }
+.ins-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.ins-grid .panel { min-width: 0; border-top: 1px solid var(--line); padding-top: 12px; }
+.ins-grid .panel.wide { grid-column: span 2; }
+@media (max-width: 1000px) { .ins-grid { grid-template-columns: 1fr; } .ins-grid .panel.wide { grid-column: span 1; } }
+.panel h3 { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 13px; color: var(--text); }
+.panel h3 .legend, .panel h3 .sub { font-weight: 400; }
+.chart svg .grid { stroke: var(--line); stroke-width: 1; }
+.chart svg .baseline { stroke: var(--muted); stroke-width: 1; }
+.chart svg .axis { font-size: 11px; fill: var(--muted); }
+.chart svg .divider { stroke: var(--text-2); stroke-width: 1; stroke-dasharray: 2 3; }
+.chart svg .ref { stroke: var(--critical); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.chart svg .incident { stroke: var(--critical); stroke-width: 1; opacity: .5; }
+.chart svg .incident-mark { fill: var(--critical); }
+#insights .chart svg { width: auto; height: auto; max-width: 100%; }
+.empty { margin: 30px 0; text-align: center; }
+.hm { display: grid; grid-template-columns: 52px repeat(24, 1fr); gap: 2px; font-size: 11px; }
+.hm-h { color: var(--muted); text-align: left; } .hm-d { color: var(--muted); align-self: center; }
+.hm-c { height: 20px; border-radius: 3px; }
+.hm-c.na { background: repeating-linear-gradient(45deg, var(--surface-2) 0 3px, transparent 3px 6px); }
+.hm-scale { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.hm-scale i { width: 80px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, color-mix(in srgb, var(--down) 8%, var(--surface)), var(--down)); }
+.share-row { display: grid; grid-template-columns: 150px 1fr 110px; gap: 10px; align-items: center; padding: 5px 0; font-size: 13px; }
+.share-row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.share-row .num { text-align: right; font-variant-numeric: tabular-nums; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; margin-left: auto; }
+.seg button { border: 0; border-radius: 0; padding: 2px 10px; font-size: 12px; background: transparent; }
+.seg button.on { background: var(--surface-2); font-weight: 600; }
+.anoms { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; }
+.anoms li { display: flex; gap: 8px; align-items: flex-start; } .anoms .dot { margin-top: 5px; }
+#relCard .chart svg, #mobCard .chart svg { width: auto; height: auto; max-width: 100%; }
+.legs { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 12px; }
+@media (max-width: 800px) { .legs { grid-template-columns: 1fr; } }
+.leg { background: var(--surface-2); border-radius: 8px; padding: 12px 14px; }
+.leg-h { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.leg-big { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 8px; }
+.meter-row { display: grid; grid-template-columns: 46px 86px 1fr 64px; gap: 8px; align-items: center; font-size: 13px; padding: 2px 0; }
+.meter-row .num { text-align: right; font-variant-numeric: tabular-nums; }
+.meter { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: 3px; }
+.g-excellent, .g-good { color: var(--good); } .g-fair { color: var(--warning); } .g-poor { color: var(--critical); }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.chip { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; padding: 3px 9px; border-radius: 999px;
+  background: var(--surface-2); color: var(--text-2); }
+.place { border: 1px solid var(--accent); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; }
+.place .huge { font-size: 46px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; line-height: 1.05; }
+.place-legs { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .place-legs { grid-template-columns: 1fr 1fr; } }
+a.btnlink { font-size: 13px; font-weight: 400; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--text); text-decoration: none; white-space: nowrap; }
+a.btnlink:hover { border-color: var(--muted); }
+.spd-row { display: grid; grid-template-columns: 165px 1fr 70px 64px 56px; gap: 10px; align-items: center; padding: 5px 0;
+  font-size: 13px; border-bottom: 1px solid var(--line); }
+.spd-row .num { text-align: right; font-variant-numeric: tabular-nums; }
+.toggles { display: grid; gap: 6px; font-size: 13px; }
+.toggles label { display: flex; gap: 8px; align-items: center; }
+.alerts { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; max-height: 260px; overflow-y: auto; }
+.alerts li { display: flex; gap: 8px; align-items: flex-start; } .alerts .dot { margin-top: 5px; }
+form.plan { display: flex; gap: 6px; align-items: center; }
+form.plan input { width: 64px; padding: 3px 6px; }
+@keyframes s { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>NetCheck</h1>
+  <span id="hdrStatus" class="sub"></span>
+  <div class="livebar">
+    <div><div class="k">This PC now</div><div class="v" id="pcRate">–</div></div>
+    <div><div class="k">Whole network now (router)</div><div class="v" id="wanRate">log in to router</div></div>
+  </div>
+</header>
+
+<main>
+  <!-- CONNECTION -->
+  <section class="card span-7">
+    <h2>Internet connection <span class="right"><button id="btnTest" class="primary">Run check</button></span></h2>
+    <div class="verdict"><span class="dot" id="vDot"></span><span id="vText">Running first check…</span></div>
+    <div class="grid2">
+      <div>
+        <h3>Latency (10 pings each)</h3>
+        <table id="pingTbl"><thead><tr><th>Target</th><th class="num">Avg</th><th class="num">Jitter</th><th class="num">Min/Max</th><th class="num">Loss</th></tr></thead><tbody></tbody></table>
+        <h3 style="margin-top:14px">DNS lookup time</h3>
+        <table id="dnsTbl"><tbody></tbody></table>
+      </div>
+      <div>
+        <h3>Public address</h3>
+        <div class="kv" id="pubKv"></div>
+        <h3 style="margin-top:14px">Your Wi-Fi link</h3>
+        <div class="kv" id="wifiKv"></div>
+      </div>
+    </div>
+    <div style="margin-top:16px; display:flex; align-items:center; gap:10px; flex-wrap:wrap">
+      <button id="btnSpeed">Speed test</button>
+      <label class="sub">data cap
+        <select id="speedCap"><option value="15,5">~20 MB</option><option value="40,10" selected>~50 MB</option><option value="150,30">~180 MB</option></select>
+      </label>
+      <span id="speedRes" class="sub"></span>
+    </div>
+    <p class="note warn">You're on a 5G NSA mobile router (the router reports it as 4G): a speed test uses real mobile data (up to the cap you pick).</p>
+  </section>
+
+  <!-- ROUTER -->
+  <section class="card span-5" id="routerCard">
+    <h2>Router <span class="right" id="routerBtns"></span></h2>
+    <div id="routerBody"></div>
+  </section>
+
+  <!-- MOBILE LINK -->
+  <section class="card span-12" id="mobCard">
+    <h2>Mobile link · 5G NSA <span class="sub" id="mobMeta" style="text-transform:none;letter-spacing:0"></span>
+      <span class="right"><button id="btnPlace" class="primary">Placement mode</button></span></h2>
+    <div id="mobPlace" class="place" style="display:none"></div>
+    <div id="mobNow"><p class="sub" style="margin:0">Reading the router's 4G/5G radio status…</p></div>
+    <div class="ins-grid">
+      <div class="panel wide"><h3>Signal quality (SINR), last 24 h <span id="mobLegend"></span></h3><div class="chart" id="mobChart"></div></div>
+      <div class="panel"><h3>Does the radio explain the lag? <span class="sub">last 7 days</span></h3><div id="mobCompare"></div></div>
+      <div class="panel"><h3>Link events, last 24 h</h3><div id="mobEvents"></div></div>
+    </div>
+  </section>
+
+  <!-- RELIABILITY -->
+  <section class="card span-12" id="relCard">
+    <h2>Reliability &amp; alerts <span class="sub" id="relMeta" style="text-transform:none;letter-spacing:0"></span>
+      <span class="right"><a class="btnlink" href="/api/report/incidents.csv">Export outages (CSV)</a>
+        <a class="btnlink" href="/api/report/speedtests.csv">Export speed tests (CSV)</a></span></h2>
+    <div id="relNow"></div>
+    <div class="tiles" id="relTiles"></div>
+    <div class="ins-grid">
+      <div class="panel"><h3>Outage log, last 30 days</h3><div id="relInc"></div></div>
+      <div class="panel"><h3>Speed test history</h3><div id="relSpeed"></div><div id="relAuto" style="margin-top:12px"></div></div>
+      <div class="panel"><h3>Router responsiveness, last 24 h <span id="rhLegend"></span></h3><div class="chart" id="rhChart"></div>
+        <p class="sub" id="rhMeta" style="margin:6px 0 0"></p></div>
+      <div class="panel"><h3>Windows notifications</h3><div id="relNotify"></div>
+        <h3 style="margin-top:16px">Recent alerts</h3><div id="relAlerts"></div></div>
+    </div>
+  </section>
+
+  <!-- OPTIMIZE -->
+  <section class="card span-12">
+    <h2>Optimize <span class="sub" id="optMeta" style="text-transform:none;letter-spacing:0"></span>
+      <span class="right"><button id="btnOpt" class="primary">Analyze</button></span></h2>
+    <div id="optBody"><p class="sub" style="margin:0">Checks your mobile link (5G NSA), latency under load, DNS, packet size, Windows and Wi-Fi settings, the router and which devices and apps use your data.
+      Then fix what it finds with one click. Every change can be undone.</p></div>
+  </section>
+
+  <!-- INSIGHTS -->
+  <section class="card span-12" id="insights">
+    <h2>Insights &amp; predictions <span class="sub" id="insMeta" style="text-transform:none;letter-spacing:0"></span>
+      <span class="right"><form id="planForm" class="plan"><label class="sub">Data plan <input id="planGb" type="number" min="0" step="1" placeholder="GB"> GB/month,
+        resets on day <input id="planDay" type="number" min="1" max="28" value="1"></label><button>Save</button></form>
+        <button id="btnIns">Retrain now</button></span></h2>
+    <div class="tiles" id="insTiles"></div>
+    <div class="ins-grid">
+      <div class="panel wide"><h3>Hourly internet usage: last 48 h and next 24 h <span class="sub" id="fcMeta"></span></h3><div class="chart" id="fcChart"></div></div>
+      <div class="panel"><h3>Latency, last 24 h <span id="latLegend"></span></h3><div class="chart" id="latChart"></div></div>
+      <div class="panel"><h3>Network throughput, last 24 h <span id="tpLegend"></span></h3><div class="chart" id="tpChart"></div></div>
+      <div class="panel"><h3>When you use data (whole network, 7 days)</h3><div id="heatmap"></div></div>
+      <div class="panel"><h3>Best time to game or call <span class="sub" id="hourMeta"></span></h3><div class="chart" id="hourChart"></div></div>
+      <div class="panel"><h3>How traffic slows your ping <span class="sub" id="scMeta"></span></h3><div class="chart" id="scatter"></div></div>
+      <div class="panel"><h3>Who uses the data <span class="seg"><button data-share="share24" class="on">24 h</button><button data-share="share7">7 days</button></span></h3>
+        <div id="share"></div></div>
+      <div class="panel"><h3>Unusual activity (ML)</h3><div id="anoms"></div></div>
+      <div class="panel"><h3>Device behavior groups (clustering)</h3><div id="clusters"></div></div>
+      <div class="panel wide"><h3>Models</h3><div id="models" style="overflow-x:auto"></div></div>
+    </div>
+  </section>
+
+  <!-- APP -->
+  <section class="card span-12" id="appCard">
+    <h2>NetCheck app <span class="sub" id="appMeta" style="text-transform:none;letter-spacing:0"></span>
+      <span class="right"><button id="btnQuit">Quit NetCheck</button></span></h2>
+    <div class="ins-grid">
+      <div class="panel"><h3>Start with Windows</h3><div id="appStart"><p class="sub">Checking…</p></div></div>
+      <div class="panel"><h3>Phone view</h3><div id="appLan"><p class="sub">Checking…</p></div></div>
+    </div>
+  </section>
+
+  <!-- DEVICES -->
+  <section class="card span-12">
+    <h2>Devices on your Wi-Fi <span class="sub" id="devMeta" style="text-transform:none;letter-spacing:0"></span>
+      <span class="right"><span class="legend"><span><i style="background:var(--down)"></i>Download</span><span><i style="background:var(--up)"></i>Upload</span></span>
+      <button id="btnScan">Scan now</button></span>
+    </h2>
+    <div style="overflow-x:auto">
+    <table id="devTbl">
+      <thead><tr>
+        <th>Device</th><th>Type</th><th>IP / MAC</th><th class="num">Signal</th><th class="num">Connected</th>
+        <th class="num">Live ↓ / ↑</th><th class="sortable" data-sort="today">Today</th><th class="num sortable" data-sort="total">Tracked total</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+    </div>
+    <p class="note" id="devNote"></p>
+  </section>
+</main>
+<div class="tip" id="tip"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const api = async (path, opts={}) => {
+  const r = await fetch(path, {headers: {"Content-Type": "application/json"}, ...opts});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.detail || r.statusText);
+  return j;
+};
+const fmtB = b => { if (b == null) return "–"; const u = ["B","KB","MB","GB","TB"]; let i = 0; b = +b;
+  while (b >= 1000 && i < u.length-1) { b /= 1000; i++; } return (b >= 100 || i === 0 ? b.toFixed(0) : b.toFixed(1)) + " " + u[i]; };
+const fmtRate = bps => bps == null ? "–" : (bps*8 >= 1e6 ? (bps*8/1e6).toFixed(1) + " Mb/s" : (bps*8/1e3).toFixed(0) + " kb/s");
+const fmtDur = s => { if (s == null) return "–"; s = Math.floor(s); const d = Math.floor(s/86400), h = Math.floor(s%86400/3600), m = Math.floor(s%3600/60);
+  return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`; };
+const ago = t => t ? fmtDur(Date.now()/1000 - t) + " ago" : "never";
+
+// ---------- tooltip ----------
+const tip = $("#tip");
+document.addEventListener("mousemove", e => {
+  const t = e.target.closest("[data-tip]");
+  if (!t) { tip.style.display = "none"; return; }
+  tip.innerHTML = t.dataset.tip; tip.style.display = "block";
+  const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8);
+  tip.style.left = x + "px"; tip.style.top = (e.clientY + 14) + "px";
+});
+
+// ---------- connection test ----------
+function level(ms, loss) { if (loss > 10 || ms > 200) return "serious"; if (loss > 0 || ms > 80) return "warning"; return "good"; }
+function renderTest(t) {
+  if (!t || !t.gateway) return;
+  $("#vDot").className = "dot " + t.verdict.level;
+  $("#vText").textContent = t.verdict.text;
+  const rows = [["Router (" + t.gateway.host + ")", t.gateway], ["Cloudflare 1.1.1.1", t.internet[0]], ["Google 8.8.8.8", t.internet[1]]];
+  $("#pingTbl tbody").innerHTML = rows.map(([n, p]) => `<tr><td><span class="dot ${p.received ? level(p.avg, p.loss_pct) : "critical"}" style="display:inline-block;margin-right:6px"></span>${esc(n)}</td>
+    <td class="num">${p.avg ?? "–"} ms</td><td class="num">${p.jitter ?? "–"} ms</td><td class="num">${p.min ?? "–"} / ${p.max ?? "–"}</td>
+    <td class="num">${p.loss_pct}%</td></tr>`).join("");
+  $("#dnsTbl tbody").innerHTML = t.dns.map(d => `<tr><td>${esc(d.server)}</td><td class="num">${d.ok ? d.ms + " ms" : '<span class="err">failed</span>'}</td></tr>`).join("")
+    + `<tr><td>HTTPS reachability</td><td class="num">${t.http.ok ? t.http.ms + " ms" : '<span class="err">failed</span>'}</td></tr>`;
+  const p = t.public || {};
+  $("#pubKv").innerHTML = p.error ? `<span class="err">Couldn't look up (${esc(p.error)})</span>` :
+    kv([["Public IP", p.ip], ["Provider", p.isp], ["Location", [p.city, p.region, p.country].filter(Boolean).join(", ")], ["Reverse DNS", p.hostname]]);
+  const w = t.wifi || {}, a = t.adapter || {};
+  $("#wifiKv").innerHTML = (w.error ? `<span class="k">Wi-Fi</span><span class="v sub">${esc(w.hint || "details unavailable")}</span>` :
+    kv([["Network", w.ssid], ["Signal", w.signal_pct != null ? w.signal_pct + "%" + (w.rssi ? ` (${w.rssi} dBm)` : "") : null],
+        ["Band / channel", [w.band, w.channel && "ch " + w.channel].filter(Boolean).join(" · ")], ["Standard", w.radio],
+        ["Link rate", w.rx_mbps ? `↓ ${w.rx_mbps} / ↑ ${w.tx_mbps} Mb/s` : null], ["Security", w.auth]]))
+    + kv([["Adapter", a.desc], ["This PC", `${a.ip}/${a.prefix}`], ["Gateway", a.gateway], ["Link speed", a.speed], ["DNS servers", (a.dns||[]).join(", ")]]);
+}
+const kv = pairs => pairs.filter(([, v]) => v != null && v !== "").map(([k, v]) => `<span class="k">${esc(k)}</span><span class="v">${esc(v)}</span>`).join("");
+
+async function runTest() {
+  const b = $("#btnTest"); b.disabled = true; b.classList.add("spin");
+  $("#vText").textContent = "Checking (about 15 s)…";
+  try { renderTest(await api("/api/test", {method: "POST"})); }
+  catch (e) {
+    if (/already running/i.test(e.message)) {  // another tab/reload started one: wait for its result
+      while ((await api("/api/live").catch(() => ({}))).testing) await new Promise(r => setTimeout(r, 1500));
+      renderTest(await api("/api/test").catch(() => ({})));
+    } else $("#vText").textContent = "Check failed: " + e.message;
+  }
+  b.disabled = false; b.classList.remove("spin");
+}
+$("#btnTest").onclick = runTest;
+
+$("#btnSpeed").onclick = async () => {
+  const b = $("#btnSpeed"), [d, u] = $("#speedCap").value.split(",").map(Number);
+  b.disabled = true; b.classList.add("spin"); $("#speedRes").textContent = "Testing… (~20 s)";
+  try { renderSpeed(await api("/api/speedtest", {method: "POST", body: JSON.stringify({max_mb_down: d, max_mb_up: u})})); }
+  catch (e) { $("#speedRes").textContent = "Speed test failed: " + e.message; }
+  b.disabled = false; b.classList.remove("spin");
+};
+function renderSpeed(s) {
+  if (!s || !s.download) return;
+  $("#speedRes").innerHTML = `<b style="color:var(--text)">↓ ${s.download.mbps} Mb/s</b> &nbsp; <b style="color:var(--text)">↑ ${s.upload.mbps} Mb/s</b>
+    &nbsp;·&nbsp; used ${fmtB(s.download.bytes + s.upload.bytes)} &nbsp;·&nbsp; ${new Date(s.at*1000).toLocaleTimeString()}`;
+}
+
+// ---------- live + router ----------
+let liveState = {};
+async function refreshLive() {
+  try { liveState = await api("/api/live"); } catch { $("#hdrStatus").textContent = "NetCheck server not responding"; return; }
+  const L = liveState, pc = L.pc || {};
+  $("#pcRate").textContent = pc.down_bps != null ? `↓ ${fmtRate(pc.down_bps)}  ↑ ${fmtRate(pc.up_bps)}` : "measuring…";
+  $("#wanRate").textContent = L.router.logged_in ? (L.wan_rate.down_bps != null ? `↓ ${fmtRate(L.wan_rate.down_bps)}  ↑ ${fmtRate(L.wan_rate.up_bps)}` : "measuring…") : "log in to router";
+  $("#hdrStatus").textContent = `${L.adapter.alias || ""} · ${L.adapter.ip || "offline"}` + (L.scanning ? " · scanning…" : "");
+  renderRouter();
+}
+
+let routerFormShown = false, forceLoginForm = false;
+function renderRouter() {
+  const R = liveState.router || {};
+  if (!R.logged_in && R.state === "reconnecting" && !forceLoginForm) {
+    routerFormShown = false;
+    $("#routerBtns").innerHTML = `<button id="btnOtherLogin">Use another login</button>`;
+    $("#btnOtherLogin").onclick = () => { forceLoginForm = true; renderRouter(); };
+    $("#routerBody").innerHTML = `<div class="verdict"><span class="dot warning"></span><span>Reconnecting to the router with the saved login…</span></div>
+      <p class="sub" style="margin:0">${R.retry_in_s ? `Next try in ${R.retry_in_s} s. ` : ""}${esc(R.error || "")}</p>`;
+    return;
+  }
+  if (!R.logged_in) {
+    $("#routerBtns").innerHTML = "";
+    if (routerFormShown) { if (R.error) $("#loginErr").textContent = R.error; return; }
+    routerFormShown = true;
+    $("#routerBody").innerHTML = `
+      <p style="margin:0 0 12px;color:var(--text-2)">Your router (a 5G NSA <b>MIFI</b> on OpenWrt) counts the bytes of every Wi-Fi client.
+      Log in with its admin account and NetCheck reads those counters to show each device's data use.</p>
+      <form class="login" id="loginForm">
+        <label>Router address<input name="host" value="${esc(liveState.adapter?.gateway || "192.168.1.1")}"></label>
+        <label>Username<input name="username" value="admin" autocomplete="username"></label>
+        <label class="full">Password<input name="password" type="password" autocomplete="current-password" required></label>
+        <label class="full" style="display:flex;gap:6px;align-items:center;color:var(--text-2)"><input type="checkbox" name="remember" checked>
+          Remember on this PC (encrypted for your Windows account)</label>
+        <div class="full" style="display:flex;gap:10px;align-items:center"><button class="primary">Connect</button><span class="err" id="loginErr">${esc(R.error || "")}</span></div>
+      </form>
+      <p class="note">Same username/password you use on the router's web page (${esc(liveState.adapter?.gateway || "192.168.1.1")}). It's often printed on the router's label. It stays on this PC and is only sent to the router.</p>`;
+    $("#loginForm").onsubmit = async e => {
+      e.preventDefault(); const f = new FormData(e.target), btn = e.target.querySelector("button");
+      btn.disabled = true; btn.classList.add("spin"); $("#loginErr").textContent = "";
+      try {
+        await api("/api/router/login", {method: "POST", body: JSON.stringify({host: f.get("host"), username: f.get("username"),
+          password: f.get("password"), remember: !!f.get("remember")})});
+        routerFormShown = false; forceLoginForm = false; await refreshLive(); refreshDevices();
+      } catch (err) { $("#loginErr").textContent = err.message; }
+      btn.disabled = false; btn.classList.remove("spin");
+    };
+    return;
+  }
+  routerFormShown = false;
+  const w = liveState.wan || {}, s = liveState.router_system || {}, P = liveState.polling || {}, ct = P.last_ct || {};
+  const ctText = !ct.at ? "starting…" : ct.ok ? `every ${P.ct_interval} s · last read ${ct.ms} ms · ${ct.entries} connections`
+    : `every ${P.ct_interval} s · last read failed (${ct.error === "timeout" ? "router didn't answer" : ct.error === "session" ? "session expired" : "error"})`;
+  const sessText = R.state === "reconnecting" ? `expired, logging in again${R.retry_in_s ? ` in ${R.retry_in_s} s` : "…"}`
+    : R.relogins ? `renewed automatically ${R.relogins}× (last ${ago(R.last_relogin)})` : "ok";
+  $("#routerBtns").innerHTML = `<button id="btnLogout">Log out</button>`;
+  $("#btnLogout").onclick = async () => { await api("/api/router/logout", {method: "POST"}); refreshLive(); refreshDevices(); };
+  const wu = liveState.wan_usage || {}, cov = liveState.coverage || {};
+  const covPct = cov.wan > 2e6 ? Math.min(100, Math.round(100 * cov.attributed / cov.wan)) : null;
+  $("#routerBody").innerHTML = `
+    <div class="stats">
+      <div class="stat"><span class="sub">Today, whole network</span><span class="big">${fmtB((wu.today_down||0) + (wu.today_up||0))}</span>
+        <span class="sub">↓ ${fmtB(wu.today_down||0)} · ↑ ${fmtB(wu.today_up||0)}</span></div>
+      <div class="stat"><span class="sub">Since router started (${s.uptime_s != null ? fmtDur(s.uptime_s) : "–"})</span><span class="big">${fmtB((w.rx_bytes||0) + (w.tx_bytes||0))}</span>
+        <span class="sub">↓ ${fmtB(w.rx_bytes)} · ↑ ${fmtB(w.tx_bytes)}</span></div>
+    </div>
+    ${covPct != null ? `<p class="note" style="margin:0 0 12px">Per-device numbers account for <b>${covPct}%</b> of the internet traffic measured since NetCheck started; the rest is the router itself and traffic it hands to its hardware accelerator.</p>` : ""}
+    <div class="kv">${kv([["Model", s.model], ["Firmware", s.firmware], ["Router up for", s.uptime_s != null ? fmtDur(s.uptime_s) : null],
+      ["Internet link", ["5G NSA (shown as 4G)", w.proto, w.device].filter(Boolean).join(" · ")], ["Link up for", w.uptime_s != null ? fmtDur(w.uptime_s) : null],
+      ["WAN IP (carrier)", w.ip], ["Router load / RAM", s.load ? `${s.load[0]} · ${s.mem_used_pct}% RAM` : null],
+      ["Wi-Fi bands (sent to devices)", Object.entries(w.wifi_ifaces || {}).map(([n, v]) => `${n}: ${fmtB(v.down)}`).join(" · ")],
+      ["Connected as", `${R.user}@${R.host}`], ["Session", sessText], ["Per-device polling", ctText],
+      ["Last update", R.polled ? ago(R.polled) : "–"]])}</div>
+    ${R.error ? `<p class="err">${esc(R.error)}</p>` : ""}`;
+}
+
+// ---------- devices ----------
+const ICONS = {"This PC": "💻", "Router": "📶", "Computer": "💻", "Computer (Windows)": "💻", "Mac": "💻", "iPhone": "📱", "iPad": "📱",
+  "iPhone / iPad": "📱", "Phone / tablet": "📱", "Android device": "📱", "Apple device": "📱", "Smartwatch": "⌚", "TV / media": "📺",
+  "TV / Chromecast": "📺", "Printer": "🖨", "Camera": "📷", "Smart-home / IoT": "💡", "Game console": "🎮", "Amazon device": "🔊",
+  "Network gear": "🛜", "Linux / server": "🖥", "Phone / laptop (private MAC)": "📱"};
+let devData = null, sortKey = "today", openMac = null;
+
+function sigText(dbm) { if (dbm == null) return "–"; const q = dbm >= -55 ? "excellent" : dbm >= -67 ? "good" : dbm >= -75 ? "fair" : "weak"; return `${dbm} dBm <span class="sub">${q}</span>`; }
+
+function renderDevices() {
+  const D = devData; if (!D) return;
+  const val = d => { const u = d.usage || {}; return sortKey === "total" ? (u.total_down||0) + (u.total_up||0) : (u.today_down||0) + (u.today_up||0); };
+  const devs = [...D.devices].sort((a, b) => (b.online - a.online) || (val(b) - val(a)) || (a.ip||"").localeCompare(b.ip||"", undefined, {numeric: true}));
+  const maxToday = Math.max(1, ...devs.map(d => (d.usage?.today_down||0) + (d.usage?.today_up||0)));
+  $("#devTbl tbody").innerHTML = devs.map(d => {
+    const u = d.usage || {}, w = d.wifi || {}, lv = d.live || {};
+    const name = d.custom_name || d.hostname || (d.type && d.type !== "Unknown" && !d.type.includes("private") ? d.type
+      : d.vendor ? d.vendor.split(/[ ,]/)[0] + " device" : "Unknown device");
+    const tdD = u.today_down||0, tdU = u.today_up||0;
+    const tip = `<b>${esc(name)}</b> today<br>↓ ${fmtB(tdD)} download<br>↑ ${fmtB(tdU)} upload`;
+    const row = `<tr class="dev ${d.online ? "" : "offline"}" data-mac="${esc(d.mac)}">
+      <td><div class="name"><span class="ico">${ICONS[d.type] ?? "❔"}</span><div>${esc(name)}
+        ${d.is_self ? '<span class="tag">you</span>' : ""}${d.online ? "" : '<span class="tag">offline</span>'}
+        <div class="sub">${esc(d.vendor || (d.random_mac ? "private (randomized) MAC" : "unknown maker"))}</div></div></div></td>
+      <td>${esc(d.type)}</td>
+      <td><div>${esc(d.ip || "–")}</div><div class="sub">${esc(d.mac)}</div></td>
+      <td class="num sig">${sigText(w.signal)}${w.band ? `<div class="sub">${esc(w.band)}</div>` : ""}</td>
+      <td class="num">${w.connected_s != null ? fmtDur(w.connected_s) : "–"}</td>
+      <td class="num">${d.online && lv.down_bps != null ? `${fmtRate(lv.down_bps)}<div class="sub">↑ ${fmtRate(lv.up_bps)}</div>` : "–"}</td>
+      <td data-tip="${esc(tip)}"><div style="display:flex;align-items:center;gap:8px"><div class="bar" style="width:${Math.max(4, 100*(tdD+tdU)/maxToday)}%">
+          ${tdD ? `<span class="d" style="flex:${tdD}"></span>` : ""}${tdU ? `<span class="u" style="flex:${tdU}"></span>` : ""}</div>
+        <span class="num" style="white-space:nowrap">${u.today_down != null ? fmtB(tdD + tdU) : "–"}</span></div></td>
+      <td class="num">${u.total_down != null ? fmtB(u.total_down + u.total_up) : "–"}<div class="sub">${u.total_down != null ? `↓${fmtB(u.total_down)} ↑${fmtB(u.total_up)}` : ""}</div></td>
+    </tr>`;
+    return row + (openMac === d.mac ? detailRow(d, name) : "");
+  }).join("");
+  document.querySelectorAll("tr.dev").forEach(tr => tr.onclick = () => { openMac = openMac === tr.dataset.mac ? null : tr.dataset.mac; renderDevices(); if (openMac) loadDevChart(openMac); });
+  document.querySelectorAll(".rename").forEach(b => b.onclick = async e => {
+    e.stopPropagation(); const n = prompt("Name for this device (empty = automatic):", b.dataset.name);
+    if (n === null) return; await api(`/api/devices/${encodeURIComponent(b.dataset.mac)}/name`, {method: "POST", body: JSON.stringify({name: n})}); refreshDevices();
+  });
+  const hasWifi = D.devices.some(d => d.wifi);  // per-station radio info only exists on some routers
+  document.querySelectorAll("#devTbl tr").forEach(tr => [3, 4].forEach(i => { if (tr.children[i] && tr.children.length === 8) tr.children[i].style.display = hasWifi ? "" : "none"; }));
+  const on = D.devices.filter(d => d.online).length;
+  $("#devMeta").textContent = `${on} online · ${D.devices.length - on} offline · ${D.subnet || ""} · scanned ${ago(D.scan_at)}`;
+  $("#devNote").innerHTML = !D.router_logged_in
+    ? "<b>Data consumption needs the router login</b> (Router card above). Without it NetCheck can only find devices and identify them; a PC can't see other devices' traffic on Wi-Fi."
+    : D.byte_counters ? "Usage comes from the router's per-device Wi-Fi byte counters, checked every 5 s. “Tracked total” counts from when NetCheck started watching; keep it running to build history."
+    : "Your router's Wi-Fi driver doesn't report per-device byte counters, so per-device usage comes from the router's <b>connection table</b>: the bytes of every internet connection, summed per device every 5 s. Download/upload is split ~90/10 (the table gives one total). “Tracked total” starts when NetCheck starts, so keep it running to build history.";
+}
+
+function detailRow(d, name) {
+  const w = d.wifi || {}, n = d.names || {};
+  const items = [["Names found", Object.entries(n).filter(([,v]) => v).map(([k, v]) => `${v} (${k})`).join(", ")],
+    ["Other IPs", (d.other_ips || []).join(", ")], ["Open ports", (d.ports || []).join(", ")], ["Ping", d.ping_ms != null ? d.ping_ms + " ms" : null],
+    ["Wi-Fi rate", w.rate_down_kbps ? `↓ ${(w.rate_down_kbps/1000).toFixed(0)} / ↑ ${(w.rate_up_kbps/1000).toFixed(0)} Mb/s` : null],
+    ["Session usage (since it connected)", w.down_bytes != null ? `↓ ${fmtB(w.down_bytes)} · ↑ ${fmtB(w.up_bytes)}` : null],
+    ["Packets", w.down_packets != null ? `↓ ${w.down_packets} · ↑ ${w.up_packets}` : null],
+    ["Active internet connections", d.live?.active_conns], ["Network", w.ssid ? `${w.ssid} (${w.iface})` : null],
+    ["Usage source", d.live?.source], ["First seen", d.first_seen ? new Date(d.first_seen*1000).toLocaleString() : null], ["Found by", (d.via||[]).join(", ")]];
+  return `<tr class="details"><td colspan="8"><div class="grid2"><div class="kv">${kv(items)}</div>
+    <div><h3 style="display:flex">Last 24 h <button class="rename" style="margin-left:auto" data-mac="${esc(d.mac)}" data-name="${esc(d.custom_name || "")}">Rename</button></h3>
+    <div class="chart" id="devChart"></div></div></div></td></tr>`;
+}
+
+async function loadDevChart(mac) { const h = await api(`/api/history?mac=${encodeURIComponent(mac)}`); const el = $("#devChart"); if (el) drawChart(el, h); }
+
+async function refreshDevices() {
+  try { devData = await api("/api/devices"); } catch { return; }
+  renderDevices(); if (openMac) loadDevChart(openMac);
+}
+document.querySelectorAll("th.sortable").forEach(th => th.onclick = () => { sortKey = th.dataset.sort; renderDevices(); });
+$("#btnScan").onclick = async () => { const b = $("#btnScan"); b.disabled = true; b.classList.add("spin");
+  try { await api("/api/scan", {method: "POST"}); await refreshDevices(); } finally { b.disabled = false; b.classList.remove("spin"); } };
+
+// ---------- 24h chart: hourly bars, download & upload side by side ----------
+function drawChart(el, rows) {
+  const hours = [], now = new Date(); now.setMinutes(0, 0, 0);
+  for (let i = 23; i >= 0; i--) { const t = new Date(now - i*3600e3); hours.push(t); }
+  const key = t => `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")} ${String(t.getHours()).padStart(2,"0")}`;
+  const map = Object.fromEntries(rows.map(r => [r.hour, r]));
+  const data = hours.map(t => ({t, ...(map[key(t)] || {down: 0, up: 0})}));
+  const total = data.reduce((s, r) => s + r.down + r.up, 0);
+  if (!total) { el.innerHTML = `<p class="sub" style="margin:30px 0;text-align:center">No usage recorded yet${devData?.router_logged_in ? " — it fills in as NetCheck watches the router." : " — log in to the router to start recording."}</p>`; return; }
+  const W = Math.max(el.clientWidth, 300), H = 170, padL = 54, padB = 22, padT = 8, iw = W - padL - 6, ih = H - padB - padT;
+  const max = Math.max(...data.map(r => Math.max(r.down, r.up))) * 1.1;
+  const nice = niceMax(max), slot = iw / 24, bw = Math.max(2, Math.min(14, (slot - 6) / 2));
+  let s = `<svg viewBox="0 0 ${W} ${H}">`;
+  for (let i = 0; i <= 3; i++) { const v = nice * i / 3, y = padT + ih - ih * v / nice;
+    s += `<line x1="${padL}" x2="${W-6}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-width="1"/><text x="${padL-6}" y="${y+4}" text-anchor="end" font-size="11" fill="var(--muted)">${fmtB(v)}</text>`; }
+  data.forEach((r, i) => {
+    const x0 = padL + i * slot + (slot - bw*2 - 2) / 2;
+    const bar = (v, x, c) => { if (!v) return ""; const h = Math.max(2, ih * v / nice), y = padT + ih - h;
+      const rr = Math.min(4, bw/2, h); return `<path d="M${x},${padT+ih} V${y+rr} q0,-${rr} ${rr},-${rr} h${bw-2*rr} q${rr},0 ${rr},${rr} V${padT+ih} Z" fill="${c}"/>`; };
+    s += bar(r.down, x0, "var(--down)") + bar(r.up, x0 + bw + 2, "var(--up)");
+    if (i % 3 === 0) s += `<text x="${padL + i*slot + slot/2}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--muted)">${String(r.t.getHours()).padStart(2,"0")}h</text>`;
+    s += `<rect x="${padL + i*slot}" y="${padT}" width="${slot}" height="${ih}" fill="transparent" data-tip="<b>${String(r.t.getHours()).padStart(2,"0")}:00–${String((r.t.getHours()+1)%24).padStart(2,"0")}:00</b><br>↓ ${fmtB(r.down)}<br>↑ ${fmtB(r.up)}"/>`;
+  });
+  el.innerHTML = s + `<line x1="${padL}" x2="${W-6}" y1="${padT+ih}" y2="${padT+ih}" stroke="var(--muted)" stroke-width="1"/></svg>`;
+}
+function niceMax(v) { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); for (const m of [1, 1.5, 2, 3, 5, 7.5, 10]) if (m*p >= v) return m*p; return 10*p; }
+
+
+// ---------- optimize ----------
+const ST = {good: ["good", "Good"], warning: ["warning", "Can improve"], serious: ["critical", "Problem"], info: ["", "Info"]};
+let optData = null, optMsg = {};
+function renderOpt() {
+  const O = optData; if (!O || !O.findings) return;
+  $("#optMeta").textContent = `checked ${ago(O.at)} · ${O.findings.filter(f => f.status === "serious" || f.status === "warning").length} to improve`;
+  $("#optBody").innerHTML = '<div class="opt">' + O.findings.map(f => {
+    const [cls, label] = ST[f.status] || ST.info, a = f.action, ap = f.applied, m = optMsg[f.id];
+    let act = "";
+    if (a && !(ap && f.status === "good")) act += `<button class="${f.status === "info" ? "" : "primary"}" data-act="${esc(a.id)}">${esc(a.label)}</button>
+      <span class="sub">${esc(a.note || "")}${a.admin ? " Windows asks for admin permission." : ""}</span>`;
+    if (ap) act += `<span class="ok-msg">✓ Applied ${new Date(ap.at*1000).toLocaleDateString()}</span><button data-undo="${esc(f.undo_id || a?.id || f.id)}">Undo</button>`;
+    if (m) act += `<span class="${m.ok ? "ok-msg" : "err"}" style="text-align:right;max-width:240px">${esc(m.text)}</span>`;
+    return `<div class="opt-row"><div class="st"><span class="dot ${cls}"></span>${label}</div>
+      <div><div class="t">${esc(f.title)}</div><div>${esc(f.summary)}</div>
+        ${f.details?.length ? `<ul>${f.details.map(d => `<li>${esc(d)}</li>`).join("")}</ul>` : ""}</div>
+      <div class="act">${act}</div></div>`;
+  }).join("") + "</div>";
+  document.querySelectorAll("[data-act]").forEach(b => b.onclick = () => optAction(b, b.dataset.act, false));
+  document.querySelectorAll("[data-undo]").forEach(b => b.onclick = () => optAction(b, b.dataset.undo, true));
+}
+async function optAction(btn, id, isUndo) {
+  const f = optData.findings.find(x => (x.action?.id || x.id) === id || x.undo_id === id) || {};
+  if (!isUndo && id === "reboot" && !confirm("Restart the router now? Every device loses internet for about 2 minutes.")) return;
+  if (!isUndo && id === "loadtest" && !confirm("The load test downloads ~30 MB and uploads ~8 MB of your mobile data. Run it?")) return;
+  btn.disabled = true; btn.classList.add("spin");
+  optMsg[f.id] = {ok: true, text: f.action?.admin || isUndo ? "Approve the Windows admin prompt…" : "Working…"}; 
+  try {
+    if (id === "loadtest") { const r = await api("/api/optimize/loadtest", {method: "POST"}); optMsg[f.id] = null;
+      optData.findings = optData.findings.map(x => x.id === "bufferbloat" ? r : x); renderOpt(); return; }
+    const r = await api(isUndo ? "/api/optimize/undo" : "/api/optimize/apply", {method: "POST", body: JSON.stringify({id})});
+    optMsg[f.id] = {ok: true, text: isUndo ? "Undone." : (r.output && r.output !== "OK" ? r.output : "Done.")};
+    if (id !== "reboot") await runOpt(true);
+  } catch (e) { optMsg[f.id] = {ok: false, text: e.message}; }
+  renderOpt();
+}
+async function runOpt(quiet) {
+  const b = $("#btnOpt"); b.disabled = true; b.classList.add("spin");
+  if (!quiet) $("#optMeta").textContent = "analyzing (about 20 s)…";
+  try { optData = await api("/api/optimize/analyze", {method: "POST"}); renderOpt(); }
+  catch (e) { $("#optMeta").textContent = "analysis failed: " + e.message; }
+  b.disabled = false; b.classList.remove("spin");
+}
+$("#btnOpt").onclick = () => { optMsg = {}; runOpt(); };
+
+// ---------- boot ----------
+(async () => {
+  await refreshLive();
+  const last = await api("/api/test").catch(() => ({}));
+  if (last.gateway) renderTest(last); else runTest();
+  renderSpeed(await api("/api/speedtest").catch(() => ({})));
+  refreshDevices();
+  api("/api/optimize").then(o => { if (o.findings) { optData = o; renderOpt(); } }).catch(() => {});
+  setInterval(refreshLive, 3000);
+  setInterval(refreshDevices, 5000);
+})();
+</script>
+<script src="/static/insights.js"></script>
+<script src="/static/reliability.js"></script>
+<script src="/static/mobile.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
