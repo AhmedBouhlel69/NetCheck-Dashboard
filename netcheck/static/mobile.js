@@ -13,14 +13,23 @@ function meter(metric, v, g) {
   const [lo, hi] = SCALE[metric], p = v == null ? 0 : Math.max(3, Math.min(100, 100 * (v - lo) / (hi - lo)));
   const col = g === "poor" ? "var(--critical)" : g === "fair" ? "var(--warning)" : "var(--good)";
   return `<div class="meter-row"><span class="sub">${metric.toUpperCase()}</span><span class="num">${fmtV(v)} ${UNIT[metric]}</span>
-    <div class="meter"><i style="width:${p}%;background:${col}"></i></div><span class="g-${g || ""}" style="font-size:12px">${g || "–"}</span></div>`;
+    <div class="meter"><i style="width:${p}%;background:${col}"></i></div><span class="g-${g || ""}" style="font-size:12px" data-tip="${esc(XAI.gradeTip(D?.scale, metric, UNIT[metric], g))}">${g || "–"}</span></div>`;
+}
+
+function gradeTable() {  // the thresholds behind every grade on this page (radio.py)
+  const S = D?.scale; if (!S) return "";
+  const rows = [["sinr", "Signal vs. interference. The number that matters most: it sets the modulation and how often data is resent."],
+    ["rsrp", "Received signal strength. Low RSRP with decent SINR is still usable."], ["rsrq", "Signal quality including load from other users of the cell."]];
+  return XAI.why("grades", "How are these graded?", `<table class="xchecks"><tbody>${rows.map(([m, what]) =>
+    `<tr><td><b>${m.toUpperCase()}</b><div class="sub">${what}</div></td>${XAI.gradeRanges(S, m, UNIT[m]).map(([g, r]) => `<td class="g-${g}" style="white-space:nowrap">${g}<div class="sub">${esc(r)}</div></td>`).join("")}</tr>`).join("")}</tbody></table>
+    <p class="sub" style="margin:8px 0 0">The same scale is used for the 4G anchor and the 5G leg, as most operators and modem tools do.</p>`);
 }
 
 function legBox(title, leg, detail) {
   if (!leg) return `<div class="leg"><div class="leg-h"><b>${title}</b></div><p class="sub" style="margin:10px 0">Not connected right now.</p></div>`;
   const g = leg.grades || {};
   return `<div class="leg"><div class="leg-h"><b>${title}</b><span class="sub">${esc(detail)}</span></div>
-    <div class="leg-big"><span class="big g-${g.sinr || ""}">${fmtV(leg.sinr)} dB</span><span class="sub">SINR (signal vs. interference) · ${g.sinr || "–"}</span></div>
+    <div class="leg-big"><span class="big g-${g.sinr || ""}">${fmtV(leg.sinr)} dB</span><span class="sub" data-tip="${esc(XAI.gradeTip(D?.scale, "sinr", "dB", g.sinr))}">SINR (signal vs. interference) · ${g.sinr || "–"}</span></div>
     ${meter("sinr", leg.sinr, g.sinr)}${meter("rsrp", leg.rsrp, g.rsrp)}${meter("rsrq", leg.rsrq, g.rsrq)}</div>`;
 }
 
@@ -48,6 +57,7 @@ function renderNow() {
   $("#mobNow").innerHTML = `<div class="chips">${chips}</div>
     <div class="legs">${legBox("4G anchor (LTE)", r.lte, lteDetail(r.lte || {}))}${legBox("5G leg (NR)", r.nr, r.nr ? nrDetail(r.nr) : "")}</div>
     ${sline ? `<p class="sub" style="margin:0 0 8px">${sline}</p>` : ""}
+    <div style="margin:-4px 0 10px">${gradeTable()}</div>
     ${weak ? `<p class="note warn" style="margin:0 0 10px">SINR below 0 dB means interference is as strong as the signal: the tower falls back to slow modulation and resends data, which shows up as lag and packet loss.
       Moving the router often helps more than anything else. Try <b>Placement mode</b> and aim for SINR above 5 dB on both legs.</p>` : ""}`;
 }

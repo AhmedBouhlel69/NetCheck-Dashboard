@@ -44,7 +44,9 @@ function net() {
     return;
   }
   const rtt = fresh ? q.rtt : inet.avg, rttGw = fresh ? q.rtt_gw : gw.avg, loss = fresh ? q.loss : inet.loss_pct;
-  el.innerHTML = (t?.verdict ? `<div class="verdict"><span class="dot ${t.verdict.level}"></span><span>${esc(t.verdict.text)}</span></div>` : "") +
+  const why = XAI.checkText(t?.verdict?.checks);  // the checks that set the verdict (conn._checks)
+  el.innerHTML = (t?.verdict ? `<div class="verdict" style="${why ? "margin-bottom:6px" : ""}"><span class="dot ${t.verdict.level}"></span><span>${esc(t.verdict.text)}</span></div>` : "") +
+    (why ? `<div class="xline" style="margin:0 0 12px">Why: ${why}. <a href="#connection" data-tip="Every check with its limits is under “Why this verdict?” on the Connection page">See all checks</a></div>` : "") +
     `<div class="ov-nums">${num(fresh ? "Internet ping now" : "Internet ping", rtt == null ? "no reply" : ms(rtt), rtt == null ? "" : "ms")}
       ${num("Wi-Fi hop to router", rttGw == null ? "–" : ms(rttGw), rttGw == null ? "" : "ms")}
       ${num("Packet loss", loss == null ? "–" : Math.round(loss), "%")}</div>
@@ -60,8 +62,8 @@ function sig() {
       : `${loginLink} to see the 4G/5G signal.`}</p>`;
     return;
   }
-  const leg = (label, l) => { const g = l?.grades?.sinr;
-    return num(label, l ? fmtV(l.sinr) : "–", l ? "dB" : "", l ? `SINR · <span class="g-${g || ""}">${g || "–"}</span>` : "not connected", `g-${g || ""}`); };
+  const leg = (label, l) => { const g = l?.grades?.sinr, tip = XAI.gradeTip(R.scale, "sinr", "dB", g);
+    return num(label, l ? fmtV(l.sinr) : "–", l ? "dB" : "", l ? `SINR · <span class="g-${g || ""}" data-tip="${esc(tip)}">${g || "–"}</span>` : "not connected", `g-${g || ""}`); };
   el.innerHTML = `<div class="chips"><span class="chip"><span class="dot ${r.endc ? "good" : "warning"}"></span>${r.endc ? "5G paired with 4G" : "4G only right now"}</span>
       ${D.placing ? `<span class="chip"><span class="dot good"></span>placement mode on</span>` : ""}</div>
     <div class="ov-nums">${leg("4G anchor", r.lte)}${leg("5G leg", r.nr)}</div>
@@ -92,7 +94,10 @@ function usage() {
     const col = frac >= .95 ? "var(--critical)" : frac >= .8 ? "var(--warning)" : "var(--down)";
     h += `<div class="qbar" data-tip="${Math.round(100 * frac)}% of your ${esc(mo.quota_gb)} GB plan used"><i style="width:${Math.min(100, 100 * frac)}%;background:${col}"></i></div>
       <div class="sub">${fmtB(left)} left of ${esc(mo.quota_gb)} GB${mo.quota_date ? ` · runs out ${esc(mo.quota_date)} at this pace` : ""}</div>`;
-  } else if (I) h += `<div class="ov-foot"><span class="sub"><a href="#insights">Set your data plan</a> to see how long it lasts.</span></div>`;
+  } else if (I) h += `<div class="sub"><a href="#insights">Set your data plan</a> to see how long it lasts.</div>`;
+  const fx = fc.explain;  // what the forecast rests on: SHAP importance, or the fallback formula
+  if (fx?.importance) h += `<div class="xline" style="margin-top:8px">Forecast driven mostly by ${XAI.shareText(fx.importance, 2)} ${XAI.tag()}</div>`;
+  else if (fx?.method === "formula") h += `<div class="xline" style="margin-top:8px">Forecast is an average for now: the model trains after 48 h of history (${fx.measured_hours} h so far).</div>`;
   el.innerHTML = h;
 }
 
@@ -166,7 +171,7 @@ NC.on(() => { if (!pending) pending = setTimeout(() => { pending = null; render(
 
 // whole card opens its module; buttons inside do their own thing
 document.querySelectorAll(".ov[data-go]").forEach(c => c.addEventListener("click", e => {
-  if (!e.target.closest("button, a, input, select")) location.hash = c.dataset.go;
+  if (!e.target.closest("button, a, input, select, details")) location.hash = c.dataset.go;
 }));
 $("#modOverview").addEventListener("click", e => {
   const b = e.target.closest("[data-ov]"); if (!b) return;

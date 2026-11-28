@@ -61,6 +61,7 @@ def full_test() -> dict:
         "at": time.time(),
     }
     res["verdict"] = _verdict(res)
+    res["verdict"]["checks"] = _checks(res)
     return res
 
 
@@ -84,6 +85,33 @@ def _verdict(r: dict) -> dict:
     if loss > 0 or avg > 80 or jit > 30:
         return {"level": "warning", "text": f"Usable but unstable: {avg} ms, jitter {jit} ms, {loss}% loss"}
     return {"level": "good", "text": f"Healthy: {avg} ms latency, jitter {jit} ms, no loss"}
+
+
+def _checks(r: dict) -> list[dict]:
+    """The rules behind _verdict, each with its measured value, limits and outcome, so the page can say why.
+    The verdict's level is the worst level among these checks."""
+    gw, inet = r["gateway"], [x for x in r["internet"] if x["received"]]
+    reach = bool(inet) or r["http"]["ok"]
+    out = [{"label": "Router answers", "value": f"{gw['received']} of {gw['sent']} pings",
+            "rule": "any reply", "level": "good" if gw["received"] else "critical"},
+           {"label": "Internet reachable", "value": ", ".join(
+               [f"{x['host']} {'ok' if x['received'] else 'no reply'}" for x in r["internet"]] + [f"HTTPS {'ok' if r['http']['ok'] else 'failed'}"]),
+            "rule": "1.1.1.1, 8.8.8.8 or HTTPS answers", "level": "good" if reach else "critical"}]
+    if not gw["received"] or not reach:
+        return out
+    loss = min(x["loss_pct"] for x in r["internet"])
+    avg = min((x["avg"] for x in inet), default=999)
+    jit = min((x.get("jitter", 0) for x in inet), default=0)
+    out += [{"label": "Wi-Fi loss to the router", "value": f"{gw['loss_pct']}%", "rule": "over 10% = problem",
+             "level": "serious" if gw["loss_pct"] > 10 else "good"},
+            {"label": "Internet packet loss", "value": f"{loss}%", "rule": "0% good · under 10% unstable · 10%+ poor",
+             "level": "serious" if loss >= 10 else "warning" if loss > 0 else "good",
+             "note": "lowest of the two targets (one target dropping pings is usually rate limiting)"},
+            {"label": "Internet latency", "value": f"{avg} ms", "rule": "up to 80 ms good · up to 200 ms unstable · over 200 ms poor",
+             "level": "serious" if avg > 200 else "warning" if avg > 80 else "good", "note": "best of the two targets"},
+            {"label": "Jitter", "value": f"{jit} ms", "rule": "up to 30 ms good · over 30 ms unstable",
+             "level": "warning" if jit > 30 else "good"}]
+    return out
 
 
 # ---------- speed test (Cloudflare) ----------

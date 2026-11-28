@@ -58,7 +58,7 @@ function timeChart(el, cfg) {
     s += `<g data-tip="${esc(mk.tip)}"><line x1="${x}" x2="${x}" y1="${padT}" y2="${padT + ih}" class="incident"/><path d="M${x - 5},${padT} h10 l-5,7z" class="incident-mark"/></g>`; }
   // hover slices
   const sw = iw / n;
-  xs.forEach((t, i) => { s += `<rect x="${padL + i * sw}" y="${padT}" width="${sw}" height="${ih}" fill="transparent" data-tip="${esc(cfg.tip(i))}"/>`; });
+  xs.forEach((t, i) => { s += `<rect x="${padL + i * sw}" y="${padT}" width="${sw}" height="${ih}" fill="transparent" data-i="${i}" data-tip="${esc(cfg.tip(i))}"/>`; });
   s += `<line x1="${padL}" x2="${W - padR}" y1="${padT + ih}" y2="${padT + ih}" class="baseline"/></svg>`;
   el.innerHTML = s;
 }
@@ -67,6 +67,52 @@ window.timeChart = timeChart;  // shared with reliability.js
 
 // ---------------- render ----------------
 let data = null, shareKey = "share24";
+let fcSel = 0, fcXs = [];  // forecast hour shown in "Why this forecast?" (index into the 24 forecast hours); chart x values
+
+// ---- explanations (see netcheck/explain.py) ----
+const SINCE = {"Packet loss": (e, T) => `loss ${Math.round(e.loss)}% (normally ${T.loss.toFixed(1)}%)`,
+  "Internet latency": (e, T) => `latency ${e.worst >= 2000 ? "no reply" : Math.round(e.worst) + " ms"} (normally ${Math.round(T.rtt)} ms)`,
+  "Jitter": (e, T) => `jitter ${Math.round(e.jit)} ms (normally ${Math.round(T.jitter)} ms)`,
+  "Wi-Fi hop to router": (e, T) => `Wi-Fi hop ${Math.round(e.gw)} ms (normally ${Math.round(T.rtt_gw)} ms)`,
+  "Time of day": e => `at ${new Date(e.start * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}, an hour when this is rarer`};
+function eventWhy(e, L) {  // "stood out because of packet loss 49% · latency 36% (SHAP): loss 100% (normally 0.1%)…"
+  if (!e.why?.length) return L.anomaly_rule ? `Flagged by rule: ${esc(L.anomaly_rule)}.` : "";
+  const T = L.typical || {};
+  return `Stood out because of ${XAI.shareText(e.why)} ${XAI.tag()}: ${e.why.slice(0, 2).map(w => SINCE[w.f]?.(e, T)).filter(Boolean).join(", ")}.`;
+}
+const loadParts = (ld, r) => {  // linear load model, exact: latency = idle baseline + slope x traffic (+ everything else)
+  if (!ld || !(ld.slope > 0.5) || r.rtt == null || r.down == null) return null;
+  const mbps = (r.down + (r.up || 0)) * 8 / 1e6, fromLoad = ld.slope * mbps;
+  return {mbps, base: ld.intercept, load: fromLoad, rest: r.rtt - ld.intercept - fromLoad};
+};
+
+function renderFcWhy() {
+  const el = $("#fcWhy"), fc = data?.forecast || {}, fx = fc.explain, fut = (fc.forecast || []).map(r => ({...r, t: parseT(r.t)}));
+  $("#fcWhyTag").innerHTML = fx?.hours ? XAI.tag() : "";
+  if (!fx) { el.innerHTML = `<p class="sub empty">${fut.length ? "No explanation for this forecast yet." : "No forecast yet."}</p>`; return; }
+  if (fx.method === "formula") {
+    const src = fx.prior_src === "router" ? "the router's average since it started" : "the measured average";
+    el.innerHTML = `<p style="margin:0">There's no trained model to explain yet: the gradient-boosting forecaster needs 48 hours of history and NetCheck has ${fx.measured_hours}.
+        Until then the forecast is a formula:</p>
+      <div class="formula">per hour = ${fx.weight ? `${Math.round(100 * fx.weight)}% × measured average ${fmtB(fx.measured)} + ${Math.round(100 * (1 - fx.weight))}% × ${src} ${fmtB(fx.prior)}`
+        : `${src}, ${fmtB(fx.prior)}`} = <b>${fmtB(fx.per_hour)}</b></div>
+      <p class="sub" style="margin:0">The measured share grows by about 2% for every hour NetCheck records. The range shown is 0.4× to 1.8× that value.
+        Once the model trains, this panel shows SHAP values: how much each input raised or lowered each hour's forecast.</p>`;
+    return;
+  }
+  if (!fx.hours) { el.innerHTML = `<p class="sub empty">SHAP explanations need the <code>shap</code> Python package.</p>`; return; }
+  fcSel = Math.min(fcSel, fx.hours.length - 1);
+  const lbl = t => `${t.toLocaleDateString(undefined, {weekday: "short"})} ${hourLbl(t.getHours())}`;
+  el.innerHTML = `<div class="xgrid"><div>
+      <div class="xhead"><label class="sub">Hour <select id="fcSel">${fut.map((r, j) => `<option value="${j}" ${j === fcSel ? "selected" : ""}>${lbl(r.t)} · ${fmtB(r.v)}</option>`).join("")}</select></label>
+        <span class="sub">or click a forecast hour on the chart</span></div>
+      ${XAI.forecastWaterfall(fx.hours[fcSel], fx.base)}
+      <p class="sub" style="margin:10px 0 0">Starting from a typical hour, each input multiplies the forecast up (orange) or down (blue); the right column is the running total.
+        The model works on a log scale, so its SHAP values combine by multiplying. From the second hour on, “usage 1 h before” is itself a forecast.</p></div>
+    <div><h3>What the forecaster relies on most</h3>${XAI.shareBars(fx.importance, "var(--down)")}
+      <p class="sub" style="margin:8px 0 0">Average size of each input's SHAP value over ${fx.samples} past hours.</p></div></div>`;
+  $("#fcSel").onchange = e => { fcSel = +e.target.value; renderFcWhy(); };
+}
 
 function legend(items) { return `<span class="legend">${items.map(([c, l, dash]) => `<span><i style="background:${c}${dash ? ";height:2px;vertical-align:3px" : ""}"></i>${esc(l)}</span>`).join("")}</span>`; }
 
@@ -96,6 +142,8 @@ function render() {
   const lastHist = hist.length ? hist[hist.length - 1].t.getTime() : null;
   const xsU = []; const seen = new Set(); xs.forEach(t => { if (!seen.has(+t)) { seen.add(+t); xsU.push(t); } });
   const hv = new Map(hist.map(r => [+r.t, r.v])), fv = new Map(fut.map(r => [+r.t, r]));
+  const fxH = fc.explain?.hours ? new Map(fut.map((r, i) => [+r.t, fc.explain.hours[i]])) : new Map();
+  fcXs = xsU.map(t => fut.findIndex(r => +r.t === +t));  // chart slot -> forecast hour (-1 = measured)
   $("#fcMeta").innerHTML = `${esc(fc.method || "")}${D.models[0]?.accuracy != null ? ` · hourly accuracy ${D.models[0].accuracy}% on the last 24 h` : ""}` +
     legend([["var(--down)", "Measured"], ["var(--down)", "Forecast", true], ["color-mix(in srgb, var(--down) 25%, transparent)", "80% range"]]);
   timeChart($("#fcChart"), {
@@ -106,19 +154,26 @@ function render() {
     divider: fut.length ? fut[0].t : null, yFmt: fmtB,
     xFmt: t => t.getHours() === 0 ? t.toLocaleDateString(undefined, {weekday: "short"}) : `${pad2(t.getHours())}h`,
     tip: i => { const t = xsU[i], a = hv.get(+t), f = fv.get(+t);
-      return `<b>${t.toLocaleDateString(undefined, {weekday: "short"})} ${hourLbl(t.getHours())}</b>` + (a != null ? `<br>Measured: ${fmtB(a)}` : "") + (f ? `<br>Forecast: ${fmtB(f.v)}<br>Range: ${fmtB(f.lo)} – ${fmtB(f.hi)}` : ""); },
+      const x = fxH.get(+t);
+      return `<b>${t.toLocaleDateString(undefined, {weekday: "short"})} ${hourLbl(t.getHours())}</b>` + (a != null ? `<br>Measured: ${fmtB(a)}` : "") + (f ? `<br>Forecast: ${fmtB(f.v)}<br>Range: ${fmtB(f.lo)} – ${fmtB(f.hi)}` : "") +
+        (x ? `<br>Main drivers (SHAP): ${x.parts.slice(0, 2).map(p => `${esc(p.f.toLowerCase())} ×${p.factor.toFixed(2)}`).join(", ")}<br><i>click to see why</i>` : ""); },
     empty: liveState?.router?.logged_in ? "Waiting for the first router reading…" : "Log in to the router to start recording usage.",
   });
+  renderFcWhy();
 
   // latency + throughput timelines (same x axis, two charts: never two y-scales on one)
   const ser = (L.series || []).map(r => ({...r, t: parseT(r.t)}));
-  const ev = (L.events || []).map(e => ({t: new Date(e.start * 1000), tip: `<b>${esc(e.kind)}</b><br>${new Date(e.start * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}, ~${Math.max(1, Math.round((e.end - e.start) / 60 + .5))} min<br>worst ${e.worst >= 2000 ? "no reply" : Math.round(e.worst) + " ms"}${e.loss ? `, loss ${Math.round(e.loss)}%` : ""}`}));
+  const ev = (L.events || []).map(e => ({t: new Date(e.start * 1000), tip: `<b>${esc(e.kind)}</b><br>${new Date(e.start * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}, ~${Math.max(1, Math.round((e.end - e.start) / 60 + .5))} min<br>worst ${e.worst >= 2000 ? "no reply" : Math.round(e.worst) + " ms"}${e.loss ? `, loss ${Math.round(e.loss)}%` : ""}` +
+    (e.why?.length ? `<br>Stood out because of (SHAP):<br>${XAI.shareText(e.why)}` : "")}));
+  const ldM = L.load;
   $("#latLegend").innerHTML = legend([["var(--down)", "Internet (1.1.1.1)"], ["var(--up)", "Wi-Fi hop to router"], ["var(--critical)", "Incident (ML)"]]);
   timeChart($("#latChart"), {
     x: ser.map(r => r.t), step: 300e3, height: 180, label: "Latency over the last 24 hours",
     series: [{type: "line", color: "var(--down)", values: ser.map(r => r.rtt)}, {type: "line", color: "var(--up)", values: ser.map(r => r.rtt_gw)}],
     markers: ev, yFmt: v => `${Math.round(v)} ms`, xFmt: t => `${pad2(t.getHours())}:${pad2(t.getMinutes())}`,
-    tip: i => { const r = ser[i]; return `<b>${r.t.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}</b><br>Internet: ${fmtMs(r.rtt)}<br>Wi-Fi hop: ${fmtMs(r.rtt_gw)}${r.loss ? `<br>Loss: ${r.loss.toFixed(0)}%` : ""}`; },
+    tip: i => { const r = ser[i], p = loadParts(ldM, r);
+      return `<b>${r.t.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}</b><br>Internet: ${fmtMs(r.rtt)}<br>Wi-Fi hop: ${fmtMs(r.rtt_gw)}${r.loss ? `<br>Loss: ${r.loss.toFixed(0)}%` : ""}` +
+        (p ? `<br>Explained by the load model:<br>· idle baseline ${fmtMs(p.base)}<br>· traffic (${p.mbps.toFixed(1)} Mb/s) +${fmtMs(p.load)}<br>· other causes (mobile network, radio) ${p.rest >= 0 ? "+" : "−"}${fmtMs(Math.abs(p.rest))}` : ""); },
     empty: "Latency samples arrive every 30 s; the chart fills in over the next minutes.",
   });
   $("#tpLegend").innerHTML = legend([["var(--down)", "Download"], ["var(--up)", "Upload"]]);
@@ -146,13 +201,16 @@ function render() {
   const byH = new Map(hours.map(h => [h.hour, h])), best = new Set(L.best || []), worst = new Set(L.worst || []);
   const hx = Array.from({length: 24}, (_, i) => new Date(2000, 0, 1, i));
   $("#hourMeta").innerHTML = (L.best ? `Best: <b>${L.best.map(hourLbl).join(", ")}</b> · worst: <b>${L.worst.map(hourLbl).join(", ")}</b>` : "learning which hours are best (needs 6+ hours of the day)") +
+    ` <span data-tip="Each hour is ranked by its score: 90th-percentile latency in ms, plus 20 for every 1% of packet loss. Lower is better. Hours need 20+ samples (10 minutes) to be ranked.">· how it's ranked</span>` +
     legend([["var(--down)", "Median"], ["var(--muted)", "Bad moments (90th pct)", true]]);
   timeChart($("#hourChart"), {
     x: hx, step: 3600e3, height: 170, label: "Latency by hour of day",
     series: [{type: "bar", color: "var(--down)", values: hx.map((_, i) => byH.get(i)?.median ?? null)},
              {type: "line", color: "var(--muted)", dash: true, values: hx.map((_, i) => byH.get(i)?.p90 ?? null)}],
     yFmt: v => `${Math.round(v)} ms`, xFmt: t => `${pad2(t.getHours())}h`,
-    tip: i => { const h = byH.get(i); return `<b>${hourLbl(i)}–${hourLbl((i + 1) % 24)}</b>` + (h ? `<br>Median ${fmtMs(h.median)}<br>90th pct ${fmtMs(h.p90)}<br>Loss ${h.loss.toFixed(1)}%<br>${h.n} samples${best.has(i) ? "<br>★ one of the best hours" : worst.has(i) ? "<br>one of the worst hours" : ""}` : "<br>no samples yet"); },
+    tip: i => { const h = byH.get(i); return `<b>${hourLbl(i)}–${hourLbl((i + 1) % 24)}</b>` + (h ? `<br>Median ${fmtMs(h.median)}<br>90th pct ${fmtMs(h.p90)}<br>Loss ${h.loss.toFixed(1)}%<br>${h.n} samples` +
+      (h.score != null ? `<br>Rank score ${Math.round(h.score)} = ${fmtMs(h.p90)} + 20 × ${h.loss.toFixed(1)}% loss` : "") +
+      `${best.has(i) ? "<br>★ one of the best hours" : worst.has(i) ? "<br>one of the worst hours" : ""}` : "<br>no samples yet"); },
   });
 
   // load -> latency scatter + regression line
@@ -181,24 +239,43 @@ function render() {
 
   // anomalies & incidents
   const items = [];
-  for (const a of dev.anomalies || []) items.push(`<li><span class="dot warning"></span><div><b>${esc(a.name)}</b> used ${fmtB(a.bytes)} on ${esc(a.t)}, about ${Math.max(2, Math.round(a.bytes / Math.max(a.typical, 1e6)))}× its usual ${fmtB(a.typical)} (${esc(a.baseline)})${a.night ? ", at night" : ""}.<div class="sub">usage anomaly · robust z = ${a.z}</div></div></li>`);
-  for (const e of (L.events || []).slice().reverse()) items.push(`<li><span class="dot ${e.loss >= 100 ? "critical" : "serious"}"></span><div><b>${esc(e.kind)}</b> at ${new Date(e.start * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}, about ${Math.max(1, Math.round((e.end - e.start) / 60 + .5))} min, worst ${e.worst >= 2000 ? "no reply" : Math.round(e.worst) + " ms"}.<div class="sub">latency anomaly · IsolationForest</div></div></li>`);
+  for (const a of dev.anomalies || []) items.push(`<li><span class="dot warning"></span><div><b>${esc(a.name)}</b> used ${fmtB(a.bytes)} on ${esc(a.t)}, about ${Math.max(2, Math.round(a.bytes / Math.max(a.typical, 1e6)))}× its usual ${fmtB(a.typical)} (${esc(a.baseline)})${a.night ? ", at night" : ""}.<div class="sub">usage anomaly · robust z = ${a.z}</div>
+    ${a.spread != null ? XAI.why("ua" + a.mac + a.ts, "Why flagged?", `z = (used − typical) ÷ usual spread = (${fmtB(a.bytes)} − ${fmtB(a.typical)}) ÷ ${fmtB(a.spread)} = <b>${a.z}</b>.
+      Typical is the median of ${a.n_base} hours (${esc(a.baseline)}); the spread is their median distance from it, plus 1 MB so quiet devices don't trigger on noise.
+      An hour is flagged when z is over 4, and it's over 50 MB and over 3× typical.`) : ""}</div></li>`);
+  for (const e of (L.events || []).slice().reverse()) items.push(`<li><span class="dot ${e.loss >= 100 ? "critical" : "serious"}"></span><div><b>${esc(e.kind)}</b> at ${new Date(e.start * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}, about ${Math.max(1, Math.round((e.end - e.start) / 60 + .5))} min, worst ${e.worst >= 2000 ? "no reply" : Math.round(e.worst) + " ms"}.<div class="sub">latency anomaly · IsolationForest</div>
+    <div class="xline">${eventWhy(e, L)}</div></div></li>`);
   $("#anoms").innerHTML = items.length ? `<ul class="anoms">${items.slice(0, 8).join("")}</ul>${items.length > 8 ? `<p class="sub">+ ${items.length - 8} smaller events (markers on the latency chart)</p>` : ""}` : `<p class="sub empty">Nothing unusual detected in the last 24 h.</p>`;
 
-  // clusters
+  // what makes latency samples anomalous, overall (SHAP)
+  const drv = L.anomaly_drivers;
+  $("#anDrvTag").innerHTML = drv ? XAI.tag() : "";
+  $("#anDrivers").innerHTML = drv ? XAI.shareBars(drv.shares) + `<p class="sub" style="margin:8px 0 0">Each measurement's share of what made samples stand out to the IsolationForest,
+      from SHAP values on ${drv.samples} of the ${drv.of} unusual 30-s samples in the last 7 days. Time of day is an input, so a slower evening that's normal for you doesn't count.
+      Each incident in “Unusual activity” has its own breakdown.</p>`
+    : L.anomaly_rule ? `<p class="sub empty">The detector is still learning (it needs 120 samples), so incidents come from a simple rule: ${esc(L.anomaly_rule)}.</p>`
+    : `<p class="sub empty">Shows what drives unusual latency once the detector has found some.</p>`;
+
+  // clusters, with why each device is in its group (distance-margin attribution, explain.kmeans_margins)
   const cl = dev.clusters || [];
-  $("#clusters").innerHTML = cl.length ? `<table><thead><tr><th>Device</th><th>Behavior group</th><th class="num">Total</th><th class="num">Active hours</th><th class="num">Night share</th></tr></thead><tbody>` +
-    cl.map(c => `<tr><td>${esc(c.name)}</td><td><span class="tag">${esc(c.label)}</span></td><td class="num">${fmtB(c.total)}</td><td class="num">${Math.round(100 * c.active_frac)}%</td><td class="num">${Math.round(100 * c.night_share)}%</td></tr>`).join("") + "</tbody></table>"
+  const clv = w => (w.f === "Total data" || w.f === "Data per active hour" ? fmtB : XAI.pct)(w.value);
+  $("#clusters").innerHTML = cl.length ? `<table><thead><tr><th>Device</th><th>Behavior group</th><th>Why this group</th><th class="num">Total</th><th class="num">Active hours</th><th class="num">Night share</th></tr></thead><tbody>` +
+    cl.map(c => `<tr><td>${esc(c.name)}</td><td><span class="tag" data-tip="${c.label_why ? `<b>${esc(c.label)}</b><br>Named so because ${esc(c.label_why)}.` : ""}">${esc(c.label)}</span></td>
+      <td class="sub" data-tip="${c.why ? esc(`Each feature's share of the margin that keeps this device closer to its own group than to the next closest (${c.alt === c.label ? `another “${c.alt}” group` : c.alt}):<br>` +
+        c.why.map(w => `${w.f}: ${Math.round(100 * w.share)}%`).join("<br>") + "<br>Shares above 100% mean other features point slightly the other way.") : ""}">${c.why ? c.why.map(w => `${w.dir} ${esc(w.f.toLowerCase())} (${clv(w)})`).join(" · ") || "near the group's centre" : "–"}</td>
+      <td class="num">${fmtB(c.total)}</td><td class="num">${Math.round(100 * c.active_frac)}%</td><td class="num">${Math.round(100 * c.night_share)}%</td></tr>`).join("") + "</tbody></table>"
     : `<p class="sub empty">Groups devices by how they use the network once 4+ devices have 3+ hours of data.</p>`;
 
   // model status
   const lab = {active: ["good", "Active"], fallback: ["warning", "Fallback"], learning: ["", "Learning"]};
-  $("#models").innerHTML = `<table><thead><tr><th>Model</th><th>Method</th><th>Status</th><th>Training data</th><th class="num">Accuracy</th></tr></thead><tbody>` +
+  $("#models").innerHTML = `<table><thead><tr><th>Model</th><th>Method</th><th>Status</th><th>Training data</th><th class="num">Accuracy</th><th>Explained by</th></tr></thead><tbody>` +
     D.models.map(m => { const [c, l] = lab[m.status] || lab.learning, p = Math.min(100, 100 * (m.data_points || 0) / m.needed);
       return `<tr><td><b>${esc(m.name)}</b></td><td class="sub">${esc(m.kind)}</td><td><span class="dot ${c}" style="display:inline-block;margin-right:6px"></span>${l}</td>
         <td><div style="display:flex;align-items:center;gap:8px"><div class="bar" style="width:90px;min-width:90px"><span class="d" style="flex:${p};border-radius:4px"></span><span style="flex:${100 - p}"></span></div>
         <span class="sub">${m.data_points ?? 0} / ${m.needed} ${esc(m.unit || (m.name.includes("forecast") ? "hours" : "samples"))}</span></div>${m.note ? `<div class="sub">${esc(m.note)}</div>` : ""}</td>
-        <td class="num">${m.accuracy != null ? m.accuracy + "%" : "–"}</td></tr>`; }).join("") + "</tbody></table>";
+        <td class="num">${m.accuracy != null ? m.accuracy + "%" : "–"}</td>
+        <td class="sub">${m.explain ? (m.explain.startsWith("SHAP") ? XAI.tag() + " TreeExplainer" : esc(m.explain)) : "–"}</td></tr>`; }).join("") + "</tbody></table>" +
+    (D.xai && !D.xai.shap ? `<p class="note warn">SHAP explanations are off: install the <code>shap</code> Python package and restart NetCheck.</p>` : "");
 }
 
 async function load(force) {
@@ -208,6 +285,10 @@ async function load(force) {
   b.disabled = false; b.classList.remove("spin");
 }
 $("#btnIns").onclick = () => load(true);
+$("#fcChart").addEventListener("click", e => {  // click a forecast hour -> "Why this forecast?" shows it
+  const r = e.target.closest("[data-i]"), j = r ? fcXs[+r.dataset.i] : -1;
+  if (j >= 0) { fcSel = j; renderFcWhy(); $("#fcWhy").scrollIntoView({block: "nearest", behavior: "smooth"}); }
+});
 document.querySelectorAll("[data-share]").forEach(b => b.onclick = () => { shareKey = b.dataset.share;
   document.querySelectorAll("[data-share]").forEach(x => x.classList.toggle("on", x === b)); render(); });
 $("#planForm").onsubmit = async e => { e.preventDefault();

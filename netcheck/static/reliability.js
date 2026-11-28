@@ -7,6 +7,10 @@ const when = ts => { const d = new Date(ts * 1000), same = d.toDateString() === 
     d.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}); };
 const durTxt = s => s == null ? "–" : s < 90 ? `${Math.round(s)} s` : fmtDur(s);
 const KIND = {down: ["critical", "Internet down"], wifi: ["serious", "PC lost the router"], degraded: ["warning", "Bad connection"]};
+// why an incident got its kind: the detector's rules (history.py sample/_track)
+const KIND_WHY = {down: "Why “Internet down”: the router answered, but 1.1.1.1, 8.8.8.8 and an HTTPS check all failed.",
+  wifi: "Why “PC lost the router”: neither the router nor the internet answered this PC, so the Wi-Fi link (or the router itself) was the problem, not the mobile network.",
+  degraded: "Why “Bad connection”: 3 samples in a row (about 90 s) had 50% or more packet loss or latency of 400 ms or more."};
 const CAT_DOT = {outage: "critical", degraded: "warning", quota: "warning", new_device: "", usage_spike: "serious"};
 let R = null, H = null, notifyMsg = "";
 const radioTag = r => r ? `<span class="tag" style="${r.endc ? "" : "background:color-mix(in srgb, var(--warning) 25%, var(--surface-2))"}">${r.endc ? "5G" : "4G only"}</span>` : "";
@@ -17,7 +21,8 @@ function render() {
   const U = R.uptime || {}, cur = R.current;
   $("#relMeta").textContent = cur ? "outage in progress" : `${(U["30d"] || {}).outages ?? 0} outages in 30 days`;
   $("#relNow").innerHTML = cur ? `<div class="verdict"><span class="dot ${KIND[cur.kind]?.[0] || "critical"}"></span>
-    <span>${esc(cur.label)}, for ${durTxt(cur.duration_s)} so far (since ${new Date(cur.start * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})})</span></div>` : "";
+    <span>${esc(cur.label)}, for ${durTxt(cur.duration_s)} so far (since ${new Date(cur.start * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})})
+      <span class="xline" style="display:block;font-weight:400">${esc(KIND_WHY[cur.kind] || "")}</span></span></div>` : "";
 
   const tile = (k, label) => { const u = U[k] || {}, p = u.pct;
     const val = p == null ? "–" : (p >= 99.95 && p < 100 ? p.toFixed(2) : p.toFixed(1)) + "%";
@@ -30,7 +35,7 @@ function render() {
   const inc = R.incidents || [];
   $("#relInc").innerHTML = inc.length ? `<table><thead><tr><th>When</th><th>What</th><th class="num">Lasted</th><th class="num">Worst</th></tr></thead><tbody>` +
     inc.slice(0, 10).map(i => { const [c, l] = KIND[i.kind] || ["", i.kind];
-      return `<tr data-tip="${esc(i.label + radioTip(i.radio))}"><td>${esc(when(i.start))}</td><td><span class="dot ${c}" style="display:inline-block;margin-right:6px"></span>${esc(l)}${i.ongoing ? ' <span class="tag">now</span>' : ""} ${radioTag(i.radio)}</td>
+      return `<tr data-tip="${esc(`<b>${esc(i.label)}</b>` + radioTip(i.radio) + (KIND_WHY[i.kind] ? `<br>${KIND_WHY[i.kind]}` : ""))}"><td>${esc(when(i.start))}</td><td><span class="dot ${c}" style="display:inline-block;margin-right:6px"></span>${esc(l)}${i.ongoing ? ' <span class="tag">now</span>' : ""} ${radioTag(i.radio)}</td>
         <td class="num">${durTxt(i.duration_s)}</td><td class="num">${i.worst_rtt == null ? "–" : i.worst_rtt >= 2000 ? "no reply" : Math.round(i.worst_rtt) + " ms"}${i.max_loss ? `<div class="sub">${Math.round(i.max_loss)}% loss</div>` : ""}</td></tr>`; }).join("") +
     `</tbody></table>${inc.length > 10 ? `<p class="sub">+ ${inc.length - 10} more in the CSV export</p>` : ""}`
     : `<p class="sub" style="margin:8px 0">No outages recorded in the last 30 days.</p>`;

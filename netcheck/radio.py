@@ -106,7 +106,8 @@ def report(hist, hours: int = 24) -> dict:
     import pandas as pd
     now = time.time()
     rad = pd.DataFrame(hist.radio(now - 7 * 86400))
-    out = {"series": [], "events": [], "compare": [], "stats": {}}
+    # scale: the grade thresholds, so the page can explain each grade ("fair: 0 to 13 dB")
+    out = {"series": [], "events": [], "compare": [], "stats": {}, "scale": {"names": GRADE_NAMES, **_GRADES}}
     if rad.empty:
         return out
     rad = rad.sort_values("ts")

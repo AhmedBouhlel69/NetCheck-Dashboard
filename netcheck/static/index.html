@@ -239,6 +239,40 @@ a.btnlink:hover { border-color: var(--muted); }
 .alerts li { display: flex; gap: 8px; align-items: flex-start; } .alerts .dot { margin-top: 5px; }
 form.plan { display: flex; gap: 6px; align-items: center; }
 form.plan input { width: 64px; padding: 3px 6px; }
+/* ---- explanations (XAI, see xai.js) ---- */
+details.why { margin: 8px 0 0; font-size: 13px; }
+details.why > summary { cursor: pointer; color: var(--accent); font-size: 12px; font-weight: 500; list-style: none;
+  display: inline-flex; align-items: center; gap: 5px; }
+details.why > summary::-webkit-details-marker { display: none; }
+details.why > summary::before { content: "▸"; font-size: 10px; transition: transform .15s; }
+details.why[open] > summary::before { transform: rotate(90deg); }
+details.why > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+.why-body { margin-top: 8px; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); overflow-x: auto; }
+.xtag { display: inline-block; font-size: 10px; letter-spacing: .05em; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  border-radius: 4px; padding: 0 5px; font-weight: 600; line-height: 15px; text-transform: none; vertical-align: 1px; }
+.xline { font-size: 12px; color: var(--text-2); margin-top: 3px; }
+.xbars { display: grid; gap: 5px; }
+.xbar-row { display: grid; grid-template-columns: minmax(0, 170px) 1fr 40px; gap: 8px; align-items: center; font-size: 12px; }
+.xbar-row .xl, .xwf .xl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xtrack { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; }
+.xtrack i { display: block; height: 100%; border-radius: 4px; }
+.xwf { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(70px, 1fr) 46px 62px; gap: 6px 10px; align-items: center; font-size: 12px; }
+.xdiv { position: relative; height: 10px; background: linear-gradient(var(--muted), var(--muted)) center / 1px 100% no-repeat; }
+.xdiv i { position: absolute; top: 1px; height: 8px; border-radius: 3px; }
+.xwf .tot { font-weight: 650; border-top: 1px solid var(--line); padding-top: 6px; align-self: stretch; }
+.xup { color: var(--up); } .xdown { color: var(--down); }
+@media (max-width: 600px) {  /* phones: drop the bar column (the coloured ×factor shows the direction), let names wrap */
+  .xwf { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) 46px 60px; }
+  .xwf .xbarcol { display: none; }
+  .xwf .xl, .xbar-row .xl { white-space: normal; }
+}
+.xgrid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 18px 26px; }
+@media (max-width: 1100px) { .xgrid { grid-template-columns: 1fr; } }
+.xhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.formula { font-variant-numeric: tabular-nums; background: var(--surface-2); border-radius: 8px; padding: 10px 12px; margin: 8px 0; }
+table.xchecks td { padding: 5px 8px; border-bottom: 1px solid var(--line); }
+table.xchecks tr:last-child td { border-bottom: 0; }
+table.xchecks tr.hit td { background: color-mix(in srgb, var(--warning) 12%, transparent); }
 @keyframes s { to { transform: rotate(360deg); } }
 </style>
 </head>
@@ -285,7 +319,8 @@ form.plan input { width: 64px; padding: 3px 6px; }
   <div class="mod-head"><h2 class="mod-title">Connection</h2><span class="sub">Connection check, speed test and your router.</span></div>
   <section class="card span-7">
     <h2>Internet connection <span class="right"><button id="btnTest" class="primary">Run check</button></span></h2>
-    <div class="verdict"><span class="dot" id="vDot"></span><span id="vText">Running first check…</span></div>
+    <div class="verdict" style="margin-bottom:0"><span class="dot" id="vDot"></span><span id="vText">Running first check…</span></div>
+    <div id="vWhy" style="margin-bottom:14px"></div>
     <div class="grid2">
       <div>
         <h3>Latency (10 pings each)</h3>
@@ -383,6 +418,7 @@ form.plan input { width: 64px; padding: 3px 6px; }
     <div class="tiles" id="insTiles"></div>
     <div class="ins-grid">
       <div class="panel wide"><h3>Hourly internet usage: last 48 h and next 24 h <span class="sub" id="fcMeta"></span></h3><div class="chart" id="fcChart"></div></div>
+      <div class="panel wide"><h3>Why this forecast? <span id="fcWhyTag"></span></h3><div id="fcWhy"></div></div>
       <div class="panel"><h3>Latency, last 24 h <span id="latLegend"></span></h3><div class="chart" id="latChart"></div></div>
       <div class="panel"><h3>Network throughput, last 24 h <span id="tpLegend"></span></h3><div class="chart" id="tpChart"></div></div>
       <div class="panel"><h3>When you use data (whole network, 7 days)</h3><div id="heatmap"></div></div>
@@ -391,7 +427,8 @@ form.plan input { width: 64px; padding: 3px 6px; }
       <div class="panel"><h3>Who uses the data <span class="seg"><button data-share="share24" class="on">24 h</button><button data-share="share7">7 days</button></span></h3>
         <div id="share"></div></div>
       <div class="panel"><h3>Unusual activity (ML)</h3><div id="anoms"></div></div>
-      <div class="panel"><h3>Device behavior groups (clustering)</h3><div id="clusters"></div></div>
+      <div class="panel"><h3>What makes latency unusual <span id="anDrvTag"></span></h3><div id="anDrivers"></div></div>
+      <div class="panel wide"><h3>Device behavior groups (clustering)</h3><div id="clusters" style="overflow-x:auto"></div></div>
       <div class="panel wide"><h3>Models</h3><div id="models" style="overflow-x:auto"></div></div>
     </div>
   </section>
@@ -440,6 +477,7 @@ form.plan input { width: 64px; padding: 3px 6px; }
 <div class="tip" id="tip"></div>
 
 <script src="/static/nav.js"></script>
+<script src="/static/xai.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -472,7 +510,9 @@ function renderTest(t) {
   if (!t || !t.gateway) return;
   $("#vDot").className = "dot " + t.verdict.level;
   $("#vText").textContent = t.verdict.text;
-  const rows = [["Router (" + t.gateway.host + ")", t.gateway], ["Cloudflare 1.1.1.1", t.internet[0]], ["Google 8.8.8.8", t.internet[1]]];
+  $("#vWhy").innerHTML = t.verdict.checks ? XAI.why("verdict", "Why this verdict?", XAI.checks(t.verdict.checks) +
+    `<p class="sub" style="margin:8px 0 0">The verdict takes the worst of these checks. Highlighted rows are the ones that set it.</p>`) : "";
+  const rows =[["Router (" + t.gateway.host + ")", t.gateway], ["Cloudflare 1.1.1.1", t.internet[0]], ["Google 8.8.8.8", t.internet[1]]];
   $("#pingTbl tbody").innerHTML = rows.map(([n, p]) => `<tr><td><span class="dot ${p.received ? level(p.avg, p.loss_pct) : "critical"}" style="display:inline-block;margin-right:6px"></span>${esc(n)}</td>
     <td class="num">${p.avg ?? "–"} ms</td><td class="num">${p.jitter ?? "–"} ms</td><td class="num">${p.min ?? "–"} / ${p.max ?? "–"}</td>
     <td class="num">${p.loss_pct}%</td></tr>`).join("");
@@ -660,9 +700,23 @@ function detailRow(d, name) {
     ["Packets", w.down_packets != null ? `↓ ${w.down_packets} · ↑ ${w.up_packets}` : null],
     ["Active internet connections", d.live?.active_conns], ["Network", w.ssid ? `${w.ssid} (${w.iface})` : null],
     ["Usage source", d.live?.source], ["First seen", d.first_seen ? new Date(d.first_seen*1000).toLocaleString() : null], ["Found by", (d.via||[]).join(", ")]];
-  return `<tr class="details"><td colspan="8"><div class="grid2"><div class="kv">${kv(items)}</div>
+  return `<tr class="details"><td colspan="8"><div class="grid2"><div><div class="kv">${kv(items)}</div>${devExplain(d)}</div>
     <div><h3 style="display:flex">Last 24 h <button class="rename" style="margin-left:auto" data-mac="${esc(d.mac)}" data-name="${esc(d.custom_name || "")}">Rename</button></h3>
     <div class="chart" id="devChart"></div></div></div></td></tr>`;
+}
+
+// what the device models (Insights) say about this device, and why
+const CL_FMT = {"Total data": fmtB, "Data per active hour": fmtB};
+function devExplain(d) {
+  const I = NC.data.insights?.devices; if (!I) return "";
+  const cl = (I.clusters || []).find(c => c.mac === d.mac), an = (I.anomalies || []).filter(a => a.mac === d.mac);
+  let h = "";
+  if (cl?.why) h += `<h3 style="margin-top:14px">Behavior group</h3><span class="tag" data-tip="Named so because ${esc(cl.label_why)}">${esc(cl.label)}</span>
+    <div class="xline">Why: ${cl.why.map(w => `${w.dir} ${esc(w.f.toLowerCase())} (${(CL_FMT[w.f] || XAI.pct)(w.value)})`).join(" · ") || "close to the group's centre on every feature"}.
+      Next closest: ${cl.alt === cl.label ? `another “${esc(cl.alt)}” group` : esc(cl.alt)}. <a href="#insights">Groups on Insights</a></div>`;
+  for (const a of an.filter(a => a.n_base != null)) h += `<h3 style="margin-top:14px">Unusual usage</h3><div class="xline"><b>${fmtB(a.bytes)}</b> on ${esc(a.t)}, against a typical ${fmtB(a.typical)}
+    (${esc(a.baseline)}): z = ${a.z}. Flagged because z is over 4, and it's over 50 MB and over 3× typical.</div>`;
+  return h;
 }
 
 async function loadDevChart(mac) { const h = await api(`/api/history?mac=${encodeURIComponent(mac)}`); const el = $("#devChart"); if (el) drawChart(el, h); }

@@ -1,6 +1,7 @@
 """Statistics and ML models over NetCheck's recorded history.
 
-Models (each reports its own status, data used and accuracy so nothing pretends to know more than it does):
+Models (each reports its own status, data used, accuracy and how its output is explained - see explain.py -
+so nothing pretends to know more than it does):
   1. Usage forecaster      - gradient-boosting quantile regression on hourly internet usage (next 24 h + month end).
                              Until 48 h of history exist: router's own average since boot, shaped by observed hours.
   2. Latency anomalies     - IsolationForest on (latency, jitter, loss, Wi-Fi hop) samples, grouped into events.
@@ -16,10 +17,18 @@ from datetime import datetime, timedelta
 import numpy as np
 import pandas as pd
 
+from . import explain
 from .history import History
 from .usage import UsageTracker
 
 MB = 1e6
+
+
+def _fmtb(b: float) -> str:
+    for u in ("B", "KB", "MB", "GB"):
+        if abs(b) < 1000 or u == "GB":
+            return f"{b:.0f} {u}" if u == "B" or abs(b) >= 100 else f"{b:.1f} {u}"
+        b /= 1000
 
 
 def _hour_index(rows) -> pd.Series:
@@ -111,6 +120,13 @@ class Insights:
             known = {t: v for t, v in y.items() if not pd.isna(v)}  # log1p bytes by hour
             preds = {0.1: [], 0.5: [], 0.9: []}
             H = timedelta(hours=1)
+            rows_f, shown = [], []  # inputs of each future hour, kept for the SHAP explanation
+
+            def lag(ts, col):  # what an input was, for display: measured, an earlier forecast, or the average fill
+                v = known.get(ts)
+                if v is None:
+                    return {"bytes": float(np.expm1(fill[col])), "src": "average"}
+                return {"bytes": float(np.expm1(v)), "src": "forecast" if ts >= cur_hour else "measured"}
             for t in future:
                 prev6 = [known.get(t - k * H) for k in range(1, 7)]
                 prev6 = [v for v in prev6 if v is not None]
@@ -119,24 +135,44 @@ class Insights:
                        "lag1": known.get(t - H), "lag2": known.get(t - 2 * H), "lag24": known.get(t - 24 * H),
                        "roll6": np.mean(prev6) if len(prev6) >= 2 else None}
                 f = pd.DataFrame([row], columns=X.columns).astype(float).fillna(fill)
+                n_fc = sum(1 for k in range(1, 7) if t - k * H >= cur_hour)
+                shown.append({"Hour of day": {"text": f"{t.hour:02d}:00"},
+                              "Day of week": {"text": t.strftime("%A") + (" (weekend)" if t.dayofweek >= 5 else "")},
+                              "Usage 1 h before": lag(t - H, "lag1"), "Usage 2 h before": lag(t - 2 * H, "lag2"),
+                              "Same hour yesterday": lag(t - 24 * H, "lag24"),
+                              "Average of the 6 h before": {"bytes": float(np.expm1(f["roll6"].iloc[0])),
+                                                            "src": "average" if row["roll6"] is None else
+                                                            "measured" if not n_fc else "forecast" if n_fc == 6 else "partly forecast"}})
+                rows_f.append(f)
                 for q, mdl in models.items():
                     preds[q].append(float(np.expm1(mdl.predict(f)[0])))
                 known[t] = np.log1p(preds[0.5][-1])  # recursive: today's prediction feeds the next hour's lags
             yhat, lo, hi = preds[0.5], preds[0.1], preds[0.9]
             method = "trained model"
             model["status"] = "active"
+            try:
+                xai = explain.forecast(models[0.5], X[mask].fillna(fill), pd.concat(rows_f), shown)
+            except Exception as e:  # an explanation must never break the forecast itself
+                print("forecast explanation failed:", e)
+                xai = None
+            model["explain"] = "SHAP (TreeExplainer)" if xai else None
         else:
             # fallback: router's long-run average rate, shaped by any hour-of-day pattern already seen
             base = prior_rate or (observed.mean() if n else None)
             if base is None:
                 return {"method": "none", "history": [], "forecast": []}, dict(model, status="learning")
-            if n >= 6:
-                w = n / 48  # trust what NetCheck measured more as it measures more
+            prior = base
+            w = n / 48 if n >= 6 else 0.0  # trust what NetCheck measured more as it measures more
+            if w:
                 base = w * observed.mean() + (1 - w) * base
             yhat = [base] * 24
             lo, hi = [base * 0.4] * 24, [base * 1.8] * 24
             method = "router average since boot" + (" blended with measured hours" if n >= 6 else "")
             model["status"] = "fallback"
+            # no trained model to explain yet: the forecast is a formula, so show the formula with its numbers
+            xai = {"method": "formula", "per_hour": float(base), "prior": float(prior), "prior_src": "router" if prior_rate else "measured",
+                   "measured": float(observed.mean()) if n else None, "weight": round(w, 3), "measured_hours": n}
+            model["explain"] = "formula shown"
         hist = s[s.index >= cur_hour - timedelta(hours=47)]
         remaining_today = sum(v for t, v in zip(future, yhat) if t.date() == now.date())
         cur_partial = float(s.get(cur_hour, 0.0))
@@ -148,6 +184,7 @@ class Insights:
             "today_predicted": so_far_today - cur_partial + remaining_today,
             "daily_rate": float(np.sum(yhat)),
             "prior_daily": prior_rate * 24 if prior_rate else None,
+            "explain": xai,
         }
         return out, model
 
@@ -207,6 +244,10 @@ class Insights:
         feat = feat.fillna(feat.median(numeric_only=True)).fillna(0)
         m = {"name": "Latency anomaly detector", "kind": "IsolationForest", "data_points": len(df), "needed": 120}
         df["anom"] = False
+        iso = X = None
+        med_rtt = float(feat["rtt"].median())
+        out["typical"] = {"rtt": med_rtt, "jitter": float(feat["jitter"].median()), "loss": float(df["loss"].mean()),
+                          "rtt_gw": float(feat["rtt_gw"].median())}  # 7-day normal, for "450 ms (normally 60 ms)"
         if len(df) >= 120:
             from sklearn.ensemble import IsolationForest
             iso = IsolationForest(n_estimators=200, contamination=0.03, random_state=0)
@@ -220,23 +261,27 @@ class Insights:
                    & (feat["rtt_gw"] < 50), "anom"] = False
             m["status"] = "active"
         else:
-            med = feat["rtt"].median()
-            df["anom"] = (feat["rtt"] > 3 * med) | (df["loss"] >= 50)
+            df["anom"] = (feat["rtt"] > 3 * med_rtt) | (df["loss"] >= 50)
             m["status"] = "learning"
+            out["anomaly_rule"] = f"latency over 3× the median ({med_rtt:.0f} ms) or at least 50% packet loss"
+            m["explain"] = "rule shown"
         models.append(m)
         # group anomalous samples into events
         events, cur = [], None
         for r in df[df["anom"]].itertuples():
             rtt = 2000.0 if pd.isna(r.rtt) else r.rtt
             gw = 0.0 if pd.isna(r.rtt_gw) else r.rtt_gw
+            jit = 0.0 if pd.isna(r.jitter) else r.jitter
             if cur and r.ts - cur["end"] <= 90:
                 cur["end"] = r.ts
                 cur["n"] += 1
                 cur["worst"] = max(cur["worst"], rtt)
                 cur["loss"] = max(cur["loss"], r.loss)
                 cur["gw"] = max(cur["gw"], gw)
+                cur["jit"] = max(cur["jit"], jit)
+                cur["rows"].append(r.Index)
             else:
-                cur = {"start": r.ts, "end": r.ts, "n": 1, "worst": rtt, "loss": r.loss, "gw": gw}
+                cur = {"start": r.ts, "end": r.ts, "n": 1, "worst": rtt, "loss": r.loss, "gw": gw, "jit": jit, "rows": [r.Index]}
                 events.append(cur)
         for e in events:
             e["kind"] = ("Internet outage" if e["loss"] >= 100 else "Wi-Fi hop spike (PC ↔ router)" if e["gw"] > 50
@@ -245,6 +290,25 @@ class Insights:
         for e in recent:
             e["severity"] = (1000 if e["loss"] >= 100 else 0) + e["loss"] * 5 + e["worst"] / 10 + e["n"] * 5
         out["events"] = sorted(sorted(recent, key=lambda e: -e["severity"])[:15], key=lambda e: e["start"])
+        # SHAP: which measurements made each incident stand out, and what drives anomalies overall (7 days)
+        if iso is not None and df["anom"].any():
+            try:
+                anom = np.flatnonzero(df["anom"].values)
+                # every sample of the incidents shown, plus a uniform sample of all anomalies for the overall drivers
+                sample = np.random.RandomState(0).choice(anom, min(len(anom), 300), replace=False)
+                rows = np.union1d(sample, [r for e in out["events"] for r in e["rows"]]).astype(int)
+                push = explain.anomaly_pushes(iso, X[rows])
+                if push is not None:
+                    at = {r: i for i, r in enumerate(rows)}
+                    for e in out["events"]:
+                        e["why"] = [s for s in explain.shares(push[[at[r] for r in e["rows"]]]) if s["share"] >= 0.05][:3]
+                    out["anomaly_drivers"] = {"shares": explain.shares(push[[at[r] for r in sample]]), "samples": int(len(sample)),
+                                              "of": int(len(anom)), "method": "SHAP · TreeExplainer (exact)"}
+                    m["explain"] = "SHAP (TreeExplainer)"
+            except Exception as ex:
+                print("anomaly explanation failed:", ex)
+        for e in events:
+            e.pop("rows", None)
 
         # --- 3. load -> latency regression (bufferbloat estimated continuously, no test traffic needed)
         L = df.dropna(subset=["rtt", "down"]).copy()
@@ -262,7 +326,8 @@ class Insights:
                            "at": {x: icpt + slope * x for x in (0, 5, 10, 20)},
                            "points": L.sample(min(len(L), 400), random_state=0)[["mbps", "rtt"]].round(2).values.tolist(),
                            "max_mbps": float(L["mbps"].quantile(0.99))}
-            m.update(status="active", accuracy=round(max(r2, 0) * 100))
+            # a one-input linear model explains itself exactly: latency = idle baseline + slope x traffic
+            m.update(status="active", accuracy=round(max(r2, 0) * 100), explain="exact: baseline + slope × traffic")
         else:
             m["status"] = "learning"
             m["note"] = "needs moments with real traffic (> 1 Mb/s) to learn from"
@@ -276,14 +341,15 @@ class Insights:
         hours = []
         for h, grp in g:
             r = grp["rtt"].dropna()
+            p90, loss = (float(r.quantile(0.9)) if len(r) else None), float(grp["loss"].mean())
             hours.append({"hour": int(h), "n": int(len(grp)), "median": float(r.median()) if len(r) else None,
-                          "p90": float(r.quantile(0.9)) if len(r) else None, "loss": float(grp["loss"].mean())})
+                          "p90": p90, "loss": loss, "score": p90 + 20 * loss if p90 is not None else None})
         out["hours"] = hours
         good_hours = [h for h in hours if h["n"] >= 20 and h["p90"] is not None]
         m = {"name": "Best hours", "kind": "per-hour latency distribution", "data_points": len(good_hours),
-             "needed": 6, "unit": "hours of day covered"}
+             "needed": 6, "unit": "hours of day covered", "explain": "ranking score shown per hour"}
         if len(good_hours) >= 6:
-            best = sorted(good_hours, key=lambda h: (h["p90"] + 20 * h["loss"]))
+            best = sorted(good_hours, key=lambda h: h["score"])
             out["best"] = [h["hour"] for h in best[:3]]
             out["worst"] = [h["hour"] for h in best[-3:]][::-1]
             m["status"] = "active"
@@ -325,7 +391,8 @@ class Insights:
 
         # --- 5. usage anomalies (robust z-score vs the device's own hours)
         m = {"name": "Usage anomaly detector", "kind": "robust z-score (median/MAD)", "needed": 24,
-             "data_points": int(df.groupby("mac").size().max()) if not df.empty else 0, "unit": "hours per device"}
+             "data_points": int(df.groupby("mac").size().max()) if not df.empty else 0, "unit": "hours per device",
+             "explain": "z-score arithmetic shown per alert"}
         anoms = []
         if not df.empty:
             for mac, grp in df.groupby("mac"):
@@ -343,7 +410,7 @@ class Insights:
                     z = (v - med) / mad
                     if z > 4 and v > 50 * MB and v > 3 * med:
                         anoms.append({"t": t.strftime("%a %H:00"), "ts": t.timestamp(), "mac": mac, "name": nm(mac), "bytes": float(v),
-                                      "typical": float(med), "z": round(float(z), 1),
+                                      "typical": float(med), "z": round(float(z), 1), "spread": float(mad), "n_base": int(len(base)),
                                       "baseline": "same hour on other days" if len(same) >= 3 else "all hours",
                                       "night": t.hour < 6})
         res["anomalies"] = sorted(anoms, key=lambda a: -a["z"])[:10]
@@ -352,7 +419,7 @@ class Insights:
 
         # --- 6. behaviour clustering
         m = {"name": "Device behavior clusters", "kind": "KMeans on usage-pattern features", "needed": 4,
-             "unit": "devices with 3+ hours of data"}
+             "unit": "devices with 3+ hours of data", "explain": "distance-margin attribution per device"}
         feats = []
         if not df.empty:
             span_h = max(1, (now - df["hour"].min()).total_seconds() / 3600)
@@ -375,19 +442,35 @@ class Insights:
             X = np.column_stack([np.log10(F["total"] + 1), F["active_frac"], F["night_share"], F["peakiness"],
                                  np.log10(F["per_active_h"] + 1)])
             k = 3 if len(F) >= 6 else 2
-            km = KMeans(n_clusters=k, n_init=20, random_state=0).fit(StandardScaler().fit_transform(X))
+            Xs = StandardScaler().fit_transform(X)
+            km = KMeans(n_clusters=k, n_init=20, random_state=0).fit(Xs)
             F["c"] = km.labels_
-            # name clusters from their members' real averages
+            # name clusters from their members' real averages (and say which rule gave the name)
             prof = F.groupby("c")[["total", "active_frac", "night_share", "peakiness"]].mean()
             med_total = F["total"].median()
 
             def name(p):
                 if p.night_share > 0.15 and p.peakiness < 0.08:
-                    return "Always-on background (cameras / IoT)"
+                    return ("Always-on background (cameras / IoT)", f"the group uses {p.night_share:.0%} of its data at night "
+                            f"(over 15%) and its busiest hour holds only {p.peakiness:.0%} of a day (under 8%)")
                 if p.peakiness > 0.2:
-                    return "Bursty (big sessions at set times)"
-                return "Heavy daily users" if p.total >= med_total else "Light / occasional"
-            F["label"] = F["c"].map({c: name(p) for c, p in prof.iterrows()})
+                    return "Bursty (big sessions at set times)", f"the group's busiest hour holds {p.peakiness:.0%} of a day's data (over 20%)"
+                return (("Heavy daily users", f"the group averages {_fmtb(p.total)}, at or above the median device ({_fmtb(med_total)})")
+                        if p.total >= med_total else
+                        ("Light / occasional", f"the group averages {_fmtb(p.total)}, below the median device ({_fmtb(med_total)})"))
+            named = {c: name(p) for c, p in prof.iterrows()}
+            F["label"] = F["c"].map(lambda c: named[c][0])
+            F["label_why"] = F["c"].map(lambda c: named[c][1])
+            # why each device landed in its group: per-feature share of the distance margin (see explain.kmeans_margins)
+            feat_names = ["Total data", "Hours active", "Night share", "Busiest-hour share", "Data per active hour"]
+            raw = F[["total", "active_frac", "night_share", "peakiness", "per_active_h"]].values
+            whys, alts = [], []
+            for i, (c2, share) in enumerate(explain.kmeans_margins(Xs, km.cluster_centers_, km.labels_)):
+                top = [j for j in np.argsort(-share) if share[j] >= 0.1][:2]
+                whys.append([{"f": feat_names[j], "share": float(share[j]), "value": float(raw[i, j]),
+                              "dir": "high" if Xs[i, j] > 0 else "low"} for j in top])
+                alts.append(named[c2][0])
+            F["why"], F["alt"] = whys, alts
             res["clusters"] = F.drop(columns=["c"]).sort_values("total", ascending=False).to_dict("records")
             m["status"] = "active"
         else:
@@ -408,7 +491,8 @@ class Insights:
         dev, m_dev = self.devices(names)
         month = self.month(fc.get("daily_rate") or 0, settings) if fc.get("forecast") else None
         out = {"forecast": fc, "month": month, "latency": lat, "devices": dev, "settings": settings,
-               "models": [m_fc] + m_lat + m_dev, "at": time.time(), "took_s": round(time.time() - t0, 2)}
+               "models": [m_fc] + m_lat + m_dev, "xai": {"shap": explain.available()},
+               "at": time.time(), "took_s": round(time.time() - t0, 2)}
         out = _clean(out)
         # a build made before the first router reading is incomplete: don't keep it cached
         self._cache, self._cache_at = out, (time.time() if fc.get("method") != "none" else 0.0)
