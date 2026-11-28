@@ -5,11 +5,24 @@ Local dashboard for your internet connection and every device on your Wi-Fi, inc
 Start it with **`NetCheck.bat`**. It opens http://127.0.0.1:8765, and if NetCheck is already running it just opens the page.
 History only builds while NetCheck runs, so the best setup is the background mode:
 - **`netcheck_service.pyw`** runs NetCheck without a window (log: `data/netcheck.log`).
-- **NetCheck app card > “Start NetCheck when I log in”** creates a scheduled task that starts it hidden at every logon. It runs as you, without admin rights.
+- **Settings > NetCheck app > “Start NetCheck when I log in”** creates a scheduled task that starts it hidden at every logon. It runs as you, without admin rights.
 - **“Quit NetCheck”** on the same card stops it.
 
+## Pages
+The dashboard is split into pages, listed in the sidebar (a tab strip on phones). Each page has its own address, so the browser's back button and bookmarks work (for example http://127.0.0.1:8765/#devices).
+- **Overview**: what needs attention (outage in progress, router not logged in), then one card per page with its headline numbers. Click a card to open its page.
+- **Connection**: connection check, speed test and the router (login, data counters, link details).
+- **Mobile signal**: the 5G NSA link and placement mode.
+- **Devices**: every device on the Wi-Fi and its data use.
+- **Reliability**: uptime, outage log, speed-test history, router responsiveness and alerts.
+- **Insights**: usage forecast, latency patterns and the ML models. The data plan is set here.
+- **Optimize**: analyze and one-click fixes.
+- **Settings**: start with Windows, phone view, Windows notifications and automatic recovery.
+
+Badges in the sidebar show what needs a look: a dot on Connection or Mobile signal when the check or the signal isn't good, the number of devices online, “down” during an outage, the number of Optimize findings, and “live” while placement mode runs.
+
 ## Phone view
-Turn it on in the NetCheck app card. Windows asks once for admin permission to let devices on your Wi-Fi reach port 8766. Then open the address shown (for example `http://192.168.1.50:8766/m`) on your phone and enter the 6-digit PIN.
+Turn it on in Settings > NetCheck app. Windows asks once for admin permission to let devices on your Wi-Fi reach port 8766. Then open the address shown (for example `http://192.168.1.50:8766/m`) on your phone and enter the 6-digit PIN.
 - The phone page shows internet status, both signal legs with **placement mode** (handy while you walk around with the router), today's usage and alerts. “Full dashboard” opens the whole page.
 - Phones can look and run the connection check. Everything that changes something (Optimize, router login, settings) only works on the PC.
 - Phone view closes by itself whenever this PC is on a different network. A new PIN logs out every phone, and turning it off removes the firewall rule.
@@ -98,7 +111,9 @@ Checked on this network: an 8 MB test download was credited as 8.82 MB to this P
 - `netcheck/radio.py`: 4G/5G radio readings (parser, band math, grades), link events, radio-state vs. latency analysis
 - `netcheck/notify.py`: Windows notifications (WinRT through Windows PowerShell, nothing to install) and the alert log
 - `netcheck/scanner.py`, `conn.py`, `identify.py`, `dnsmini.py`: discovery and connection tests
-- `netcheck/static/index.html`: the dashboard
+- `netcheck/static/index.html`: the dashboard (Connection, Devices and Optimize pages, shared helpers)
+- `netcheck/static/nav.js`, `overview.js`: page navigation, sidebar badges and the Overview page
+- `netcheck/static/mobile.js`, `reliability.js`, `insights.js`, `app.js`: the Mobile signal, Reliability, Insights and Settings pages
 
 External services used: ipinfo.io (public IP), api.macvendors.com (only the first 3 bytes of a MAC), speed.cloudflare.com (speed test, only when you click it).
 

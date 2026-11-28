@@ -43,7 +43,7 @@ function render() {
       <span>${esc(when(s.at))}${s.auto ? ' <span class="tag">auto</span>' : ""} ${radioTag(s.radio)}</span>
       <div class="bar" style="width:${Math.max(3, 100 * (s.down_mbps || 0) / mx)}%"><span class="d" style="flex:1;border-radius:4px"></span></div>
       <span class="num"><b>${s.down_mbps}</b> ↓</span><span class="num">${s.up_mbps} ↑</span><span class="num sub">${fmtB(s.bytes)}</span></div>`).join("")
-    : `<p class="sub" style="margin:8px 0">No speed tests yet. Results are kept from now on (Speed test button above).</p>`;
+    : `<p class="sub" style="margin:8px 0">No speed tests yet. Results are kept from now on (Speed test on the <a href="#connection">Connection</a> page).</p>`;
   const A = R.auto_speed || {hours: 0, mb: 10};
   if (!document.activeElement || !["asHours", "asMb"].includes(document.activeElement.id)) {
     const perMonth = A.hours > 0 ? (24 / A.hours) * A.mb * 1e6 * 30 : 0;
@@ -107,7 +107,7 @@ function renderHealth() {
 }
 
 async function load() {
-  try { R = await api("/api/reliability"); render(); } catch (e) { $("#relMeta").textContent = "couldn't load: " + e.message; }
+  try { R = await api("/api/reliability"); render(); NC.publish("reliability", R); } catch (e) { $("#relMeta").textContent = "couldn't load: " + e.message; }
   try { H = await api("/api/router/health"); renderHealth(); } catch {}
   clearTimeout(load.t); load.t = setTimeout(load, R && R.current ? 10000 : 30000);
 }

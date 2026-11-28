@@ -7,6 +7,7 @@ function busy(btn, on) { btn.disabled = on; btn.classList.toggle("spin", on); }
 
 function render() {
   if (!A) return;
+  NC.publish("app", A);
   const T = A.task || {}, L = A.lan || {};
   $("#appMeta").textContent = A.mode === "background" ? "running in the background" : "running in a console window";
   // ---- start with Windows ----

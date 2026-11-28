@@ -29,14 +29,91 @@ header h1 { font-size: 18px; margin: 0; font-weight: 650; letter-spacing: -.01em
 .livebar { display: flex; gap: 22px; margin-left: auto; flex-wrap: wrap; }
 .livebar .k { color: var(--muted); font-size: 12px; }
 .livebar .v { font-variant-numeric: tabular-nums; font-weight: 600; }
-main { padding: 20px 24px 60px; max-width: 1400px; margin: 0 auto; display: grid; gap: 18px;
-  grid-template-columns: repeat(12, 1fr); }
+a { color: var(--accent); }
+/* ---- layout: sidebar of modules + one module page at a time ---- */
+.shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); max-width: 1520px; margin: 0 auto; }
+.modnav { position: sticky; top: var(--hdr-h, 58px); align-self: start; height: calc(100vh - var(--hdr-h, 58px));
+  display: flex; flex-direction: column; gap: 2px; padding: 20px 8px 20px 16px; overflow-y: auto; }
+.modnav a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; color: var(--text-2);
+  text-decoration: none; font-weight: 500; white-space: nowrap; }
+.modnav a:hover { background: var(--surface-2); color: var(--text); }
+.modnav a[aria-current="page"] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); }
+.modnav a[aria-current="page"] .ni { color: var(--accent); }
+.modnav a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.modnav .sep { flex: 1; min-height: 16px; }
+.ni { display: grid; place-items: center; flex: none; }
+.ni svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.nb { margin-left: auto; font-size: 11px; font-weight: 600; line-height: 18px; min-width: 18px; padding: 0 6px; border-radius: 9px;
+  background: var(--surface-2); color: var(--text-2); text-align: center; font-variant-numeric: tabular-nums; }
+.nb[hidden] { display: none; }
+.nb.warning { background: color-mix(in srgb, var(--warning) 28%, transparent); color: var(--text); }
+.nb.serious { background: color-mix(in srgb, var(--serious) 30%, transparent); color: var(--text); }
+.nb.critical { background: var(--critical); color: #fff; }
+.nb.accent { background: var(--accent); color: #fff; text-transform: uppercase; letter-spacing: .04em; font-size: 10px; }
+.nb.dot-only { min-width: 0; width: 8px; height: 8px; padding: 0; margin-right: 4px; }
+.nb.dot-only.warning { background: var(--warning); } .nb.dot-only.serious { background: var(--serious); }
+main { padding: 20px 24px 60px 12px; min-width: 0; }
+.module { display: grid; gap: 18px; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.module[hidden] { display: none; }
+.mod-head { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 4px 14px; flex-wrap: wrap; margin-bottom: -4px; }
+.mod-title { font-size: 22px; font-weight: 650; letter-spacing: -.015em; margin: 0; }
+@media (min-width: 901px) and (max-width: 1200px) {  /* mid-size windows: icon rail, labels as tooltips */
+  .shell { grid-template-columns: 64px minmax(0, 1fr); }
+  .modnav { padding: 16px 8px; align-items: center; }
+  .modnav a { position: relative; padding: 10px; }
+  .modnav .nl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .nb { position: absolute; top: 0; right: -4px; margin: 0; font-size: 10px; line-height: 15px; min-width: 15px; padding: 0 4px; }
+  .nb.dot-only { top: 5px; right: 5px; margin: 0; }
+  main { padding-left: 8px; }
+}
+@media (max-width: 900px) {
+  header { position: static; padding: 12px 16px; }
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .modnav { top: 0; height: auto; flex-direction: row; gap: 4px; padding: 8px 12px; overflow-x: auto; z-index: 5;
+    background: var(--surface); border-bottom: 1px solid var(--line); scrollbar-width: none; }
+  .modnav::-webkit-scrollbar { display: none; }
+  .modnav .sep { display: none; }
+  .modnav a { padding: 6px 10px; }
+  .modnav a[aria-current="page"] { background: var(--surface-2); box-shadow: none; }
+  .nb { margin-left: 2px; }
+  main { padding: 16px 16px 60px; }
+  .mod-title { font-size: 19px; }
+}
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; min-width: 0; }
-.span-7 { grid-column: span 7; } .span-5 { grid-column: span 5; } .span-12 { grid-column: span 12; }
-@media (max-width: 1000px) { .span-7, .span-5 { grid-column: span 12; } }
+.span-4 { grid-column: span 4; } .span-5 { grid-column: span 5; } .span-6 { grid-column: span 6; }
+.span-7 { grid-column: span 7; } .span-12 { grid-column: span 12; }
+@media (max-width: 1250px) { .span-4 { grid-column: span 6; } }
+@media (max-width: 1150px) { .span-7, .span-5 { grid-column: span 12; } }
+@media (max-width: 760px) { .span-4, .span-6 { grid-column: span 12; } }
+/* ---- overview ---- */
+.ov { cursor: pointer; display: flex; flex-direction: column; transition: border-color .15s; }
+.ov:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.ov a.go { font-size: 12px; font-weight: 500; text-decoration: none; }
+.ov a.go:hover { text-decoration: underline; }
+.ov .verdict { margin-bottom: 12px; }
+.ov-nums { display: flex; gap: 10px 26px; flex-wrap: wrap; margin-bottom: 10px; }
+.ov-num { display: grid; gap: 1px; min-width: 0; }
+.ov-num .big small { font-size: 14px; font-weight: 500; color: var(--text-2); }
+.ov-num .big.mid { font-size: 18px; line-height: 39px; }
+.ov-foot { margin-top: auto; padding-top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px 10px; flex-wrap: wrap; }
+.ov-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 13px; padding: 3px 0; }
+.ov-row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-row .bar { min-width: 4px; }
+.ov-row .num { text-align: right; font-variant-numeric: tabular-nums; }
+.qbar { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; margin: 2px 0 6px; }
+.qbar i { display: block; height: 100%; border-radius: 4px; }
+#ovBanner { grid-column: 1 / -1; display: grid; gap: 10px; }
+#ovBanner[hidden] { display: none; }
+.banner { display: flex; align-items: center; gap: 10px 12px; padding: 10px 14px; border-radius: 10px; background: var(--surface);
+  border: 1px solid var(--line); flex-wrap: wrap; font-size: 13px; }
+.banner.crit { border-color: var(--critical); background: color-mix(in srgb, var(--critical) 7%, var(--surface)); }
+.banner.warn { border-left: 3px solid var(--warning); }
+.banner .btnlink { margin-left: auto; }
+ul.links { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 13px; }
+ul.links li { display: grid; gap: 1px; }
 .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); margin: 0 0 12px;
-  display: flex; align-items: center; gap: 10px; font-weight: 600; }
-.card h2 .right { margin-left: auto; display: flex; gap: 8px; text-transform: none; letter-spacing: 0; }
+  display: flex; align-items: center; gap: 8px 10px; font-weight: 600; flex-wrap: wrap; }
+.card h2 .right { margin-left: auto; display: flex; gap: 8px; text-transform: none; letter-spacing: 0; flex-wrap: wrap; }
 button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface-2);
   color: var(--text); cursor: pointer; }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -106,7 +183,7 @@ form.login .full { grid-column: span 2; }
 .ins-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .ins-grid .panel { min-width: 0; border-top: 1px solid var(--line); padding-top: 12px; }
 .ins-grid .panel.wide { grid-column: span 2; }
-@media (max-width: 1000px) { .ins-grid { grid-template-columns: 1fr; } .ins-grid .panel.wide { grid-column: span 1; } }
+@media (max-width: 1100px) { .ins-grid { grid-template-columns: 1fr; } .ins-grid .panel.wide { grid-column: span 1; } }
 .panel h3 { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 13px; color: var(--text); }
 .panel h3 .legend, .panel h3 .sub { font-weight: 400; }
 .chart svg .grid { stroke: var(--line); stroke-width: 1; }
@@ -116,7 +193,7 @@ form.login .full { grid-column: span 2; }
 .chart svg .ref { stroke: var(--critical); stroke-width: 1.5; stroke-dasharray: 6 4; }
 .chart svg .incident { stroke: var(--critical); stroke-width: 1; opacity: .5; }
 .chart svg .incident-mark { fill: var(--critical); }
-#insights .chart svg { width: auto; height: auto; max-width: 100%; }
+#insCard .chart svg { width: auto; height: auto; max-width: 100%; }
 .empty { margin: 30px 0; text-align: center; }
 .hm { display: grid; grid-template-columns: 52px repeat(24, 1fr); gap: 2px; font-size: 11px; }
 .hm-h { color: var(--muted); text-align: left; } .hm-d { color: var(--muted); align-self: center; }
@@ -175,8 +252,37 @@ form.plan input { width: 64px; padding: 3px 6px; }
   </div>
 </header>
 
+<div class="shell">
+<nav class="modnav" id="modnav" aria-label="Dashboard sections">
+  <a href="#overview" data-mod="overview"><span class="ni"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></span><span class="nl">Overview</span></a>
+  <a href="#connection" data-mod="connection"><span class="ni"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9M12 3c-2.5 2.6-3.8 5.6-3.8 9s1.3 6.4 3.8 9"/></svg></span><span class="nl">Connection</span><span class="nb" data-badge="connection" hidden></span></a>
+  <a href="#mobile" data-mod="mobile"><span class="ni"><svg viewBox="0 0 24 24"><path d="M5 20v-3M10 20v-7M15 20V9M20 20V4"/></svg></span><span class="nl">Mobile signal</span><span class="nb" data-badge="mobile" hidden></span></a>
+  <a href="#devices" data-mod="devices"><span class="ni"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span><span class="nl">Devices</span><span class="nb" data-badge="devices" hidden></span></a>
+  <a href="#reliability" data-mod="reliability"><span class="ni"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></span><span class="nl">Reliability</span><span class="nb" data-badge="reliability" hidden></span></a>
+  <a href="#insights" data-mod="insights"><span class="ni"><svg viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M8 15l3.5-4 3 2.5L20 7"/></svg></span><span class="nl">Insights</span></a>
+  <a href="#optimize" data-mod="optimize"><span class="ni"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg></span><span class="nl">Optimize</span><span class="nb" data-badge="optimize" hidden></span></a>
+  <span class="sep"></span>
+  <a href="#settings" data-mod="settings"><span class="ni"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg></span><span class="nl">Settings</span><span class="nb" data-badge="settings" hidden></span></a>
+</nav>
+
 <main>
-  <!-- CONNECTION -->
+<!-- ================= OVERVIEW ================= -->
+<div class="module" data-mod="overview" id="modOverview">
+  <div class="mod-head"><h2 class="mod-title">Overview</h2><span class="sub">Everything at a glance. Click a card to open its page.</span>
+    <span class="sub" id="ovMeta" style="margin-left:auto"></span></div>
+  <div id="ovBanner" hidden></div>
+  <section class="card span-4 ov" data-go="connection"><h2>Internet <span class="right"><a class="go" href="#connection">Connection →</a></span></h2><div id="ovNet"><p class="sub">Loading…</p></div></section>
+  <section class="card span-4 ov" data-go="mobile"><h2>Mobile signal <span class="right"><a class="go" href="#mobile">Signal →</a></span></h2><div id="ovSig"><p class="sub">Loading…</p></div></section>
+  <section class="card span-4 ov" data-go="reliability"><h2>Uptime <span class="right"><a class="go" href="#reliability">Reliability →</a></span></h2><div id="ovUp"><p class="sub">Loading…</p></div></section>
+  <section class="card span-4 ov" data-go="insights"><h2>Data use <span class="right"><a class="go" href="#insights">Insights →</a></span></h2><div id="ovData"><p class="sub">Loading…</p></div></section>
+  <section class="card span-4 ov" data-go="devices"><h2>Devices <span class="right"><a class="go" href="#devices">Devices →</a></span></h2><div id="ovDev"><p class="sub">Loading…</p></div></section>
+  <section class="card span-4 ov" data-go="optimize"><h2>Optimize <span class="right"><a class="go" href="#optimize">Optimize →</a></span></h2><div id="ovOpt"><p class="sub">Loading…</p></div></section>
+  <section class="card span-12 ov" data-go="reliability"><h2>Recent alerts <span class="right"><a class="go" href="#reliability">All alerts →</a></span></h2><div id="ovAlerts"><p class="sub">Loading…</p></div></section>
+</div>
+
+<!-- ================= CONNECTION ================= -->
+<div class="module" data-mod="connection" hidden>
+  <div class="mod-head"><h2 class="mod-title">Connection</h2><span class="sub">Connection check, speed test and your router.</span></div>
   <section class="card span-7">
     <h2>Internet connection <span class="right"><button id="btnTest" class="primary">Run check</button></span></h2>
     <div class="verdict"><span class="dot" id="vDot"></span><span id="vText">Running first check…</span></div>
@@ -204,13 +310,15 @@ form.plan input { width: 64px; padding: 3px 6px; }
     <p class="note warn">You're on a 5G NSA mobile router (the router reports it as 4G): a speed test uses real mobile data (up to the cap you pick).</p>
   </section>
 
-  <!-- ROUTER -->
   <section class="card span-5" id="routerCard">
     <h2>Router <span class="right" id="routerBtns"></span></h2>
     <div id="routerBody"></div>
   </section>
+</div>
 
-  <!-- MOBILE LINK -->
+<!-- ================= MOBILE SIGNAL ================= -->
+<div class="module" data-mod="mobile" hidden>
+  <div class="mod-head"><h2 class="mod-title">Mobile signal</h2><span class="sub">Your 5G NSA link: the 4G anchor, the 5G leg, and where to put the router.</span></div>
   <section class="card span-12" id="mobCard">
     <h2>Mobile link · 5G NSA <span class="sub" id="mobMeta" style="text-transform:none;letter-spacing:0"></span>
       <span class="right"><button id="btnPlace" class="primary">Placement mode</button></span></h2>
@@ -222,8 +330,32 @@ form.plan input { width: 64px; padding: 3px 6px; }
       <div class="panel"><h3>Link events, last 24 h</h3><div id="mobEvents"></div></div>
     </div>
   </section>
+</div>
 
-  <!-- RELIABILITY -->
+<!-- ================= DEVICES ================= -->
+<div class="module" data-mod="devices" hidden>
+  <div class="mod-head"><h2 class="mod-title">Devices</h2><span class="sub">Everything on your Wi-Fi and how much data each one uses. Click a row for details and its 24-hour chart.</span></div>
+  <section class="card span-12">
+    <h2>Devices on your Wi-Fi <span class="sub" id="devMeta" style="text-transform:none;letter-spacing:0"></span>
+      <span class="right"><span class="legend"><span><i style="background:var(--down)"></i>Download</span><span><i style="background:var(--up)"></i>Upload</span></span>
+      <button id="btnScan">Scan now</button></span>
+    </h2>
+    <div style="overflow-x:auto">
+    <table id="devTbl">
+      <thead><tr>
+        <th>Device</th><th>Type</th><th>IP / MAC</th><th class="num">Signal</th><th class="num">Connected</th>
+        <th class="num">Live ↓ / ↑</th><th class="sortable" data-sort="today">Today</th><th class="num sortable" data-sort="total">Tracked total</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+    </div>
+    <p class="note" id="devNote"></p>
+  </section>
+</div>
+
+<!-- ================= RELIABILITY ================= -->
+<div class="module" data-mod="reliability" hidden>
+  <div class="mod-head"><h2 class="mod-title">Reliability</h2><span class="sub">Uptime, outages, speed-test history, router responsiveness and alerts.</span></div>
   <section class="card span-12" id="relCard">
     <h2>Reliability &amp; alerts <span class="sub" id="relMeta" style="text-transform:none;letter-spacing:0"></span>
       <span class="right"><a class="btnlink" href="/api/report/incidents.csv">Export outages (CSV)</a>
@@ -235,21 +367,15 @@ form.plan input { width: 64px; padding: 3px 6px; }
       <div class="panel"><h3>Speed test history</h3><div id="relSpeed"></div><div id="relAuto" style="margin-top:12px"></div></div>
       <div class="panel"><h3>Router responsiveness, last 24 h <span id="rhLegend"></span></h3><div class="chart" id="rhChart"></div>
         <p class="sub" id="rhMeta" style="margin:6px 0 0"></p></div>
-      <div class="panel"><h3>Windows notifications</h3><div id="relNotify"></div>
-        <h3 style="margin-top:16px">Recent alerts</h3><div id="relAlerts"></div></div>
+      <div class="panel"><h3>Recent alerts <a class="sub" href="#settings" style="margin-left:auto">Notification settings →</a></h3><div id="relAlerts"></div></div>
     </div>
   </section>
+</div>
 
-  <!-- OPTIMIZE -->
-  <section class="card span-12">
-    <h2>Optimize <span class="sub" id="optMeta" style="text-transform:none;letter-spacing:0"></span>
-      <span class="right"><button id="btnOpt" class="primary">Analyze</button></span></h2>
-    <div id="optBody"><p class="sub" style="margin:0">Checks your mobile link (5G NSA), latency under load, DNS, packet size, Windows and Wi-Fi settings, the router and which devices and apps use your data.
-      Then fix what it finds with one click. Every change can be undone.</p></div>
-  </section>
-
-  <!-- INSIGHTS -->
-  <section class="card span-12" id="insights">
+<!-- ================= INSIGHTS ================= -->
+<div class="module" data-mod="insights" hidden>
+  <div class="mod-head"><h2 class="mod-title">Insights</h2><span class="sub">Usage forecast, latency patterns and what the models have learned.</span></div>
+  <section class="card span-12" id="insCard">
     <h2>Insights &amp; predictions <span class="sub" id="insMeta" style="text-transform:none;letter-spacing:0"></span>
       <span class="right"><form id="planForm" class="plan"><label class="sub">Data plan <input id="planGb" type="number" min="0" step="1" placeholder="GB"> GB/month,
         resets on day <input id="planDay" type="number" min="1" max="28" value="1"></label><button>Save</button></form>
@@ -269,8 +395,22 @@ form.plan input { width: 64px; padding: 3px 6px; }
       <div class="panel wide"><h3>Models</h3><div id="models" style="overflow-x:auto"></div></div>
     </div>
   </section>
+</div>
 
-  <!-- APP -->
+<!-- ================= OPTIMIZE ================= -->
+<div class="module" data-mod="optimize" hidden>
+  <div class="mod-head"><h2 class="mod-title">Optimize</h2><span class="sub">Find what slows your connection and fix it with one click. Every change can be undone.</span></div>
+  <section class="card span-12">
+    <h2>Optimize <span class="sub" id="optMeta" style="text-transform:none;letter-spacing:0"></span>
+      <span class="right"><button id="btnOpt" class="primary">Analyze</button></span></h2>
+    <div id="optBody"><p class="sub" style="margin:0">Checks your mobile link (5G NSA), latency under load, DNS, packet size, Windows and Wi-Fi settings, the router and which devices and apps use your data.
+      Then fix what it finds with one click. Every change can be undone.</p></div>
+  </section>
+</div>
+
+<!-- ================= SETTINGS ================= -->
+<div class="module" data-mod="settings" hidden>
+  <div class="mod-head"><h2 class="mod-title">Settings</h2><span class="sub">How NetCheck runs, phone view and notifications.</span></div>
   <section class="card span-12" id="appCard">
     <h2>NetCheck app <span class="sub" id="appMeta" style="text-transform:none;letter-spacing:0"></span>
       <span class="right"><button id="btnQuit">Quit NetCheck</button></span></h2>
@@ -279,27 +419,27 @@ form.plan input { width: 64px; padding: 3px 6px; }
       <div class="panel"><h3>Phone view</h3><div id="appLan"><p class="sub">Checking…</p></div></div>
     </div>
   </section>
-
-  <!-- DEVICES -->
-  <section class="card span-12">
-    <h2>Devices on your Wi-Fi <span class="sub" id="devMeta" style="text-transform:none;letter-spacing:0"></span>
-      <span class="right"><span class="legend"><span><i style="background:var(--down)"></i>Download</span><span><i style="background:var(--up)"></i>Upload</span></span>
-      <button id="btnScan">Scan now</button></span>
-    </h2>
-    <div style="overflow-x:auto">
-    <table id="devTbl">
-      <thead><tr>
-        <th>Device</th><th>Type</th><th>IP / MAC</th><th class="num">Signal</th><th class="num">Connected</th>
-        <th class="num">Live ↓ / ↑</th><th class="sortable" data-sort="today">Today</th><th class="num sortable" data-sort="total">Tracked total</th>
-      </tr></thead>
-      <tbody></tbody>
-    </table>
-    </div>
-    <p class="note" id="devNote"></p>
+  <section class="card span-7" id="notifyCard">
+    <h2>Windows notifications &amp; automatic recovery</h2>
+    <div id="relNotify"><p class="sub">Loading…</p></div>
   </section>
+  <section class="card span-5">
+    <h2>Other settings</h2>
+    <p class="sub" style="margin:0 0 10px">These live next to what they change:</p>
+    <ul class="links">
+      <li><a href="#connection">Router login</a><span class="sub">Connection page, Router card</span></li>
+      <li><a href="#insights">Data plan and billing day</a><span class="sub">Insights page, top of the card</span></li>
+      <li><a href="#reliability">Scheduled speed tests</a><span class="sub">Reliability page, under Speed test history</span></li>
+      <li><a href="#mobile">Saved router spots</a><span class="sub">Mobile signal page, Placement mode</span></li>
+      <li><a href="#devices">Device names</a><span class="sub">Devices page: click a device, then Rename</span></li>
+    </ul>
+  </section>
+</div>
 </main>
+</div>
 <div class="tip" id="tip"></div>
 
+<script src="/static/nav.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -347,11 +487,13 @@ function renderTest(t) {
         ["Band / channel", [w.band, w.channel && "ch " + w.channel].filter(Boolean).join(" · ")], ["Standard", w.radio],
         ["Link rate", w.rx_mbps ? `↓ ${w.rx_mbps} / ↑ ${w.tx_mbps} Mb/s` : null], ["Security", w.auth]]))
     + kv([["Adapter", a.desc], ["This PC", `${a.ip}/${a.prefix}`], ["Gateway", a.gateway], ["Link speed", a.speed], ["DNS servers", (a.dns||[]).join(", ")]]);
+  NC.publish("test", t);
 }
 const kv = pairs => pairs.filter(([, v]) => v != null && v !== "").map(([k, v]) => `<span class="k">${esc(k)}</span><span class="v">${esc(v)}</span>`).join("");
 
 async function runTest() {
-  const b = $("#btnTest"); b.disabled = true; b.classList.add("spin");
+  const b = $("#btnTest"); if (b.disabled) return;
+  b.disabled = true; b.classList.add("spin"); NC.publish("testing", true);
   $("#vText").textContent = "Checking (about 15 s)…";
   try { renderTest(await api("/api/test", {method: "POST"})); }
   catch (e) {
@@ -360,7 +502,7 @@ async function runTest() {
       renderTest(await api("/api/test").catch(() => ({})));
     } else $("#vText").textContent = "Check failed: " + e.message;
   }
-  b.disabled = false; b.classList.remove("spin");
+  b.disabled = false; b.classList.remove("spin"); NC.publish("testing", false);
 }
 $("#btnTest").onclick = runTest;
 
@@ -386,6 +528,7 @@ async function refreshLive() {
   $("#wanRate").textContent = L.router.logged_in ? (L.wan_rate.down_bps != null ? `↓ ${fmtRate(L.wan_rate.down_bps)}  ↑ ${fmtRate(L.wan_rate.up_bps)}` : "measuring…") : "log in to router";
   $("#hdrStatus").textContent = `${L.adapter.alias || ""} · ${L.adapter.ip || "offline"}` + (L.scanning ? " · scanning…" : "");
   renderRouter();
+  NC.publish("live", L);
 }
 
 let routerFormShown = false, forceLoginForm = false;
@@ -461,6 +604,10 @@ const ICONS = {"This PC": "💻", "Router": "📶", "Computer": "💻", "Compute
   "Network gear": "🛜", "Linux / server": "🖥", "Phone / laptop (private MAC)": "📱"};
 let devData = null, sortKey = "today", openMac = null;
 
+function devName(d) {
+  return d.custom_name || d.hostname || (d.type && d.type !== "Unknown" && !d.type.includes("private") ? d.type
+    : d.vendor ? d.vendor.split(/[ ,]/)[0] + " device" : "Unknown device");
+}
 function sigText(dbm) { if (dbm == null) return "–"; const q = dbm >= -55 ? "excellent" : dbm >= -67 ? "good" : dbm >= -75 ? "fair" : "weak"; return `${dbm} dBm <span class="sub">${q}</span>`; }
 
 function renderDevices() {
@@ -470,8 +617,7 @@ function renderDevices() {
   const maxToday = Math.max(1, ...devs.map(d => (d.usage?.today_down||0) + (d.usage?.today_up||0)));
   $("#devTbl tbody").innerHTML = devs.map(d => {
     const u = d.usage || {}, w = d.wifi || {}, lv = d.live || {};
-    const name = d.custom_name || d.hostname || (d.type && d.type !== "Unknown" && !d.type.includes("private") ? d.type
-      : d.vendor ? d.vendor.split(/[ ,]/)[0] + " device" : "Unknown device");
+    const name = devName(d);
     const tdD = u.today_down||0, tdU = u.today_up||0;
     const tip = `<b>${esc(name)}</b> today<br>↓ ${fmtB(tdD)} download<br>↑ ${fmtB(tdU)} upload`;
     const row = `<tr class="dev ${d.online ? "" : "offline"}" data-mac="${esc(d.mac)}">
@@ -500,7 +646,7 @@ function renderDevices() {
   const on = D.devices.filter(d => d.online).length;
   $("#devMeta").textContent = `${on} online · ${D.devices.length - on} offline · ${D.subnet || ""} · scanned ${ago(D.scan_at)}`;
   $("#devNote").innerHTML = !D.router_logged_in
-    ? "<b>Data consumption needs the router login</b> (Router card above). Without it NetCheck can only find devices and identify them; a PC can't see other devices' traffic on Wi-Fi."
+    ? "<b>Data consumption needs the router login</b> (<a href=\"#connection\">Connection</a> page, Router card). Without it NetCheck can only find devices and identify them; a PC can't see other devices' traffic on Wi-Fi."
     : D.byte_counters ? "Usage comes from the router's per-device Wi-Fi byte counters, checked every 5 s. “Tracked total” counts from when NetCheck started watching; keep it running to build history."
     : "Your router's Wi-Fi driver doesn't report per-device byte counters, so per-device usage comes from the router's <b>connection table</b>: the bytes of every internet connection, summed per device every 5 s. Download/upload is split ~90/10 (the table gives one total). “Tracked total” starts when NetCheck starts, so keep it running to build history.";
 }
@@ -524,7 +670,10 @@ async function loadDevChart(mac) { const h = await api(`/api/history?mac=${encod
 async function refreshDevices() {
   try { devData = await api("/api/devices"); } catch { return; }
   renderDevices(); if (openMac) loadDevChart(openMac);
+  NC.publish("devices", devData);
 }
+// the open device's chart was drawn at a fallback width while its page was hidden
+addEventListener("nc:show", e => { if (e.detail === "devices" && openMac) loadDevChart(openMac); });
 document.querySelectorAll("th.sortable").forEach(th => th.onclick = () => { sortKey = th.dataset.sort; renderDevices(); });
 $("#btnScan").onclick = async () => { const b = $("#btnScan"); b.disabled = true; b.classList.add("spin");
   try { await api("/api/scan", {method: "POST"}); await refreshDevices(); } finally { b.disabled = false; b.classList.remove("spin"); } };
@@ -562,6 +711,7 @@ const ST = {good: ["good", "Good"], warning: ["warning", "Can improve"], serious
 let optData = null, optMsg = {};
 function renderOpt() {
   const O = optData; if (!O || !O.findings) return;
+  NC.publish("optimize", O);
   $("#optMeta").textContent = `checked ${ago(O.at)} · ${O.findings.filter(f => f.status === "serious" || f.status === "warning").length} to improve`;
   $("#optBody").innerHTML = '<div class="opt">' + O.findings.map(f => {
     const [cls, label] = ST[f.status] || ST.info, a = f.action, ap = f.applied, m = optMsg[f.id];
@@ -618,5 +768,6 @@ $("#btnOpt").onclick = () => { optMsg = {}; runOpt(); };
 <script src="/static/reliability.js"></script>
 <script src="/static/mobile.js"></script>
 <script src="/static/app.js"></script>
+<script src="/static/overview.js"></script>
 </body>
 </html>

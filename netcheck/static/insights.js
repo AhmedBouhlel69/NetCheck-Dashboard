@@ -203,7 +203,7 @@ function render() {
 
 async function load(force) {
   const b = $("#btnIns"); if (force) { b.disabled = true; b.classList.add("spin"); }
-  try { data = await api("/api/insights" + (force ? "?force=1" : "")); render(); }
+  try { data = await api("/api/insights" + (force ? "?force=1" : "")); render(); NC.publish("insights", data); }
   catch (e) { $("#insMeta").textContent = "insights failed: " + e.message; }
   b.disabled = false; b.classList.remove("spin");
 }
@@ -216,6 +216,6 @@ $("#planForm").onsubmit = async e => { e.preventDefault();
 // redraw at the real width whenever the section's size changes (window resize, panel open/close)
 let rt, lastW = 0;
 new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w === lastW) return; lastW = w;
-  clearTimeout(rt); rt = setTimeout(render, 120); }).observe($("#insights"));
+  clearTimeout(rt); rt = setTimeout(render, 120); }).observe($("#insCard"));
 load(false); setTimeout(() => load(false), 15000); setInterval(() => load(false), 60000);
 })();

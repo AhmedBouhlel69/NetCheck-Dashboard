@@ -1,0 +1,180 @@
+// NetCheck overview: one card per module with its headline numbers, a banner for what needs attention,
+// and the nav badges. Reads what the other modules publish on NC (index.html, insights.js, reliability.js,
+// mobile.js, app.js) plus /api/summary for the live 30-s latency sample.
+(() => {
+const D = NC.data;
+const fmtV = v => v == null ? "–" : (Math.round(v * 10) / 10).toString();
+const pct = p => p == null ? "–" : (p >= 99.95 && p < 100 ? p.toFixed(2) : p.toFixed(1)) + "%";
+const durTxt = s => s == null ? "–" : s < 90 ? `${Math.round(s)} s` : fmtDur(s);
+const ms = v => v == null ? "–" : Math.round(v);
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const KIND_DOT = {down: "critical", wifi: "serious", degraded: "warning"};
+const CAT_DOT = {outage: "critical", degraded: "warning", quota: "warning", new_device: "", usage_spike: "serious"};
+const LOADING = `<p class="sub">Loading…</p>`;
+const num = (label, value, unit, sub, cls = "") =>
+  `<div class="ov-num"><div class="sub">${label}</div><div class="big ${cls}">${value}${unit ? `<small> ${unit}</small>` : ""}</div>${sub ? `<div class="sub">${sub}</div>` : ""}</div>`;
+const loginLink = `<a href="#connection">Log in to the router</a>`;
+
+function routerState() {
+  const R = D.live?.router; if (!R) return null;
+  return R.logged_in ? "in" : R.state === "reconnecting" ? "reconnecting" : "out";
+}
+
+function banner() {
+  const cur = D.reliability?.current, rs = routerState(), el = $("#ovBanner");
+  let h = "";
+  if (cur) h += `<div class="banner crit"><span class="dot ${KIND_DOT[cur.kind] || "critical"}"></span>
+    <span><b>${esc(cur.label)}</b> for ${durTxt(cur.duration_s)} so far (since ${new Date(cur.start * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})})</span>
+    <a class="btnlink" href="#reliability">Outage log</a></div>`;
+  if (rs === "out") h += `<div class="banner warn"><span class="dot warning"></span>
+    <span>NetCheck isn't logged in to the router, so per-device data use, the 4G/5G signal and router stats are paused.</span>
+    <a class="btnlink" href="#connection">Log in to the router</a></div>`;
+  else if (rs === "reconnecting") h += `<div class="banner warn"><span class="dot warning"></span>
+    <span>Reconnecting to the router with the saved login…</span><a class="btnlink" href="#connection">Router</a></div>`;
+  el.innerHTML = h; el.hidden = !h;
+}
+
+function net() {
+  const t = D.test, q = D.summary?.quality, el = $("#ovNet"), testing = D.testing || D.live?.testing;
+  const fresh = q && Date.now() / 1000 - q.at < 180;  // the 30-s background sample, if recent
+  const inet = t?.internet?.[0] || {}, gw = t?.gateway || {};
+  if (!t?.gateway && !fresh) {
+    el.innerHTML = `<p class="sub">${testing ? "Running the first connection check…" : "No connection check yet."}</p>
+      <div class="ov-foot"><span></span><button data-ov="test" class="primary" ${testing ? "disabled" : ""}>Run check</button></div>`;
+    return;
+  }
+  const rtt = fresh ? q.rtt : inet.avg, rttGw = fresh ? q.rtt_gw : gw.avg, loss = fresh ? q.loss : inet.loss_pct;
+  el.innerHTML = (t?.verdict ? `<div class="verdict"><span class="dot ${t.verdict.level}"></span><span>${esc(t.verdict.text)}</span></div>` : "") +
+    `<div class="ov-nums">${num(fresh ? "Internet ping now" : "Internet ping", rtt == null ? "no reply" : ms(rtt), rtt == null ? "" : "ms")}
+      ${num("Wi-Fi hop to router", rttGw == null ? "–" : ms(rttGw), rttGw == null ? "" : "ms")}
+      ${num("Packet loss", loss == null ? "–" : Math.round(loss), "%")}</div>
+    <div class="ov-foot"><span class="sub">${testing ? "checking…" : t?.at ? `full check ${ago(t.at)}` : ""}${t?.public?.isp ? ` · ${esc(t.public.isp)}` : ""}</span>
+      <button data-ov="test" ${testing ? "disabled" : ""} class="${testing ? "spin" : ""}">Run check</button></div>`;
+}
+
+function sig() {
+  const R = D.radio, r = R?.now, st = R?.stats || {}, el = $("#ovSig");
+  if (!R) { el.innerHTML = LOADING; return; }
+  if (!r) {
+    el.innerHTML = `<p class="sub">${routerState() === "in" ? (R.error ? `Couldn't read the radio status: ${esc(R.error)}` : "Waiting for the first reading…")
+      : `${loginLink} to see the 4G/5G signal.`}</p>`;
+    return;
+  }
+  const leg = (label, l) => { const g = l?.grades?.sinr;
+    return num(label, l ? fmtV(l.sinr) : "–", l ? "dB" : "", l ? `SINR · <span class="g-${g || ""}">${g || "–"}</span>` : "not connected", `g-${g || ""}`); };
+  el.innerHTML = `<div class="chips"><span class="chip"><span class="dot ${r.endc ? "good" : "warning"}"></span>${r.endc ? "5G paired with 4G" : "4G only right now"}</span>
+      ${D.placing ? `<span class="chip"><span class="dot good"></span>placement mode on</span>` : ""}</div>
+    <div class="ov-nums">${leg("4G anchor", r.lte)}${leg("5G leg", r.nr)}</div>
+    <div class="ov-foot"><span class="sub">${st.readings ? `Last 24 h: 5G paired ${st.paired_pct}% · ${plural(st.drops, "drop")}` : `updated ${ago(r.at)}`}</span>
+      <button data-ov="place">${D.placing ? "Open placement mode" : "Placement mode"}</button></div>`;
+}
+
+function up() {
+  const R = D.reliability, el = $("#ovUp");
+  if (!R) { el.innerHTML = LOADING; return; }
+  const U = R.uptime || {}, d = U["24h"] || {}, cur = R.current, last = (R.incidents || []).find(i => !i.ongoing);
+  el.innerHTML = (cur ? `<div class="verdict"><span class="dot ${KIND_DOT[cur.kind] || "critical"}"></span><span>${esc(cur.label)} now, for ${durTxt(cur.duration_s)}</span></div>` : "") +
+    `<div class="ov-nums">${num("Uptime, 24 h", pct(d.pct), "", d.pct == null ? "not enough data yet" : `${plural(d.outages, "outage")} · down ${durTxt(d.down_s)}`)}
+      ${num("7 days", pct(U["7d"]?.pct), "", "", "mid")}${num("30 days", pct(U["30d"]?.pct), "", "", "mid")}</div>
+    <div class="ov-foot"><span class="sub">${last ? `Last problem: ${esc(last.label)} ${ago(last.start)}, lasted ${durTxt(last.duration_s)}` : "No outages recorded in the last 30 days."}</span></div>`;
+}
+
+function usage() {
+  const L = D.live, I = D.insights, el = $("#ovData");
+  if (!L) { el.innerHTML = LOADING; return; }
+  const wu = L.wan_usage, mo = I?.month, fc = I?.forecast || {};
+  if (!wu && !mo) { el.innerHTML = `<p class="sub">${routerState() === "in" ? "Waiting for the first router reading…" : `${loginLink} to track how much data the network uses.`}</p>`; return; }
+  const today = wu ? (wu.today_down || 0) + (wu.today_up || 0) : fc.today_so_far;
+  let h = `<div class="ov-nums">${num("Today, whole network", fmtB(today), "", fc.today_predicted ? `forecast for the day: ${fmtB(fc.today_predicted)}` : wu ? `↓ ${fmtB(wu.today_down || 0)} · ↑ ${fmtB(wu.today_up || 0)}` : "")}
+    ${mo ? num("This billing period", fmtB(mo.used), "", mo.projected ? `projected ${fmtB(mo.projected)} by ${esc(mo.period_end)}` : "") : ""}</div>`;
+  if (mo?.quota_gb) {
+    const left = Math.max(mo.quota_left || 0, 0), frac = mo.used / Math.max(mo.used + left, 1);
+    const col = frac >= .95 ? "var(--critical)" : frac >= .8 ? "var(--warning)" : "var(--down)";
+    h += `<div class="qbar" data-tip="${Math.round(100 * frac)}% of your ${esc(mo.quota_gb)} GB plan used"><i style="width:${Math.min(100, 100 * frac)}%;background:${col}"></i></div>
+      <div class="sub">${fmtB(left)} left of ${esc(mo.quota_gb)} GB${mo.quota_date ? ` · runs out ${esc(mo.quota_date)} at this pace` : ""}</div>`;
+  } else if (I) h += `<div class="ov-foot"><span class="sub"><a href="#insights">Set your data plan</a> to see how long it lasts.</span></div>`;
+  el.innerHTML = h;
+}
+
+function devs() {
+  const V = D.devices, el = $("#ovDev");
+  if (!V) { el.innerHTML = LOADING; return; }
+  const all = V.devices || [], on = all.filter(d => d.online).length;
+  const top = all.map(d => ({d, dn: d.usage?.today_down || 0, up: d.usage?.today_up || 0})).map(x => ({...x, b: x.dn + x.up}))
+    .filter(x => x.b > 0).sort((a, b) => b.b - a.b).slice(0, 4);
+  const mx = top[0]?.b || 1;
+  el.innerHTML = `<div class="ov-nums">${num("Online now", on, `of ${all.length}`, `scanned ${ago(V.scan_at)}`)}</div>` +
+    (top.length ? `<div class="sub" style="margin:0 0 4px">Most data today</div>` + top.map(x => `<div class="ov-row" data-tip="<b>${esc(devName(x.d))}</b> today<br>↓ ${fmtB(x.dn)}<br>↑ ${fmtB(x.up)}">
+        <span class="nm">${esc(devName(x.d))}</span><div class="bar" style="width:${Math.max(4, 100 * x.b / mx)}%">${x.dn ? `<span class="d" style="flex:${x.dn}"></span>` : ""}${x.up ? `<span class="u" style="flex:${x.up}"></span>` : ""}</div>
+        <span class="num">${fmtB(x.b)}</span></div>`).join("")
+      : `<p class="sub" style="margin:0">${V.router_logged_in ? "No per-device usage recorded today yet." : `Per-device data use needs the router login.`}</p>`);
+}
+
+function opt() {
+  const O = D.optimize, el = $("#ovOpt");
+  if (!O?.findings) {
+    el.innerHTML = `<p class="sub" style="margin:0">Not analyzed yet. Analyze checks the mobile link, DNS, Windows and Wi-Fi settings and the router, then offers one-click fixes you can undo.</p>
+      <div class="ov-foot"><span></span><button data-ov="analyze" class="primary">Analyze</button></div>`;
+    return;
+  }
+  const rank = {serious: 0, warning: 1};
+  const todo = O.findings.filter(f => f.status in rank).sort((a, b) => rank[a.status] - rank[b.status]);
+  el.innerHTML = `<div class="ov-nums">${num("To improve", todo.length, "", `of ${plural(O.findings.length, "check")} · ${ago(O.at)}`)}</div>` +
+    (todo.length ? `<ul class="anoms">${todo.slice(0, 4).map(f => `<li><span class="dot ${f.status === "serious" ? "critical" : "warning"}"></span><div>${esc(f.title)}</div></li>`).join("")}</ul>
+      ${todo.length > 4 ? `<p class="sub" style="margin:6px 0 0">+ ${todo.length - 4} more</p>` : ""}`
+      : `<p class="sub" style="margin:0">Everything it checked looks good.</p>`);
+}
+
+function alerts() {
+  const al = D.reliability?.alerts, el = $("#ovAlerts");
+  if (!al) { el.innerHTML = LOADING; return; }
+  el.innerHTML = al.length ? `<ul class="alerts">${al.slice(0, 5).map(a => `<li><span class="dot ${CAT_DOT[a.category] ?? ""}"></span>
+      <div><b>${esc(a.title)}</b> <span class="sub">${esc(ago(a.ts))}</span><div class="sub">${esc(a.body)}</div></div></li>`).join("")}</ul>`
+    : `<p class="sub" style="margin:0">No alerts yet. Internet outages, data-plan warnings and new devices show up here.</p>`;
+}
+
+function badges() {
+  const rs = routerState(), lvl = D.test?.verdict?.level;
+  if (rs === "out") NC.badge("connection", "", "warning", "Not logged in to the router");
+  else NC.badge("connection", "", lvl && lvl !== "good" ? lvl : "", D.test?.verdict?.text);
+
+  const r = D.radio?.now, grades = r ? [r.lte?.grades?.sinr, r.nr?.grades?.sinr] : [];
+  if (D.placing) NC.badge("mobile", "live", "accent", "Placement mode is on");
+  else NC.badge("mobile", "", grades.includes("poor") ? "critical" : grades.includes("fair") ? "warning" : "",
+    grades.includes("poor") ? "SINR is poor on at least one leg" : grades.includes("fair") ? "SINR is fair" : "");
+
+  const dv = D.devices?.devices;
+  NC.badge("devices", dv ? String(dv.filter(d => d.online).length) : "", "", "Devices online");
+
+  const cur = D.reliability?.current;
+  NC.badge("reliability", cur ? "down" : "", cur ? KIND_DOT[cur.kind] || "critical" : "", cur?.label);
+
+  const f = D.optimize?.findings || [], todo = f.filter(x => x.status === "serious" || x.status === "warning").length;
+  NC.badge("optimize", todo ? String(todo) : "", todo ? (f.some(x => x.status === "serious") ? "serious" : "warning") : "", "Things to improve");
+
+  const lan = D.app?.lan;
+  NC.badge("settings", "", lan?.enabled && !lan.firewall ? "warning" : "", "Phone view's firewall rule is missing");
+}
+
+function render() {
+  for (const f of [banner, net, sig, up, usage, devs, opt, alerts, badges]) { try { f(); } catch (e) { console.error(e); } }
+  $("#ovMeta").textContent = D.live ? `updated ${new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", second: "2-digit"})}` : "";
+}
+
+let pending = null;
+NC.on(() => { if (!pending) pending = setTimeout(() => { pending = null; render(); }, 60); });
+
+// whole card opens its module; buttons inside do their own thing
+document.querySelectorAll(".ov[data-go]").forEach(c => c.addEventListener("click", e => {
+  if (!e.target.closest("button, a, input, select")) location.hash = c.dataset.go;
+}));
+$("#modOverview").addEventListener("click", e => {
+  const b = e.target.closest("[data-ov]"); if (!b) return;
+  if (b.dataset.ov === "test") { runTest(); }
+  else if (b.dataset.ov === "place") { location.hash = "mobile"; if (!D.placing) $("#btnPlace").click(); }
+  else if (b.dataset.ov === "analyze") { location.hash = "optimize"; $("#btnOpt").click(); }
+});
+
+async function loadSummary() { try { NC.publish("summary", await api("/api/summary")); } catch {} }
+render(); loadSummary(); setInterval(loadSummary, 15000);
+})();

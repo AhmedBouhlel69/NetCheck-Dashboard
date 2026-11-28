@@ -32,7 +32,7 @@ function renderNow() {
   const r = D?.now;
   if (!r) {
     $("#mobNow").innerHTML = `<p class="sub" style="margin:0">${liveState?.router?.logged_in ? (D?.error ? `Couldn't read the radio status: ${esc(D.error)}` : "Waiting for the first reading…")
-      : "Log in to the router (Router card) to see the 4G/5G signal."}</p>`;
+      : `Log in to the router (<a href="#connection">Connection</a> page) to see the 4G/5G signal.`}</p>`;
     return;
   }
   const st = D.stats || {};
@@ -153,17 +153,18 @@ async function tickPlace() {
 function startPlace() {
   placing = true; placeStart = Date.now(); trail = [];
   $("#mobPlace").style.display = ""; $("#btnPlace").textContent = "Stop placement mode";
-  renderPlace(null); tickPlace();
+  renderPlace(null); tickPlace(); NC.publish("placing", true);
 }
 function stopPlace() {
   placing = false; clearTimeout(placeTimer);
   $("#mobPlace").style.display = "none"; $("#btnPlace").textContent = "Placement mode";
+  NC.publish("placing", false);
 }
 $("#btnPlace").onclick = () => placing ? stopPlace() : startPlace();
 
 // ---------------- load ----------------
 async function load() {
-  try { D = await api("/api/radio"); renderNow(); renderChart(); renderCompare(); renderEvents(); }
+  try { D = await api("/api/radio"); renderNow(); renderChart(); renderCompare(); renderEvents(); NC.publish("radio", D); }
   catch (e) { $("#mobMeta").textContent = "couldn't load: " + e.message; }
 }
 let lastW = 0, rt;
