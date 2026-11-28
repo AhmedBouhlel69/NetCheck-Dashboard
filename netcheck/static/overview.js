@@ -22,15 +22,18 @@ function routerState() {
 
 function banner() {
   const cur = D.reliability?.current, rs = routerState(), el = $("#ovBanner");
+  const row = (dot, title, text, action) =>
+    `<div class="banner"><span class="dot ${dot}"></span><div><div class="t">${title}</div><div class="sub">${text}</div></div>${action}</div>`;
   let h = "";
-  if (cur) h += `<div class="banner crit"><span class="dot ${KIND_DOT[cur.kind] || "critical"}"></span>
-    <span><b>${esc(cur.label)}</b> for ${durTxt(cur.duration_s)} so far (since ${new Date(cur.start * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})})</span>
-    <a class="btnlink" href="#reliability">Outage log</a></div>`;
-  if (rs === "out") h += `<div class="banner warn"><span class="dot warning"></span>
-    <span>NetCheck isn't logged in to the router, so per-device data use, the 4G/5G signal and router stats are paused.</span>
-    <a class="btnlink" href="#connection">Log in to the router</a></div>`;
-  else if (rs === "reconnecting") h += `<div class="banner warn"><span class="dot warning"></span>
-    <span>Reconnecting to the router with the saved login…</span><a class="btnlink" href="#connection">Router</a></div>`;
+  if (cur) h += row(KIND_DOT[cur.kind] || "critical", esc(cur.label),
+    `For ${durTxt(cur.duration_s)} so far, since ${new Date(cur.start * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}.`,
+    `<a class="btnlink" href="#reliability">Outage log</a>`);
+  if (rs === "out") h += row("warning", "Not logged in to the router",
+    "Per-device data use, the 4G/5G signal and router stats are paused until NetCheck logs in.",
+    `<a class="btnlink primary" href="#connection">Log in</a>`);
+  else if (rs === "reconnecting") h += row("warning", "Reconnecting to the router",
+    "Using the saved login. Per-device data use and the 4G/5G signal resume once it's back.",
+    `<a class="btnlink" href="#connection">Router</a>`);
   el.innerHTML = h; el.hidden = !h;
 }
 

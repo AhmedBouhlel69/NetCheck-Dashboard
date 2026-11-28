@@ -104,11 +104,18 @@ main { padding: 20px 24px 60px 12px; min-width: 0; }
 .qbar i { display: block; height: 100%; border-radius: 4px; }
 #ovBanner { grid-column: 1 / -1; display: grid; gap: 10px; }
 #ovBanner[hidden] { display: none; }
-.banner { display: flex; align-items: center; gap: 10px 12px; padding: 10px 14px; border-radius: 10px; background: var(--surface);
-  border: 1px solid var(--line); flex-wrap: wrap; font-size: 13px; }
-.banner.crit { border-color: var(--critical); background: color-mix(in srgb, var(--critical) 7%, var(--surface)); }
-.banner.warn { border-left: 3px solid var(--warning); }
-.banner .btnlink { margin-left: auto; }
+/* attention row on the Overview: a card with a status dot, a title + one line, and its action on the right */
+.banner { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 12px;
+  padding: 12px 16px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); }
+.banner .dot { align-self: start; margin-top: 5px; }
+.banner .t { font-weight: 600; }
+.banner .sub { margin-top: 1px; }
+a.btnlink.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+a.btnlink.primary:hover { filter: brightness(1.08); }
+@media (max-width: 600px) {
+  .banner { grid-template-columns: auto minmax(0, 1fr); }
+  .banner .btnlink { grid-column: 2; justify-self: start; margin-top: 8px; }
+}
 ul.links { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 13px; }
 ul.links li { display: grid; gap: 1px; }
 .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); margin: 0 0 12px;
