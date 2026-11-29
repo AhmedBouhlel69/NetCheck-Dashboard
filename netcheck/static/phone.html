@@ -64,7 +64,8 @@ a { color: var(--accent); }
 
 <section class="card"><h2>Recent alerts</h2><ul class="list" id="alerts"></ul></section>
 
-<p class="sub" style="text-align:center"><a href="/">Full dashboard</a> · <a href="#" id="logout">Log out this phone</a></p>
+<p class="sub" style="text-align:center">Tap a dotted-underlined word to see what it means.</p>
+<p class="sub" style="text-align:center"><a href="/">Full dashboard</a> · <a href="/#help">Help</a> · <a href="#" id="logout">Log out this phone</a></p>
 
 <script>
 const $ = s => document.querySelector(s);
@@ -165,5 +166,6 @@ $("#logout").onclick = async e => { e.preventDefault(); await fetch("/api/lan/lo
 async function load() { try { S = await api("/api/summary"); render(); } catch (e) { $("#sText").textContent = "Can't reach NetCheck (" + e.message + ")"; } }
 load(); setInterval(load, 5000);
 </script>
+<script src="/static/glossary.js"></script>
 </body>
 </html>

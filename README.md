@@ -18,6 +18,7 @@ The dashboard is split into pages, listed in the sidebar (a tab strip on phones)
 - **Insights**: usage forecast, latency patterns and the ML models. The data plan is set here.
 - **Optimize**: analyze and one-click fixes.
 - **Settings**: start with Windows, phone view, Windows notifications and automatic recovery.
+- **Help**: a short guide to reading NetCheck, what every colour, badge, tag and chart mark means, and a searchable glossary of every word and abbreviation in plain language.
 
 Badges in the sidebar show what needs a look: a dot on Connection or Mobile signal when the check or the signal isn't good, the number of devices online, “down” during an outage, the number of Optimize findings, and “live” while placement mode runs.
 
@@ -93,6 +94,11 @@ The models were checked on synthetic history with known answers:
 
 `NETCHECK_DATA=<folder>` runs NetCheck on a different data folder (useful for demos).
 
+## Plain language (for people who aren't IT experts)
+Every technical word and abbreviation in the dashboard and on the phone page (SINR, RSRP, ms, Mb/s, jitter, 5G NSA, MAC, median, SHAP and about 100 more) has a dotted underline the first time it appears in a card. Point at it, tap it or tab to it to read what it means in everyday words and, where it helps, what a good value is (for example *SINR: how clearly the router hears the tower over background noise; good: 13 dB or more*). Coloured dots say what their colour means. A tapped explanation stays open until you tap elsewhere, even while the card refreshes.
+
+The **Help** page collects it all: what each page is for, every colour and sign, and the glossary with a search box. Experts can switch the underlines off there. The words, their explanations and the matching rules live in `netcheck/static/glossary.js`.
+
 ## Explanations (why the app says what it says)
 Every model result and every verdict can show its reasons. Tree models use **SHAP** (`shap.TreeExplainer`, exact for tree ensembles); models that are already transparent show their own arithmetic.
 
@@ -131,6 +137,7 @@ Checked on this network: an 8 MB test download was credited as 8.82 MB to this P
 - `netcheck/server.py`: API and background polling
 - `netcheck/router.py`: router client; the "remember me" password is encrypted with Windows DPAPI in `data/router.cred`
 - `netcheck/usage.py`: usage accounting (SQLite `data/netcheck.db`)
+- `netcheck/static/glossary.js`: plain-language explanations of every word, abbreviation and sign, and the Help page
 - `netcheck/explain.py`, `netcheck/static/xai.js`: explanations (SHAP and exact decompositions) and how the page shows them
 - `netcheck/history.py`: 30-s quality samples, outage detector and log, uptime, speed-test history, router health, settings
 - `netcheck/lan.py`, `netcheck/appctl.py`, `netcheck_service.pyw`: phone view (PIN, rules, listener), start at logon, quit, background launcher
