@@ -126,7 +126,7 @@ const css = document.createElement("style");
 css.textContent = `abbr.term { text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: help; border-radius: 2px; }
 abbr.term:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
-  padding: 6px 9px; font-size: 12px; line-height: 1.45; box-shadow: 0 4px 14px rgba(0,0,0,.15); display: none; z-index: 20;
+  padding: 6px 9px; font-size: 12px; line-height: 1.45; box-shadow: 0 4px 14px rgba(0,0,0,.15); display: none; z-index: 40;
   white-space: normal; max-width: min(340px, calc(100vw - 16px)); }`;
 document.head.appendChild(css);
 
