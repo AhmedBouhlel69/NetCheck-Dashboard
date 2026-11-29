@@ -82,14 +82,26 @@ function renderChart() {
   });
 }
 
+const RADIO = ["5G paired", "4G signal (SINR)", "5G signal (SINR)"];
+function radioShap() {  // the latency drivers model's view (Insights): how much of the lag goes with the radio
+  const dr = NC.data.insights?.latency?.drivers; if (!dr?.shares) return "";
+  const share = dr.shares.filter(s => RADIO.includes(s.f)).reduce((a, s) => a + s.share, 0);
+  const now = (dr.now?.parts || []).filter(p => RADIO.includes(p.f)), nowMs = now.reduce((a, p) => a + p.ms, 0);
+  if (!dr.shares.some(s => RADIO.includes(s.f))) return `<p class="sub" style="margin:8px 0 0">The latency model has no radio inputs yet (it needs radio readings for at least 20% of samples).</p>`;
+  return `<p class="xline" style="margin:10px 0 0">Model view ${XAI.tag()}: the radio (5G pairing and 4G/5G SINR) accounts for <b>${XAI.pct(share)}</b> of what moves your latency`
+    + (now.length ? `, and right now it ${nowMs >= 0 ? "adds" : "removes"} about <b>${Math.abs(nowMs).toFixed(0)} ms</b>` : "") +
+    `. <a href="#insights">What's behind your lag</a></p>`;
+}
+
 function renderCompare() {
   const c = D?.compare || [];
-  $("#mobCompare").innerHTML = c.length ? `<table><thead><tr><th>When the link was…</th><th class="num">Time</th><th class="num">Median ping</th><th class="num">90% under</th><th class="num">Loss</th></tr></thead><tbody>` +
+  $("#mobCompare").innerHTML = (c.length ?`<table><thead><tr><th>When the link was…</th><th class="num">Time</th><th class="num">Median ping</th><th class="num">90% under</th><th class="num">Loss</th></tr></thead><tbody>` +
     c.map(r => `<tr><td>${esc(r.label)}</td><td class="num">${r.share}%</td><td class="num">${r.median == null ? "–" : Math.round(r.median) + " ms"}</td>
       <td class="num">${r.p90 == null ? "–" : Math.round(r.p90) + " ms"}</td><td class="num">${r.loss.toFixed(1)}%</td></tr>`).join("") + "</tbody></table>" +
     `<p class="sub" style="margin:8px 0 0">Each 30-s latency sample is matched to the radio reading taken just before it. A state shows up after 10+ minutes in it.</p>`
-    : `<p class="sub" style="margin:8px 0">Compares latency and packet loss between radio states (5G paired vs. 4G only, weak vs. decent SINR) once there are 10+ minutes of each.</p>`;
+    : `<p class="sub" style="margin:8px 0">Compares latency and packet loss between radio states (5G paired vs. 4G only, weak vs. decent SINR) once there are 10+ minutes of each.</p>`) + radioShap();
 }
+NC.on(k => { if (k === "insights" && D) renderCompare(); });  // the model view arrives with the insights data
 
 function renderEvents() {
   const ev = (D?.events || []).slice().reverse().slice(0, 12);

@@ -21,9 +21,9 @@ window.XAI = {
   tag: (t = "SHAP") => `<span class="xtag" data-tip="${t === "SHAP" ? "SHapley Additive exPlanations: each input's fair share of the model's output (shap.TreeExplainer, exact for tree models)" : ""}">${t}</span>`,
 
   // shares that add up to 100%, as bars
-  shareBars(items, color = "var(--critical)") {
+  shareBars(items, color = "var(--critical)") {  // color: a CSS colour, or a function of the item
     return `<div class="xbars">${items.map(d => `<div class="xbar-row"><span class="xl">${esc(d.f)}</span>
-      <div class="xtrack"><i style="width:${Math.max(2, 100 * d.share)}%;background:${color}"></i></div><span class="num">${pct(d.share)}</span></div>`).join("")}</div>`;
+      <div class="xtrack"><i style="width:${Math.max(2, 100 * d.share)}%;background:${typeof color === "function" ? color(d) : color}"></i></div><span class="num">${pct(d.share)}</span></div>`).join("")}</div>`;
   },
   // the same, inline: "packet loss 49% · internet latency 36%"
   shareText: (items, n = 3) => (items || []).slice(0, n).map(d => `${esc(d.f.toLowerCase())} ${pct(d.share)}`).join(" · "),
@@ -52,6 +52,38 @@ window.XAI = {
   },
   // the checks that weren't good, inline: "internet latency 118.5 ms · jitter 90.1 ms"
   checkText: list => (list || []).filter(c => c.level !== "good").map(c => `${esc(c.label.toLowerCase())} ${esc(c.value)}`).join(" · "),
+
+  // "how is this measured?" marker for any number; text may contain simple HTML
+  info: (text) => `<span class="xinfo" tabindex="0" data-tip="${esc(text)}" aria-label="${esc(String(text).replace(/<[^>]+>/g, " "))}">i</span>`,
+
+  // latency drivers (ml._drivers): colours, and where to go to do something about each one
+  DRV_COLOR: {"Network traffic": "var(--up)", "Wi-Fi hop to router": "#8b6fd6", "5G paired": "var(--warning)",
+    "4G signal (SINR)": "var(--down)", "5G signal (SINR)": "#17a398", "Time of day": "var(--muted)", "Devices online": "#d1609c"},
+  DRV_ADVICE: {"5G signal (SINR)": ["#mobile", "Placement mode: a better spot for the router raises SINR"],
+    "4G signal (SINR)": ["#mobile", "Placement mode: a better spot for the router raises SINR"],
+    "5G paired": ["#mobile", "Placement mode: a better spot can keep the 5G leg paired"],
+    "Network traffic": ["#optimize", "Optimize: cap uploads and big downloads so traffic doesn't fill the line"],
+    "Wi-Fi hop to router": ["#optimize", "Optimize: Wi-Fi band and signal, or move closer to the router"],
+    "Time of day": ["#insights", "Some hours are busier on the cell: see Best time to game or call"],
+    "Devices online": ["#devices", "Devices: see which ones are active"]},
+  // signed contributions in ms, as diverging bars: "5G signal (SINR) · 3 dB · +8 ms"
+  msBars(parts) {
+    const mx = Math.max(...parts.map(p => Math.abs(p.ms)), 1);
+    return `<div class="xms">${parts.map(p => { const w = 50 * Math.abs(p.ms) / mx, up = p.ms >= 0;
+      return `<span class="xl"><i class="sw" style="background:${XAI.DRV_COLOR[p.f] || "var(--muted)"}"></i>${esc(p.f)}</span><span class="sub">${esc(p.value ?? "")}</span>
+        <div class="xdiv"><i style="${up ? "left:50%" : `left:${50 - w}%`};width:${Math.max(w, 0.8)}%;background:${up ? "var(--critical)" : "var(--good)"}"></i></div>
+        <span class="num ${up ? "xworse" : "xbetter"}">${up ? "+" : "−"}${Math.abs(p.ms).toFixed(Math.abs(p.ms) < 10 ? 1 : 0)} ms</span>`; }).join("")}</div>`;
+  },
+  // small bars of multiplicative effects (SHAP dependence): above the line raises, below lowers
+  factorBars(items, label, every = 1) {
+    const mx = Math.max(...items.map(d => Math.abs(Math.log(d.factor))), 1e-6);
+    return `<div class="xfac">${items.map(d => { const l = Math.log(d.factor), h = Math.max(1.5, 48 * Math.abs(l) / mx);
+      return `<div data-tip="<b>${esc(label(d.v))}</b><br>×${d.factor.toFixed(2)} on average<br>${d.n} past hours"><i style="height:${h}%;${l >= 0 ? "bottom:50%" : "top:50%"};background:${l >= 0 ? "var(--up)" : "var(--down)"}"></i></div>`; }).join("")}</div>
+      <div class="xfac-x">${items.map((d, i) => `<span>${i % every === 0 ? esc(label(d.v, true)) : ""}</span>`).join("")}</div>`;
+  },
+  // a model card (ml.CARDS): what it sees, how it's checked, where it falls short
+  card: c => c ? `<div class="kv" style="font-size:12px">${[["Inputs", c.inputs], ["Trained on", c.data], ["Updated", c.refresh],
+      ["Accuracy", c.accuracy], ["Limits", c.limits]].map(([k, v]) => `<span class="k">${k}</span><span class="v">${esc(v)}</span>`).join("")}</div>` : "",
 
   // signal grade thresholds (radio.py), e.g. "fair: 0 to 13 dB"
   gradeRanges(scale, metric, unit) {

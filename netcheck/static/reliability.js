@@ -27,7 +27,7 @@ function render() {
   const tile = (k, label) => { const u = U[k] || {}, p = u.pct;
     const val = p == null ? "–" : (p >= 99.95 && p < 100 ? p.toFixed(2) : p.toFixed(1)) + "%";
     const sub = p == null ? "not enough data yet" : `${u.outages} outage${u.outages === 1 ? "" : "s"} · down ${durTxt(u.down_s)}`;
-    return `<div class="tile" data-tip="Watched for ${esc(fmtDur(u.observed_s))}${u.degraded_s ? `<br>Bad-connection time: ${esc(durTxt(u.degraded_s))}` : ""}<br>Time this PC was off the Wi-Fi doesn't count">
+    return `<div class="tile" data-tip="Uptime = time the internet wasn't down ÷ time watched<br>Watched for ${esc(fmtDur(u.observed_s))}, down for ${esc(durTxt(u.down_s))}${u.degraded_s ? `<br>Bad-connection time: ${esc(durTxt(u.degraded_s))} (counts as up)` : ""}<br>Time NetCheck wasn't running, and time this PC was off the Wi-Fi, don't count">
       <div class="sub">Internet uptime, ${label}</div><div class="big">${val}</div><div class="sub">${sub}</div></div>`; };
   $("#relTiles").innerHTML = tile("24h", "24 h") + tile("7d", "7 days") + tile("30d", "30 days");
 
@@ -64,7 +64,8 @@ function render() {
   // notifications (+ automatic recovery); don't redraw while a dropdown is open
   if (document.activeElement?.id === "arMin") return renderAlerts();
   const AR = R.auto_recover || {minutes: 0};
-  $("#relNotify").innerHTML = `<div class="toggles">${(R.notify || []).map(n => `<label><input type="checkbox" data-notify="${esc(n.id)}" ${n.on ? "checked" : ""}>${esc(n.label)}</label>`).join("")}</div>
+  $("#relNotify").innerHTML = `<div class="toggles">${(R.notify || []).map(n => `<label><input type="checkbox" data-notify="${esc(n.id)}" ${n.on ? "checked" : ""}>${esc(n.label)}</label>
+      ${n.rule ? `<div class="sub rule">Fires ${esc(n.rule.charAt(0).toLowerCase() + n.rule.slice(1))}</div>` : ""}`).join("")}</div>
     <div style="display:flex;gap:10px;align-items:center;margin-top:10px"><button id="btnNotifyTest">Send a test notification</button><span class="sub" id="notifyMsg">${esc(notifyMsg)}</span></div>
     <p class="sub" style="margin:6px 0 0">Notifications come while NetCheck is running, even with this page closed.</p>
     <h3 style="margin-top:16px">Automatic recovery</h3>

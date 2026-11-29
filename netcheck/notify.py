@@ -19,6 +19,17 @@ CATEGORIES = {  # id: (label, on by default)
     "usage_spike": ("A device uses far more data than usual", True),
     "degraded": ("5+ minutes of heavy packet loss or very high latency", False),
 }
+# when each kind of alert fires (shown next to its toggle); keep in sync with history.py and server.py
+RULES = {
+    "outage": "When “Internet down” or “PC lost the router” lasts 60 s, and again when it's over. Internet down means "
+              "1.1.1.1, 8.8.8.8 and an HTTPS check all failed while the router answered.",
+    "quota": "When the data NetCheck measured since your billing day passes 80%, 95% and 100% of the plan set on Insights. "
+             "Checked every 5 minutes.",
+    "new_device": "The first time a device's MAC address shows up in a scan (never on NetCheck's very first scan).",
+    "usage_spike": "When a device's hour is more than 4 usual spreads above its typical use for that hour, over 50 MB "
+                   "and over 3× typical. Checked every 5 minutes, for hours in the last 2 hours.",
+    "degraded": "When a “Bad connection” (3 samples in a row with 50%+ loss or 400+ ms) lasts 5 minutes, and when it recovers.",
+}
 DASHBOARD_URL = "http://127.0.0.1:8765/"
 
 _PS = r"""
@@ -63,7 +74,7 @@ class Notifier:
         return CATEGORIES[cat][1] if v is None else v == "1"
 
     def settings(self) -> list[dict]:
-        return [{"id": c, "label": lab, "on": self.enabled(c)} for c, (lab, _) in CATEGORIES.items()]
+        return [{"id": c, "label": lab, "on": self.enabled(c), "rule": RULES.get(c)} for c, (lab, _) in CATEGORIES.items()]
 
     def set(self, cat: str, on: bool):
         if cat in CATEGORIES:

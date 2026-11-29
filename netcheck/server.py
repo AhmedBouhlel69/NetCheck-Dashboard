@@ -24,7 +24,7 @@ from .lan import Lan
 from .history import History
 from .ml import Insights
 from .notify import Notifier, fmt_dur
-from .identify import guess_type, is_random_mac, vendor_for
+from .identify import classify, is_random_mac, vendor_for
 from .router import Router, UbusError, forget_credentials, load_credentials, save_credentials
 from .usage import UsageTracker
 
@@ -501,10 +501,14 @@ def devices():
             d["vendor"] = vendor_for(mac) if not is_random_mac(mac) else None
         d["is_self"] = d.get("is_self") or d.get("ip") == self_ip
         d["is_gateway"] = d.get("is_gateway") or d.get("ip") == gw
-        if not d.get("type") or d["type"] == "Unknown":
-            d["type"] = guess_type(hostname=d.get("hostname"), vendor=d.get("vendor"), ports=d.get("ports", []),
-                                   random_mac=d.get("random_mac", False), is_self=d["is_self"],
-                                   is_gateway=d["is_gateway"])
+        if not d.get("type_why"):  # devices not in this scan: say why, or that it came from an earlier scan
+            kind, why = classify(hostname=d.get("hostname"), vendor=d.get("vendor"), ports=d.get("ports", []),
+                                 random_mac=d.get("random_mac", is_random_mac(mac)), is_self=d["is_self"],
+                                 is_gateway=d["is_gateway"])
+            if not d.get("type") or d["type"] == "Unknown" or d["type"] == kind:
+                d["type"], d["type_why"] = kind, why
+            else:
+                d["type_why"] = "identified in an earlier scan, while it was online (open ports are only checked then)"
         d["custom_name"] = names.get(mac)
         d["usage"] = totals.get(mac)
         lv = tracker.live.get(mac) or {}

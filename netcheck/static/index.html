@@ -268,6 +268,21 @@ details.why > summary:focus-visible { outline: 2px solid var(--accent); outline-
 .xdiv i { position: absolute; top: 1px; height: 8px; border-radius: 3px; }
 .xwf .tot { font-weight: 650; border-top: 1px solid var(--line); padding-top: 6px; align-self: stretch; }
 .xup { color: var(--up); } .xdown { color: var(--down); }
+.xinfo { display: inline-grid; place-items: center; width: 13px; height: 13px; border-radius: 50%; border: 1px solid var(--muted);
+  color: var(--muted); font: italic 600 9px/1 Georgia, serif; margin-left: 4px; vertical-align: 1px; cursor: help; text-transform: none; letter-spacing: 0; }
+.xinfo:hover, .xinfo:focus-visible { color: var(--accent); border-color: var(--accent); outline: none; }
+.xms { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, .9fr) minmax(70px, 1fr) 58px; gap: 6px 10px; align-items: center; font-size: 12px; }
+.xms .sw, .legend .sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+.xworse { color: var(--critical); } .xbetter { color: var(--good); }
+.xfac { display: flex; gap: 2px; height: 54px; background: linear-gradient(var(--line), var(--line)) 0 50% / 100% 1px no-repeat; }
+.xfac > div { flex: 1; position: relative; } .xfac > div i { position: absolute; left: 0; right: 0; border-radius: 2px; }
+.xfac-x { display: flex; gap: 2px; font-size: 10px; color: var(--muted); margin-top: 2px; } .xfac-x span { flex: 1; overflow: visible; white-space: nowrap; }
+.xadvice { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 12px; }
+.xadvice li::before { content: "→ "; color: var(--muted); }
+.toggles .rule { margin: -2px 0 4px 24px; font-size: 11px; }
+@media (max-width: 600px) {
+  .xms { grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr) 58px; } .xms .xdiv { display: none; }
+}
 @media (max-width: 600px) {  /* phones: drop the bar column (the coloured ×factor shows the direction), let names wrap */
   .xwf { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) 46px 60px; }
   .xwf .xbarcol { display: none; }
@@ -288,8 +303,8 @@ table.xchecks tr.hit td { background: color-mix(in srgb, var(--warning) 12%, tra
   <h1>NetCheck</h1>
   <span id="hdrStatus" class="sub"></span>
   <div class="livebar">
-    <div><div class="k">This PC now</div><div class="v" id="pcRate">–</div></div>
-    <div><div class="k">Whole network now (router)</div><div class="v" id="wanRate">log in to router</div></div>
+    <div><div class="k">This PC now <span class="xinfo" tabindex="0" data-tip="This PC's own traffic, from Windows' counters for its network adapter, every 3 s.">i</span></div><div class="v" id="pcRate">–</div></div>
+    <div><div class="k">Whole network now (router) <span class="xinfo" tabindex="0" data-tip="Every device together: the router's internet (WAN) byte counters, read every 5 s. Needs the router login.">i</span></div><div class="v" id="wanRate">log in to router</div></div>
   </div>
 </header>
 
@@ -385,8 +400,11 @@ table.xchecks tr.hit td { background: color-mix(in srgb, var(--warning) 12%, tra
     <div style="overflow-x:auto">
     <table id="devTbl">
       <thead><tr>
-        <th>Device</th><th>Type</th><th>IP / MAC</th><th class="num">Signal</th><th class="num">Connected</th>
-        <th class="num">Live ↓ / ↑</th><th class="sortable" data-sort="today">Today</th><th class="num sortable" data-sort="total">Tracked total</th>
+        <th>Device</th><th>Type <span class="xinfo" tabindex="0" data-tip="Guessed by rules, first match wins: the device's name, then an open port only some devices have, then its maker, then the kind of MAC address. Hover a type to see which rule matched.">i</span></th>
+        <th>IP / MAC</th><th class="num">Signal</th><th class="num">Connected</th>
+        <th class="num">Live ↓ / ↑ <span class="xinfo" tabindex="0" data-tip="Speed over the last few seconds, from the router: each device's internet connections in its connection table (or its Wi-Fi byte counters, where the router has them).">i</span></th>
+        <th class="sortable" data-sort="today">Today <span class="xinfo" tabindex="0" data-tip="Data since midnight. The router's connection table gives the bytes of every internet connection; NetCheck sums them per device every 5 s and caps the sum at what the internet link carried. Download/upload is split about 90/10.">i</span></th>
+        <th class="num sortable" data-sort="total">Tracked total <span class="xinfo" tabindex="0" data-tip="Everything NetCheck has counted for the device since it started watching it. Time NetCheck wasn't running isn't counted.">i</span></th>
       </tr></thead>
       <tbody></tbody>
     </table>
@@ -426,6 +444,7 @@ table.xchecks tr.hit td { background: color-mix(in srgb, var(--warning) 12%, tra
     <div class="ins-grid">
       <div class="panel wide"><h3>Hourly internet usage: last 48 h and next 24 h <span class="sub" id="fcMeta"></span></h3><div class="chart" id="fcChart"></div></div>
       <div class="panel wide"><h3>Why this forecast? <span id="fcWhyTag"></span></h3><div id="fcWhy"></div></div>
+      <div class="panel wide"><h3>What's behind your lag <span id="drvTag"></span></h3><div id="drivers"></div></div>
       <div class="panel"><h3>Latency, last 24 h <span id="latLegend"></span></h3><div class="chart" id="latChart"></div></div>
       <div class="panel"><h3>Network throughput, last 24 h <span id="tpLegend"></span></h3><div class="chart" id="tpChart"></div></div>
       <div class="panel"><h3>When you use data (whole network, 7 days)</h3><div id="heatmap"></div></div>
@@ -510,6 +529,14 @@ document.addEventListener("mousemove", e => {
   const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8);
   tip.style.left = x + "px"; tip.style.top = (e.clientY + 14) + "px";
 });
+// keyboard: focusing something with a tooltip (like the "i" markers) shows it under the element
+document.addEventListener("focusin", e => {
+  const t = e.target.closest?.("[data-tip]"); if (!t) return;
+  tip.innerHTML = t.dataset.tip; tip.style.display = "block";
+  const r = t.getBoundingClientRect();
+  tip.style.left = Math.max(8, Math.min(r.left, innerWidth - tip.offsetWidth - 8)) + "px"; tip.style.top = (r.bottom + 6) + "px";
+});
+document.addEventListener("focusout", () => { tip.style.display = "none"; });
 
 // ---------- connection test ----------
 function level(ms, loss) { if (loss > 10 || ms > 200) return "serious"; if (loss > 0 || ms > 80) return "warning"; return "good"; }
@@ -629,9 +656,9 @@ function renderRouter() {
   const covPct = cov.wan > 2e6 ? Math.min(100, Math.round(100 * cov.attributed / cov.wan)) : null;
   $("#routerBody").innerHTML = `
     <div class="stats">
-      <div class="stat"><span class="sub">Today, whole network</span><span class="big">${fmtB((wu.today_down||0) + (wu.today_up||0))}</span>
+      <div class="stat"><span class="sub">Today, whole network ${XAI.info("The router's internet byte counters since midnight, as NetCheck recorded them every 5 s. Time NetCheck wasn't running is missing.")}</span><span class="big">${fmtB((wu.today_down||0) + (wu.today_up||0))}</span>
         <span class="sub">↓ ${fmtB(wu.today_down||0)} · ↑ ${fmtB(wu.today_up||0)}</span></div>
-      <div class="stat"><span class="sub">Since router started (${s.uptime_s != null ? fmtDur(s.uptime_s) : "–"})</span><span class="big">${fmtB((w.rx_bytes||0) + (w.tx_bytes||0))}</span>
+      <div class="stat"><span class="sub">Since router started (${s.uptime_s != null ? fmtDur(s.uptime_s) : "–"}) ${XAI.info("The router's own internet counters since it last started. Complete, even while NetCheck wasn't running, but they reset when the router restarts.")}</span><span class="big">${fmtB((w.rx_bytes||0) + (w.tx_bytes||0))}</span>
         <span class="sub">↓ ${fmtB(w.rx_bytes)} · ↑ ${fmtB(w.tx_bytes)}</span></div>
     </div>
     ${covPct != null ? `<p class="note" style="margin:0 0 12px">Per-device numbers account for <b>${covPct}%</b> of the internet traffic measured since NetCheck started; the rest is the router itself and traffic it hands to its hardware accelerator.</p>` : ""}
@@ -671,7 +698,7 @@ function renderDevices() {
       <td><div class="name"><span class="ico">${ICONS[d.type] ?? "❔"}</span><div>${esc(name)}
         ${d.is_self ? '<span class="tag">you</span>' : ""}${d.online ? "" : '<span class="tag">offline</span>'}
         <div class="sub">${esc(d.vendor || (d.random_mac ? "private (randomized) MAC" : "unknown maker"))}</div></div></div></td>
-      <td>${esc(d.type)}</td>
+      <td ${d.type_why ? `data-tip="${esc(`<b>${esc(d.type)}</b><br>Because ${esc(d.type_why)}.`)}"` : ""}>${esc(d.type)}</td>
       <td><div>${esc(d.ip || "–")}</div><div class="sub">${esc(d.mac)}</div></td>
       <td class="num sig">${sigText(w.signal)}${w.band ? `<div class="sub">${esc(w.band)}</div>` : ""}</td>
       <td class="num">${w.connected_s != null ? fmtDur(w.connected_s) : "–"}</td>
@@ -700,7 +727,8 @@ function renderDevices() {
 
 function detailRow(d, name) {
   const w = d.wifi || {}, n = d.names || {};
-  const items = [["Names found", Object.entries(n).filter(([,v]) => v).map(([k, v]) => `${v} (${k})`).join(", ")],
+  const items = [["Identified as", d.type_why ? `${d.type}, because ${d.type_why}` : null],
+    ["Names found", Object.entries(n).filter(([,v]) => v).map(([k, v]) => `${v} (${k})`).join(", ")],
     ["Other IPs", (d.other_ips || []).join(", ")], ["Open ports", (d.ports || []).join(", ")], ["Ping", d.ping_ms != null ? d.ping_ms + " ms" : null],
     ["Wi-Fi rate", w.rate_down_kbps ? `↓ ${(w.rate_down_kbps/1000).toFixed(0)} / ↑ ${(w.rate_up_kbps/1000).toFixed(0)} Mb/s` : null],
     ["Session usage (since it connected)", w.down_bytes != null ? `↓ ${fmtB(w.down_bytes)} · ↑ ${fmtB(w.up_bytes)}` : null],

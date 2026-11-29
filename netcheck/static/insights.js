@@ -77,8 +77,68 @@ const SINCE = {"Packet loss": (e, T) => `loss ${Math.round(e.loss)}% (normally $
   "Time of day": e => `at ${new Date(e.start * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}, an hour when this is rarer`};
 function eventWhy(e, L) {  // "stood out because of packet loss 49% · latency 36% (SHAP): loss 100% (normally 0.1%)…"
   if (!e.why?.length) return L.anomaly_rule ? `Flagged by rule: ${esc(L.anomaly_rule)}.` : "";
-  const T = L.typical || {};
-  return `Stood out because of ${XAI.shareText(e.why)} ${XAI.tag()}: ${e.why.slice(0, 2).map(w => SINCE[w.f]?.(e, T)).filter(Boolean).join(", ")}.`;
+  const T = L.typical || {}, fixed = (e.cf?.fixed || []).map(f => f.toLowerCase()).join(" and ");
+  return `Stood out because of ${XAI.shareText(e.why)} ${XAI.tag()}: ${e.why.slice(0, 2).map(w => SINCE[w.f]?.(e, T)).filter(Boolean).join(", ")}.` +
+    (e.cf ? ` ${e.cf.normal ? `With ${esc(fixed)} at usual levels, it would have looked normal.`
+      : `Even with ${esc(fixed)} at usual levels it would still stand out: several things were off at once.`}` : "");
+}
+
+// ---- what's behind your lag: latency drivers model (ml._drivers), SHAP in ms ----
+const DOW = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+function renderDrivers() {
+  const el = $("#drivers"), D = data?.latency?.drivers, mdl = (data?.models || []).find(m => m.name === "Latency drivers");
+  $("#drvTag").innerHTML = D?.shares ? XAI.tag() : "";
+  if (!D) { el.innerHTML = `<p class="sub empty">${mdl?.note ? `Still learning: ${esc(mdl.note)}.` : "Learns which conditions go with higher latency once there are 2 hours of samples."}</p>`; return; }
+  if (D.unreliable) {
+    const F = D.fit;
+    el.innerHTML = `<p style="margin:0">Not reliable yet, so no breakdown is shown. The model learns which conditions (traffic, Wi-Fi hop, 5G pairing, 4G/5G SINR${D.groups.includes("Time of day") ? ", time of day" : ""}, devices online)
+        go with higher latency, but on the newest ${F.n_test} samples, which it didn't train on, its typical error was ${F.mae.toFixed(0)} ms against ${F.naive_mae.toFixed(0)} ms
+        for always guessing your usual latency. Explaining a model that doesn't beat that guess would mislead.</p>
+      <p class="sub" style="margin:8px 0 0">It retrains every 5 minutes and shows its breakdown once it predicts at least 5% better. More history helps, especially a few days with different conditions.
+        Time of day joins as an input once there are 2 days of samples.</p>`;
+    return;
+  }
+  if (!D.shares) { el.innerHTML = `<p class="sub empty">SHAP explanations need the <code>shap</code> Python package.</p>`; return; }
+  const F = D.fit, weak = F.skill < 0.1, now = D.now, col = d => XAI.DRV_COLOR[d.f] || "var(--muted)";
+  // advice for what adds the most right now (or overall when nothing does)
+  const top = (now ? now.parts.filter(p => p.ms >= 2).map(p => p.f) : []).concat(D.shares.map(s => s.f));
+  const advice = [...new Set(top.map(f => XAI.DRV_ADVICE[f]).filter(Boolean).map(a => a.join("|")))].slice(0, 2).map(a => a.split("|"));
+  el.innerHTML = `<div class="xgrid"><div>
+      <h3>What moves your latency most</h3>${XAI.shareBars(D.shares, col)}
+      <p class="sub" style="margin:8px 0 0">Average size of each condition's SHAP value over ${D.samples} samples from the last 7 days (biggest: ${esc(D.shares[0].f.toLowerCase())}, about ${D.shares[0].ms.toFixed(0)} ms).
+        The model predicts median latency from traffic, the Wi-Fi hop, the radio and the time of day.</p>
+      <p class="${weak ? "note warn" : "sub"}" style="margin:8px 0 0">How much to trust it: on the newest ${F.n_test} samples, which it didn't train on, its typical error is ${F.mae.toFixed(0)} ms
+        against ${F.naive_mae.toFixed(0)} ms for always guessing your usual latency (${Math.round(100 * Math.max(F.skill, 0))}% better).
+        ${weak ? "That's barely better than guessing, so read these as weak hints." : ""} It shows what goes with higher latency, which isn't proof of cause.</p></div>
+    <div><h3>Right now <span class="sub">last 10 minutes</span></h3>
+      ${now ? `<p class="sub" style="margin:0 0 8px">Typical ${fmtMs(D.base)} → the model expects ${fmtMs(now.pred)}; measured ${fmtMs(now.actual)}. Red adds latency, green removes it.</p>${XAI.msBars(now.parts)}`
+        : `<p class="sub">No latency samples in the last 10 minutes.</p>`}
+      ${advice.length ? `<ul class="xadvice">${advice.map(([href, text]) => `<li><a href="${href}">${esc(text)}</a></li>`).join("")}</ul>` : ""}</div></div>
+    <h3 style="margin-top:16px">Extra latency by cause, last 24 h</h3>
+    <div class="legend" style="flex-wrap:wrap;gap:4px 14px;margin:0 0 6px">${D.groups.map(g => `<span style="white-space:nowrap"><i class="sw" style="background:${XAI.DRV_COLOR[g]}"></i>${esc(g)}</span>`).join("")}</div>
+    <div class="chart" id="drvChart"></div>
+    <p class="sub" style="margin:6px 0 0">Each bar adds up how much each condition raised latency on average in that hour. Conditions that lowered it aren't stacked. Hover a bar for the numbers.</p>`;
+  stackChart($("#drvChart"), D.hours, D.groups);
+}
+function stackChart(el, hours, groups) {
+  if (!hours?.length) { el.innerHTML = `<p class="sub empty">No samples in the last 24 h.</p>`; return; }
+  const W = Math.max(el.clientWidth, 320), H = 170, padL = 48, padR = 8, padT = 8, padB = 22, iw = W - padL - padR, ih = H - padT - padB;
+  const tot = h => groups.reduce((a, g) => a + Math.max(h.extra[g] || 0, 0), 0);
+  const max = niceMax(Math.max(1, ...hours.map(tot)) * 1.05), slot = iw / hours.length, bw = Math.max(2, Math.min(26, slot - 3));
+  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Extra latency by cause per hour, last 24 hours">`;
+  for (let i = 0; i <= 3; i++) { const v = max * i / 3, y = padT + ih - ih * v / max;
+    s += `<line x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}" class="grid"/><text x="${padL - 6}" y="${y + 4}" text-anchor="end" class="axis">${Math.round(v)} ms</text>`; }
+  hours.forEach((h, i) => {
+    const t = parseT(h.t), x = padL + i * slot + (slot - bw) / 2;
+    let y = padT + ih;
+    for (const g of groups) { const v = h.extra[g] || 0; if (v <= 0) continue;
+      const hh = ih * v / max; y -= hh; s += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(hh, 0.5).toFixed(1)}" fill="${XAI.DRV_COLOR[g]}"/>`; }
+    if (i % 3 === 0) s += `<text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle" class="axis">${pad2(t.getHours())}h</text>`;
+    const parts = groups.map(g => [g, h.extra[g] || 0]).filter(([, v]) => v >= 0.05).sort((a, b) => b[1] - a[1]);
+    s += `<rect x="${padL + i * slot}" y="${padT}" width="${slot}" height="${ih}" fill="transparent" data-tip="${esc(`<b>${hourLbl(t.getHours())}–${hourLbl((t.getHours() + 1) % 24)}</b><br>Median latency ${fmtMs(h.rtt)}<br>` +
+      (parts.length ? parts.map(([g, v]) => `${esc(g)}: +${v.toFixed(1)} ms`).join("<br>") : "nothing added latency") + `<br>${h.n} samples`)}"/>`;
+  });
+  el.innerHTML = s + `<line x1="${padL}" x2="${W - padR}" y1="${padT + ih}" y2="${padT + ih}" class="baseline"/></svg>`;
 }
 const loadParts = (ld, r) => {  // linear load model, exact: latency = idle baseline + slope x traffic (+ everything else)
   if (!ld || !(ld.slope > 0.5) || r.rtt == null || r.down == null) return null;
@@ -110,7 +170,10 @@ function renderFcWhy() {
       <p class="sub" style="margin:10px 0 0">Starting from a typical hour, each input multiplies the forecast up (orange) or down (blue); the right column is the running total.
         The model works on a log scale, so its SHAP values combine by multiplying. From the second hour on, “usage 1 h before” is itself a forecast.</p></div>
     <div><h3>What the forecaster relies on most</h3>${XAI.shareBars(fx.importance, "var(--down)")}
-      <p class="sub" style="margin:8px 0 0">Average size of each input's SHAP value over ${fx.samples} past hours.</p></div></div>`;
+      <p class="sub" style="margin:8px 0 0">Average size of each input's SHAP value over ${fx.samples} past hours.</p>
+      ${fx.dependence ? `<h3 style="margin-top:14px">How the hour of day moves it</h3>${XAI.factorBars(fx.dependence.hour, (v, short) => short ? pad2(v) + "h" : hourLbl(v), 6)}
+        <h3 style="margin-top:12px">How the day of the week moves it</h3>${XAI.factorBars(fx.dependence.dow, (v, short) => short ? DOW[v].slice(0, 2) : DOW[v])}
+        <p class="sub" style="margin:6px 0 0">Average SHAP effect of each value, as a factor on the forecast: orange raises it, blue lowers it. Hover for the numbers.</p>` : ""}</div></div>`;
   $("#fcSel").onchange = e => { fcSel = +e.target.value; renderFcWhy(); };
 }
 
@@ -123,15 +186,22 @@ function render() {
   $("#insMeta").textContent = `models trained ${ago(D.at)} · ${D.models.filter(m => m.status === "active").length}/${D.models.length} active`;
 
   // KPI tiles
+  // each tile says how it's computed (fourth item, shown on the "i" marker)
   const tiles = [
-    ["Today so far", fmtB(fc.today_so_far), fc.today_predicted ? `forecast for the day: ${fmtB(fc.today_predicted)}` : ""],
-    ["This billing period", mo ? fmtB(mo.used) : "–", mo ? `projected by ${mo.period_end}: ${fmtB(mo.projected)}` : ""],
-    ["Latency (24 h)", fmtMs(st.median), st.p95 != null ? `95% of the time under ${fmtMs(st.p95)}` : "collecting samples"],
-    ["Online", st.availability != null ? `${st.availability.toFixed(1)}%` : "–", st.loss != null ? `avg packet loss ${st.loss.toFixed(1)}%` : ""],
-    ["Lag per Mb/s of traffic", loadM ? `+${loadM.slope.toFixed(1)} ms` : "learning", loadM ? `at 10 Mb/s: ~${fmtMs(loadM.at[10])}` : "needs busy moments to learn"],
+    ["Today so far", fmtB(fc.today_so_far), fc.today_predicted ? `forecast for the day: ${fmtB(fc.today_predicted)}` : "",
+      "Whole-network data since midnight, from the router's internet counters as NetCheck recorded them.<br>Forecast for the day = today so far + the forecast for the rest of today's hours."],
+    ["This billing period", mo ? fmtB(mo.used) : "–", mo ? `projected by ${mo.period_end}: ${fmtB(mo.projected)}` : "",
+      mo ? `Data NetCheck measured since ${esc(mo.period_start)}.<br>Projected = ${fmtB(mo.used)} used + ${fmtB(mo.daily_rate)}/day (the forecast's daily rate) × ${mo.days_left} days left.` : "Data NetCheck measured since the billing day."],
+    ["Latency (24 h)", fmtMs(st.median), st.p95 != null ? `95% of the time under ${fmtMs(st.p95)}` : "collecting samples",
+      "Median of the last 24 h's 30-s samples; each sample is the median of 4 pings to 1.1.1.1. “95% of the time under” is the 95th percentile."],
+    ["Online", st.availability != null ? `${st.availability.toFixed(1)}%` : "–", st.loss != null ? `avg packet loss ${st.loss.toFixed(1)}%` : "",
+      "Share of the last 24 h's 30-s samples where at least one of 4 pings to 1.1.1.1 came back. Average packet loss is over the same samples."],
+    ["Lag per Mb/s of traffic", loadM ? `+${loadM.slope.toFixed(1)} ms` : "learning", loadM ? `at 10 Mb/s: ~${fmtMs(loadM.at[10])}` : "needs busy moments to learn",
+      loadM ? `Slope of the line in “How traffic slows your ping” (Huber regression).<br>At 10 Mb/s = ${fmtMs(loadM.intercept)} idle + 10 × ${loadM.slope.toFixed(1)} ms.` : "Learns from moments with more than 1 Mb/s of traffic."],
   ];
-  if (mo && mo.quota_gb) tiles.splice(2, 0, ["Data plan left", fmtB(Math.max(mo.quota_left, 0)), mo.quota_date ? `runs out ${mo.quota_date} at this pace` : `safe pace: ${fmtB(mo.safe_daily)}/day`]);
-  $("#insTiles").innerHTML = tiles.map(([k, v, sub]) => `<div class="tile"><div class="sub">${esc(k)}</div><div class="big">${esc(v)}</div><div class="sub">${esc(sub)}</div></div>`).join("");
+  if (mo && mo.quota_gb) tiles.splice(2, 0, ["Data plan left", fmtB(Math.max(mo.quota_left, 0)), mo.quota_date ? `runs out ${mo.quota_date} at this pace` : `safe pace: ${fmtB(mo.safe_daily)}/day`,
+    `Left = ${mo.quota_gb} GB plan − ${fmtB(mo.used)} used.<br>Runs out = today + left ÷ ${fmtB(mo.daily_rate)}/day (the forecast's daily rate).<br>Safe pace = left ÷ ${mo.days_left} days left.`]);
+  $("#insTiles").innerHTML = tiles.map(([k, v, sub, how]) => `<div class="tile"><div class="sub">${esc(k)}${how ? XAI.info(how) : ""}</div><div class="big">${esc(v)}</div><div class="sub">${esc(sub)}</div></div>`).join("");
   const s = D.settings || {};
   if (document.activeElement?.id !== "planGb") $("#planGb").value = s.quota_gb ?? "";
   if (document.activeElement?.id !== "planDay") $("#planDay").value = s.billing_day ?? 1;
@@ -160,9 +230,10 @@ function render() {
     empty: liveState?.router?.logged_in ? "Waiting for the first router reading…" : "Log in to the router to start recording usage.",
   });
   renderFcWhy();
+  renderDrivers();
 
   // latency + throughput timelines (same x axis, two charts: never two y-scales on one)
-  const ser = (L.series || []).map(r => ({...r, t: parseT(r.t)}));
+  const ser = (L.series || []).map(r => ({...r, k: r.t, t: parseT(r.t)})), drvS = L.drivers?.series || {};
   const ev = (L.events || []).map(e => ({t: new Date(e.start * 1000), tip: `<b>${esc(e.kind)}</b><br>${new Date(e.start * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}, ~${Math.max(1, Math.round((e.end - e.start) / 60 + .5))} min<br>worst ${e.worst >= 2000 ? "no reply" : Math.round(e.worst) + " ms"}${e.loss ? `, loss ${Math.round(e.loss)}%` : ""}` +
     (e.why?.length ? `<br>Stood out because of (SHAP):<br>${XAI.shareText(e.why)}` : "")}));
   const ldM = L.load;
@@ -171,8 +242,9 @@ function render() {
     x: ser.map(r => r.t), step: 300e3, height: 180, label: "Latency over the last 24 hours",
     series: [{type: "line", color: "var(--down)", values: ser.map(r => r.rtt)}, {type: "line", color: "var(--up)", values: ser.map(r => r.rtt_gw)}],
     markers: ev, yFmt: v => `${Math.round(v)} ms`, xFmt: t => `${pad2(t.getHours())}:${pad2(t.getMinutes())}`,
-    tip: i => { const r = ser[i], p = loadParts(ldM, r);
+    tip: i => { const r = ser[i], d = drvS[r.k], p = d ? null : loadParts(ldM, r);
       return `<b>${r.t.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}</b><br>Internet: ${fmtMs(r.rtt)}<br>Wi-Fi hop: ${fmtMs(r.rtt_gw)}${r.loss ? `<br>Loss: ${r.loss.toFixed(0)}%` : ""}` +
+        (d ? `<br>Biggest factors (SHAP):<br>${d.map(([g, ms]) => `· ${esc(g)} ${ms >= 0 ? "+" : "−"}${Math.abs(ms).toFixed(1)} ms`).join("<br>")}` : "") +
         (p ? `<br>Explained by the load model:<br>· idle baseline ${fmtMs(p.base)}<br>· traffic (${p.mbps.toFixed(1)} Mb/s) +${fmtMs(p.load)}<br>· other causes (mobile network, radio) ${p.rest >= 0 ? "+" : "−"}${fmtMs(Math.abs(p.rest))}` : ""); },
     empty: "Latency samples arrive every 30 s; the chart fills in over the next minutes.",
   });
@@ -270,7 +342,7 @@ function render() {
   const lab = {active: ["good", "Active"], fallback: ["warning", "Fallback"], learning: ["", "Learning"]};
   $("#models").innerHTML = `<table><thead><tr><th>Model</th><th>Method</th><th>Status</th><th>Training data</th><th class="num">Accuracy</th><th>Explained by</th></tr></thead><tbody>` +
     D.models.map(m => { const [c, l] = lab[m.status] || lab.learning, p = Math.min(100, 100 * (m.data_points || 0) / m.needed);
-      return `<tr><td><b>${esc(m.name)}</b></td><td class="sub">${esc(m.kind)}</td><td><span class="dot ${c}" style="display:inline-block;margin-right:6px"></span>${l}</td>
+      return `<tr><td><b>${esc(m.name)}</b>${m.card ? XAI.why("card-" + m.name, "Model card", XAI.card(m.card)) : ""}</td><td class="sub">${esc(m.kind)}</td><td><span class="dot ${c}" style="display:inline-block;margin-right:6px"></span>${l}</td>
         <td><div style="display:flex;align-items:center;gap:8px"><div class="bar" style="width:90px;min-width:90px"><span class="d" style="flex:${p};border-radius:4px"></span><span style="flex:${100 - p}"></span></div>
         <span class="sub">${m.data_points ?? 0} / ${m.needed} ${esc(m.unit || (m.name.includes("forecast") ? "hours" : "samples"))}</span></div>${m.note ? `<div class="sub">${esc(m.note)}</div>` : ""}</td>
         <td class="num">${m.accuracy != null ? m.accuracy + "%" : "–"}</td>

@@ -104,23 +104,36 @@ _PORT_HINTS = [
 ]
 
 
-def guess_type(*, hostname: str | None, vendor: str | None, ports: list[int], random_mac: bool,
-               is_self: bool = False, is_gateway: bool = False) -> str:
+_PORT_NAMES = {62078: "Apple device sync", 8009: "Google Cast", 8008: "Google Cast", 9100: "network printing",
+               631: "IPP network printing", 515: "LPD network printing", 554: "RTSP video streaming",
+               548: "Apple file sharing", 445: "Windows file sharing", 135: "Windows RPC", 139: "Windows NetBIOS",
+               3389: "Remote Desktop", 5555: "Android debugging", 22: "SSH"}
+
+
+def classify(*, hostname: str | None, vendor: str | None, ports: list[int], random_mac: bool,
+             is_self: bool = False, is_gateway: bool = False) -> tuple[str, str]:
+    """Device type and the rule that decided it. Rules are tried in this order, first match wins:
+    the device's name, then an open port that only some kinds of device have, then the maker, then the MAC kind."""
     if is_self:
-        return "This PC"
+        return "This PC", "it's the computer running NetCheck"
     if is_gateway:
-        return "Router"
+        return "Router", "it's this network's gateway"
     h = (hostname or "").lower()
     for keys, label in _NAME_HINTS:
-        if any(k in h for k in keys):
-            return label
+        k = next((k for k in keys if k in h), None)
+        if k:
+            return label, f"its name “{hostname}” contains “{k}”"
     for port, label in _PORT_HINTS:
         if port in ports:
-            return label
+            return label, f"it has port {port} open ({_PORT_NAMES.get(port, 'a known service')})"
     v = (vendor or "").lower()
     for keys, label in _VENDOR_HINTS:
         if any(k in v for k in keys):
-            return label
+            return label, f"its maker is {vendor}"
     if random_mac:
-        return "Phone / laptop (private MAC)"
-    return "Unknown"
+        return "Phone / laptop (private MAC)", "it uses a private (randomized) MAC address, which phones and laptops do"
+    return "Unknown", "no name, open port or maker matched a known kind of device"
+
+
+def guess_type(**kw) -> str:
+    return classify(**kw)[0]

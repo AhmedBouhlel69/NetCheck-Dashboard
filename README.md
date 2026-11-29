@@ -96,21 +96,29 @@ The models were checked on synthetic history with known answers:
 ## Explanations (why the app says what it says)
 Every model result and every verdict can show its reasons. Tree models use **SHAP** (`shap.TreeExplainer`, exact for tree ensembles); models that are already transparent show their own arithmetic.
 
+Small **i** markers next to numbers say how each one is measured or calculated (hover, or focus with the keyboard). Every model also has a **model card** in Insights > Models: its inputs, training data, how often it updates, how its accuracy is measured and where it falls short.
+
 | Where | What it explains | How |
 |---|---|---|
 | Insights > **Why this forecast?** | How much each input raised or lowered a forecast hour (pick an hour or click it on the chart), and which inputs the forecaster relies on most | SHAP on the gradient-boosting model. It works on a log scale, so each input is a factor: typical hour × factor × factor … = forecast. Before 48 h of history, the fallback formula with its numbers |
-| Insights > **Unusual activity**, latency chart markers | Which measurements made each incident stand out (packet loss, latency, jitter, Wi-Fi hop, time of day), compared with your normal values | SHAP on the IsolationForest |
+| Insights > **What's behind your lag** | Which conditions go with higher latency (traffic, Wi-Fi hop, 5G pairing, 4G/5G SINR, time of day, devices online): overall, right now in ms, and as extra latency by cause per hour, with a link to the fix | A median-latency gradient-boosting model, explained with SHAP. It reports its error on the newest 20% of samples, which it didn't train on, and shows nothing until it beats always guessing your usual latency by 5%. Time of day joins after 2 days of history |
+| Insights > Why this forecast? (right side) | How the hour of day and the day of the week move the forecast on average | SHAP dependence |
+| Insights > **Unusual activity**, latency chart markers | Which measurements made each incident stand out (packet loss, latency, jitter, Wi-Fi hop, time of day), compared with your normal values, and whether it would have looked normal with its top cause at its usual value | SHAP on the IsolationForest, plus a counterfactual check |
 | Insights > **What makes latency unusual** | The same, over all unusual samples of the last 7 days | SHAP, 300-sample average |
-| Insights > latency chart tooltip | Idle baseline + traffic + other causes for each 5-minute point | The load → latency line, once traffic has a measurable effect |
+| Insights > latency chart tooltip | The two biggest factors for each 5-minute point (or idle baseline + traffic + other causes before the drivers model is reliable) | Latency drivers SHAP, or the load → latency line |
 | Insights > usage anomalies | z = (used − typical) ÷ usual spread, with the thresholds | Robust z-score arithmetic |
 | Insights > **device groups**, Devices > device details | Which features put a device in its group, the next closest group, and why the group has its name | Each feature's share of the KMeans distance margin (exact) |
 | Insights > best hours tooltip | Rank score = 90th-percentile latency + 20 per 1% loss | Ranking formula |
 | Insights > Models | Which method explains each model | |
 | Connection > **Why this verdict?**, Overview | Every check behind the connection verdict with its value and limits | Rule list (the verdict is the worst check) |
 | Mobile signal > grades | What each grade means (for example fair = SINR 0 to 13 dB) | Thresholds |
+| Mobile signal > Does the radio explain the lag? | How much of what moves your latency goes with the radio, and what it adds right now | Latency drivers SHAP |
+| Devices > Type | Why a device got its type (name, open port, maker or private MAC) | The first identification rule that matched |
+| Settings > Windows notifications | When each kind of alert fires | Alert rules |
+| Overview > Internet | What adds latency right now | Latency drivers SHAP |
 | Reliability > outage log | Why an incident got its kind | Detector rules |
 
-SHAP is optional: without the `shap` package the models still run and the page leaves the SHAP parts out. It adds about 1.5 s to each background retrain (every 5 minutes), plus about 4 s the first time it loads.
+SHAP is optional: without the `shap` package the models still run and the page leaves the SHAP parts out. Explanations and the latency drivers model add about 4 s to each background retrain (every 5 minutes), plus about 4 s the first time `shap` loads.
 
 ## How per-device data is measured
 A PC on Wi-Fi can't see other devices' traffic, so NetCheck reads the router (OpenWrt ubus API):

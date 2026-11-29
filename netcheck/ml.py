@@ -24,6 +24,42 @@ from .usage import UsageTracker
 MB = 1e6
 
 
+# model cards: what each model sees, how it's checked and where it falls short (shown in Insights > Models)
+CARDS = {
+    "forecast": {"inputs": "Hour of day, day of week, usage 1 h, 2 h and 24 h before, and the average of the 6 h before (log scale)",
+                 "data": "Whole-network usage per hour, everything NetCheck has recorded", "refresh": "Retrained every 5 minutes",
+                 "accuracy": "1 − weighted absolute error of one-hour-ahead forecasts over the last 24 measured hours (needs 96 h of history)",
+                 "limits": "Hours further ahead build on earlier forecasts, so errors grow along the day. The range comes from separate "
+                           "10% and 90% quantile models. It can't foresee things it hasn't seen, like a new device or a big game update."},
+    "anomaly": {"inputs": "Internet latency, jitter, packet loss and Wi-Fi hop (log scale), and time of day",
+                "data": "Every 30-s sample of the last 7 days", "refresh": "Retrained every 5 minutes",
+                "accuracy": "There are no labels to score against. It flags the 3% most isolated samples, then drops calm ones "
+                            "(latency under 1.5× normal, no loss, Wi-Fi hop under 50 ms)",
+                "limits": "It flags what's unusual for your line, not what's bad in general: a line that's always slow won't be flagged."},
+    "load": {"inputs": "Whole-network traffic in Mb/s", "data": "30-s samples of the last 7 days that have a latency reading",
+             "refresh": "Refitted every 5 minutes", "accuracy": "R² of the fitted line on the same samples",
+             "limits": "One straight line: it assumes every Mb/s adds the same lag, and it needs busy moments to learn from. "
+                       "Delays from the mobile network itself show up as scatter around the line."},
+    "hours": {"inputs": "Latency and loss of each 30-s sample, grouped by hour of day", "data": "The last 7 days",
+              "refresh": "Every 5 minutes", "accuracy": "Descriptive statistics: nothing is predicted",
+              "limits": "Hours need 20+ samples. One bad day can still sway an hour that has few samples."},
+    "usage_anom": {"inputs": "Each device's usage per hour", "data": "The last 30 days", "refresh": "Every 5 minutes",
+                   "accuracy": "There are no labels. Thresholds are set to flag only clear outliers (z over 4, over 50 MB, over 3× typical)",
+                   "limits": "Needs 24 hours per device. A device with an irregular schedule (game downloads) gets flagged when it's busy."},
+    "clusters": {"inputs": "Per device: total data, share of hours active, night share, busiest-hour share, data per active hour (standardised)",
+                 "data": "The last 30 days", "refresh": "Every 5 minutes",
+                 "accuracy": "There are no labels. KMeans with 2 or 3 groups; the names come from rules on each group's averages",
+                 "limits": "With few devices or little history the groups are thin, and two groups can end up with the same name."},
+    "drivers": {"inputs": "Whole-network traffic, Wi-Fi hop, 5G paired or not, 4G and 5G SINR, time of day and devices online",
+                "data": "30-s samples of the last 7 days, each matched to the radio reading taken just before it",
+                "refresh": "Retrained every 5 minutes",
+                "accuracy": "How much smaller its error is than always guessing your typical latency, measured on the newest 20% "
+                            "of samples, which it didn't train on",
+                "limits": "It shows association, not proof of cause. What NetCheck can't see (how busy the cell is, the carrier's "
+                          "own network) ends up in the baseline or in time of day. Inputs that never change (always 5G paired) are left out."},
+}
+
+
 def _fmtb(b: float) -> str:
     for u in ("B", "KB", "MB", "GB"):
         if abs(b) < 1000 or u == "GB":
@@ -92,7 +128,7 @@ class Insights:
             prior_rate = (router_wan["rx_bytes"] + router_wan["tx_bytes"]) / (router_uptime_s / 3600)
 
         model = {"name": "Usage forecaster", "kind": "gradient boosting, quantile loss (10/50/90%)",
-                 "data_points": n, "needed": 48, "accuracy": None}
+                 "data_points": n, "needed": 48, "accuracy": None, "card": CARDS["forecast"]}
         if n >= 48:
             from sklearn.ensemble import GradientBoostingRegressor
             full_idx = pd.date_range(observed.index.min(), cur_hour - timedelta(hours=1), freq="h")
@@ -222,10 +258,11 @@ class Insights:
         models = []
         out = {"series": [], "events": [], "hours": [], "load": None, "stats": {}}
         if df.empty:
-            models += [{"name": n, "kind": k, "status": "learning", "data_points": 0, "needed": need}
-                       for n, k, need in (("Latency anomaly detector", "IsolationForest", 120),
-                                          ("Load → latency model", "Huber robust regression", 60),
-                                          ("Best hours", "per-hour latency distribution", 6 * 20))]
+            models += [{"name": n, "kind": k, "status": "learning", "data_points": 0, "needed": need, "card": CARDS[c]}
+                       for n, k, need, c in (("Latency anomaly detector", "IsolationForest", 120, "anomaly"),
+                                             ("Load → latency model", "Huber robust regression", 60, "load"),
+                                             ("Best hours", "per-hour latency distribution", 6 * 20, "hours"),
+                                             ("Latency drivers", "gradient boosting (median latency)", 240, "drivers"))]
             return out, models
         df["t"] = pd.to_datetime([datetime.fromtimestamp(x) for x in df["ts"]])  # local time
         last24 = df[df["ts"] >= time.time() - 86400]
@@ -242,7 +279,8 @@ class Insights:
         feat = df[["rtt", "jitter", "loss", "rtt_gw"]].copy()
         feat["rtt"] = feat["rtt"].fillna(2000)  # all 4 pings lost
         feat = feat.fillna(feat.median(numeric_only=True)).fillna(0)
-        m = {"name": "Latency anomaly detector", "kind": "IsolationForest", "data_points": len(df), "needed": 120}
+        m = {"name": "Latency anomaly detector", "kind": "IsolationForest", "data_points": len(df), "needed": 120,
+             "card": CARDS["anomaly"]}
         df["anom"] = False
         iso = X = None
         med_rtt = float(feat["rtt"].median())
@@ -300,8 +338,12 @@ class Insights:
                 push = explain.anomaly_pushes(iso, X[rows])
                 if push is not None:
                     at = {r: i for i, r in enumerate(rows)}
+                    typical_x, score = np.median(X, axis=0), iso.score_samples
                     for e in out["events"]:
                         e["why"] = [s for s in explain.shares(push[[at[r] for r in e["rows"]]]) if s["share"] >= 0.05][:3]
+                        # counterfactual on the event's most anomalous sample: normal with its top driver(s) at usual values?
+                        worst = e["rows"][int(np.argmin(score(X[e["rows"]])))]
+                        e["cf"] = explain.counterfactual(iso, X[worst], e["why"], typical_x)
                     out["anomaly_drivers"] = {"shares": explain.shares(push[[at[r] for r in sample]]), "samples": int(len(sample)),
                                               "of": int(len(anom)), "method": "SHAP · TreeExplainer (exact)"}
                     m["explain"] = "SHAP (TreeExplainer)"
@@ -314,7 +356,8 @@ class Insights:
         L = df.dropna(subset=["rtt", "down"]).copy()
         L = L[L["loss"] < 100]
         L["mbps"] = (L["down"] + L["up"].fillna(0)) * 8 / 1e6
-        m = {"name": "Load → latency model", "kind": "Huber robust regression", "data_points": len(L), "needed": 60}
+        m = {"name": "Load → latency model", "kind": "Huber robust regression", "data_points": len(L), "needed": 60,
+             "card": CARDS["load"]}
         if len(L) >= 60 and (L["mbps"] > 1).sum() >= 8:
             from sklearn.linear_model import HuberRegressor
             hub = HuberRegressor(epsilon=1.5).fit(L[["mbps"]].values, L["rtt"].values)
@@ -347,7 +390,7 @@ class Insights:
         out["hours"] = hours
         good_hours = [h for h in hours if h["n"] >= 20 and h["p90"] is not None]
         m = {"name": "Best hours", "kind": "per-hour latency distribution", "data_points": len(good_hours),
-             "needed": 6, "unit": "hours of day covered", "explain": "ranking score shown per hour"}
+             "needed": 6, "unit": "hours of day covered", "explain": "ranking score shown per hour", "card": CARDS["hours"]}
         if len(good_hours) >= 6:
             best = sorted(good_hours, key=lambda h: h["score"])
             out["best"] = [h["hour"] for h in best[:3]]
@@ -362,7 +405,107 @@ class Insights:
             {"rtt": "median", "rtt_gw": "median", "loss": "mean", "down": "mean", "up": "mean"})
         out["series"] = [{"t": t.strftime("%Y-%m-%d %H:%M"), **{k: (None if pd.isna(v) else float(v)) for k, v in r.items()}}
                          for t, r in s.iterrows()]
+        try:
+            out["drivers"], m = self._drivers(df)
+        except Exception as e:  # the root-cause view is extra: never let it break the latency models
+            print("latency drivers failed:", e)
+            out["drivers"], m = None, {"name": "Latency drivers", "kind": "gradient boosting (median latency)", "status": "learning",
+                                       "data_points": 0, "needed": 240, "card": CARDS["drivers"], "note": "failed, see the log"}
+        models.append(m)
         return out, models
+
+    # ---------------------------------------------------------------- 7. latency drivers (root cause)
+    def _drivers(self, df: pd.DataFrame) -> tuple[dict | None, dict]:
+        """Which conditions go with higher latency: a median-latency model on traffic, Wi-Fi hop, radio and time of day,
+        explained with SHAP. Reports how well it predicts unseen samples so its explanations can be weighed."""
+        m = {"name": "Latency drivers", "kind": "gradient boosting (median latency)", "needed": 240, "data_points": 0,
+             "status": "learning", "card": CARDS["drivers"]}
+        d = df[df["rtt"].notna() & (df["loss"] < 100)].sort_values("ts").copy()
+        rad = pd.DataFrame(self.history.radio(time.time() - 7 * 86400))
+        if not rad.empty and len(d):  # each sample gets the radio reading taken just before it (if within 60 s)
+            rad = rad.sort_values("ts")[["ts", "endc", "lte_sinr", "nr_sinr"]].astype(float)
+            d = pd.merge_asof(d, rad, on="ts", direction="backward", tolerance=60)
+        for c in ("endc", "lte_sinr", "nr_sinr"):
+            if c not in d:
+                d[c] = np.nan
+        d["mbps"] = (d["down"] + d["up"].fillna(0)) * 8 / 1e6
+        hr = d["t"].dt.hour + d["t"].dt.minute / 60
+        d["hs"], d["hc"] = np.sin(2 * np.pi * hr / 24), np.cos(2 * np.pi * hr / 24)
+        # only inputs that were actually measured often enough and vary (always-paired 5G says nothing)
+        groups = {g: cs for g, cs in explain.DRIVER_GROUPS.items()
+                  if all(d[c].notna().mean() >= 0.2 and d[c].nunique() > 1 for c in cs)} if len(d) else {}
+        if len(d) and d["ts"].max() - d["ts"].min() < 2 * 86400:  # time of day needs each hour seen on 2+ days,
+            groups.pop("Time of day", None)                        # else it soaks up whatever else changed that day
+        m["data_points"] = int(len(d))
+        if len(d) < 240 or len(groups) < 2:
+            m["note"] = "needs 2 hours of latency samples" if len(d) < 240 else "needs at least two inputs that vary"
+            return None, m
+        from sklearn.ensemble import HistGradientBoostingRegressor
+        cols = [c for cs in groups.values() for c in cs]
+        X, y = d[cols].astype(float), d["rtt"].clip(upper=1500).astype(float)
+
+        def fit(Xt, yt):  # median latency (absolute error): one spike shouldn't drag the explanation around
+            if len(Xt) > 5000:
+                pick = np.sort(np.random.RandomState(0).choice(len(Xt), 5000, replace=False))
+                Xt, yt = Xt.iloc[pick], yt.iloc[pick]
+            return HistGradientBoostingRegressor(loss="absolute_error", max_iter=120, max_depth=4, learning_rate=0.08,
+                                                 min_samples_leaf=40, random_state=0).fit(Xt, yt)
+        cut = int(len(d) * 0.8)  # honest check: train on the older 80%, score on the newest 20%
+        held = fit(X.iloc[:cut], y.iloc[:cut])
+        yt, p = y.iloc[cut:].values, held.predict(X.iloc[cut:])
+        mae, naive = float(np.abs(yt - p).mean()), float(np.abs(yt - np.median(y.iloc[:cut])).mean())
+        skill = 1 - mae / naive if naive else 0.0
+        ss = float(((yt - yt.mean()) ** 2).sum())
+        r2 = 1 - float(((yt - p) ** 2).sum()) / ss if ss else 0.0
+        fit_info = {"skill": skill, "r2": r2, "mae": mae, "naive_mae": naive, "n_train": cut, "n_test": int(len(d) - cut)}
+        if skill < 0.05:  # explanations from a model that doesn't beat a constant guess would mislead: show the fit only
+            m.update(accuracy=0, note="not yet better than guessing your usual latency on samples it didn't train on")
+            return {"fit": fit_info, "groups": list(groups), "unreliable": True}, m
+        model = fit(X, y)
+        m.update(status="active", accuracy=round(skill * 100))
+
+        last = np.flatnonzero((d["ts"] >= time.time() - 86400).values)
+        sample = np.random.RandomState(1).choice(len(d), min(len(d), 1500), replace=False)
+        idx = np.union1d(sample, last).astype(int)
+        r = explain.grouped_ms(model, X.iloc[idx], groups)
+        if r is None:
+            return {"fit": fit_info, "groups": list(groups)}, m
+        G, base = r
+        names, at = list(groups), {v: k for k, v in enumerate(idx)}
+        Gs = G[[at[i] for i in sample]]
+        mean_abs = np.abs(Gs).mean(axis=0)
+        shares = sorted(({"f": g, "share": float(v / max(mean_abs.sum(), 1e-9)), "ms": float(v)} for g, v in zip(names, mean_abs)),
+                        key=lambda s: -s["share"])
+        L, GL = d.iloc[last], G[[at[i] for i in last]]
+        hours, series, now = [], {}, None
+        if len(L):
+            hk = L["t"].dt.strftime("%Y-%m-%d %H").values
+            for h in sorted(set(hk)):  # extra lag by cause per hour: the average positive contribution of each input
+                k = hk == h
+                hours.append({"t": h, "n": int(k.sum()), "rtt": float(np.median(L["rtt"].values[k])),
+                              "extra": {g: float(np.clip(GL[k, j], 0, None).mean()) for j, g in enumerate(names)}})
+            fk = L["t"].dt.floor("5min").dt.strftime("%Y-%m-%d %H:%M").values
+            for b in sorted(set(fk)):  # 5-minute buckets (same as the latency chart): the two biggest contributors
+                mean = GL[fk == b].mean(axis=0)
+                series[b] = [[names[j], round(float(mean[j]), 1)] for j in np.argsort(-np.abs(mean))[:2]]
+            rec = np.flatnonzero((L["ts"] >= time.time() - 600).values)  # right now = the last 10 minutes
+            if len(rec):
+                R, mean = L.iloc[rec], GL[rec].mean(axis=0)
+                med = lambda c: None if R[c].isna().all() else float(R[c].median())
+                endc = med("endc")
+                shown = {"Network traffic": f"{R['mbps'].mean():.1f} Mb/s" if R["mbps"].notna().any() else None,
+                         "Wi-Fi hop to router": f"{med('rtt_gw'):.0f} ms" if med("rtt_gw") is not None else None,
+                         "5G paired": None if endc is None else "yes" if endc >= 0.99 else "no" if endc <= 0.01 else "part of the time",
+                         "4G signal (SINR)": f"{med('lte_sinr'):.0f} dB" if med("lte_sinr") is not None else None,
+                         "5G signal (SINR)": f"{med('nr_sinr'):.0f} dB" if med("nr_sinr") is not None else "not paired",
+                         "Time of day": R["t"].iloc[-1].strftime("%H:%M"),
+                         "Devices online": f"{med('devices'):.0f}" if med("devices") is not None else None}
+                now = {"actual": float(R["rtt"].median()), "pred": float(base + mean.sum()), "n": int(len(rec)),
+                       "parts": sorted(({"f": g, "ms": float(mean[j]), "value": shown.get(g)} for j, g in enumerate(names)),
+                                       key=lambda p: -abs(p["ms"]))}
+        m["explain"] = "SHAP (TreeExplainer)"
+        return {"method": "SHAP · TreeExplainer (exact)", "base": float(base), "fit": fit_info, "shares": shares,
+                "groups": names, "hours": hours, "series": series, "now": now, "samples": int(len(sample))}, m
 
     # ---------------------------------------------------------------- 5-6. device models
     def devices(self, names: dict) -> tuple[dict, list[dict]]:
@@ -392,7 +535,7 @@ class Insights:
         # --- 5. usage anomalies (robust z-score vs the device's own hours)
         m = {"name": "Usage anomaly detector", "kind": "robust z-score (median/MAD)", "needed": 24,
              "data_points": int(df.groupby("mac").size().max()) if not df.empty else 0, "unit": "hours per device",
-             "explain": "z-score arithmetic shown per alert"}
+             "explain": "z-score arithmetic shown per alert", "card": CARDS["usage_anom"]}
         anoms = []
         if not df.empty:
             for mac, grp in df.groupby("mac"):
@@ -419,7 +562,7 @@ class Insights:
 
         # --- 6. behaviour clustering
         m = {"name": "Device behavior clusters", "kind": "KMeans on usage-pattern features", "needed": 4,
-             "unit": "devices with 3+ hours of data", "explain": "distance-margin attribution per device"}
+             "unit": "devices with 3+ hours of data", "explain": "distance-margin attribution per device", "card": CARDS["clusters"]}
         feats = []
         if not df.empty:
             span_h = max(1, (now - df["hour"].min()).total_seconds() / 3600)

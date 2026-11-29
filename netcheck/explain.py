@@ -6,6 +6,10 @@ Tree models get SHAP values from shap.TreeExplainer, which is exact for tree ens
     forecast + 1 B = (baseline + 1 B) x factor_1 x factor_2 x ...
   - Latency anomaly detector (IsolationForest): which measurements made each incident stand out. The explained
     output is the isolation path length (higher = more normal), so negative SHAP values push towards "anomaly".
+  - Latency drivers (gradient boosting on median latency): how much each condition (traffic, Wi-Fi hop, 5G pairing,
+    4G/5G SINR, time of day, devices online) adds to or removes from your latency, overall, per hour and right now.
+    The model shows association, not proof of cause, and reports how well it fits so its explanations can be weighed.
+  - Counterfactuals for incidents: would the sample have looked normal with its top driver at its usual value?
 Models that are transparent already get an exact decomposition instead of SHAP:
   - Device behavior groups (KMeans): per-feature share of the margin between the squared distance to the
     next-nearest group's centre and to the device's own group's centre (the shares add up to 100%).
@@ -78,8 +82,13 @@ def forecast(model, X_train, X_future, values: list[dict]) -> dict | None:
         pred = base + sum(p["phi"] for p in parts)
         hours.append({"pred": float(np.expm1(pred)), "parts": sorted(parts, key=lambda p: -abs(p["phi"]))})
     check = float(np.abs(base + sv_f.sum(axis=1) - model.predict(X_future)).max())  # additivity, should be ~0
+    # dependence: how the calendar inputs move the forecast on average (SHAP values grouped by the input's value)
+    dep = {}
+    for key, g, vals in (("hour", "Hour of day", bg.index.hour), ("dow", "Day of week", bg.index.dayofweek)):
+        phi, v = g_bg[g], np.asarray(vals)
+        dep[key] = [{"v": int(u), "factor": float(np.exp(phi[v == u].mean())), "n": int((v == u).sum())} for u in sorted(set(v))]
     return {"method": "SHAP · TreeExplainer (exact)", "base": float(np.expm1(base)), "importance": importance,
-            "hours": hours, "additivity_error": check, "samples": len(bg)}
+            "hours": hours, "dependence": dep, "additivity_error": check, "samples": len(bg)}
 
 
 # ---------------------------------------------------------------- latency anomaly detector
@@ -101,6 +110,35 @@ def shares(push: np.ndarray) -> list[dict]:
     m = push.mean(axis=0) if push.ndim == 2 else push
     tot = float(m.sum()) or 1.0
     return sorted(({"f": f, "share": float(v / tot)} for f, v in zip(ANOMALY_GROUPS, m)), key=lambda d: -d["share"])
+
+
+def counterfactual(iso, x: np.ndarray, why: list[dict], typical: np.ndarray) -> dict | None:
+    """Would this sample have looked normal if its top drivers had been at their typical values?
+    Resets the strongest driver, then the next one, until the IsolationForest calls it normal (max 2)."""
+    x, fixed = x.copy(), []
+    for w in why[:2]:
+        for j in ANOMALY_GROUPS[w["f"]]:
+            x[j] = typical[j]
+        fixed.append(w["f"])
+        if iso.predict(x[None])[0] == 1:
+            return {"fixed": fixed, "normal": True}
+    return {"fixed": fixed, "normal": False} if fixed else None
+
+
+# ---------------------------------------------------------------- latency drivers (root cause)
+DRIVER_GROUPS = {"Network traffic": ["mbps"], "Wi-Fi hop to router": ["rtt_gw"], "5G paired": ["endc"],
+                 "4G signal (SINR)": ["lte_sinr"], "5G signal (SINR)": ["nr_sinr"], "Time of day": ["hs", "hc"],
+                 "Devices online": ["devices"]}
+
+
+def grouped_ms(model, X, groups: dict[str, list[str]]) -> tuple[np.ndarray, float] | None:
+    """SHAP values of a latency model, summed per input group: rows x groups, in ms, plus the baseline (ms)."""
+    r = tree_shap(model, X)
+    if r is None:
+        return None
+    sv, base = r
+    cols = list(X.columns)
+    return np.column_stack([sv[:, [cols.index(c) for c in cs]].sum(axis=1) for cs in groups.values()]), base
 
 
 # ---------------------------------------------------------------- device behavior groups (KMeans)

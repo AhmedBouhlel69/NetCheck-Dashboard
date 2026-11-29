@@ -9,7 +9,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from .dnsmini import mdns_reverse
-from .identify import guess_type, is_random_mac, norm_mac, vendor_for
+from .identify import classify, is_random_mac, norm_mac, vendor_for
 
 NO_WINDOW = 0x08000000  # CREATE_NO_WINDOW
 PROBE_PORTS = [22, 53, 80, 135, 139, 443, 445, 515, 548, 554, 631, 3389, 5555, 8008, 8009, 9100, 62078]
@@ -171,13 +171,14 @@ async def scan() -> dict:
         name = mdns or rdns or nb
         if ip == my_ip:
             name = name or socket.gethostname()
+        kind, why = classify(hostname=name, vendor=vendor, ports=ports or [], random_mac=is_random_mac(mac),
+                             is_self=ip == my_ip, is_gateway=ip == gw)
         return {
             "ip": ip, "mac": mac, "hostname": name,
             "names": {"dns": rdns, "mdns": mdns, "netbios": nb},
             "vendor": vendor, "random_mac": is_random_mac(mac),
             "ports": ports or [], "ping_ms": rtt,
-            "type": guess_type(hostname=name, vendor=vendor, ports=ports or [], random_mac=is_random_mac(mac),
-                               is_self=ip == my_ip, is_gateway=ip == gw),
+            "type": kind, "type_why": why,
             "is_self": ip == my_ip, "is_gateway": ip == gw,
             "seen": time.time(),
         }
