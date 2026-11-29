@@ -94,6 +94,17 @@ The models were checked on synthetic history with known answers:
 
 `NETCHECK_DATA=<folder>` runs NetCheck on a different data folder (useful for demos).
 
+## NetCheck Analyst (your figures explained in plain English)
+The **Analyst** button (bottom right, or press `/`) opens a side panel that interprets NetCheck's own measurements. It is not a chatbot: it only talks about this network, runs entirely on this PC (nothing is sent anywhere), and never invents a number. Every figure in an answer is read from the same data the pages show, and each one can show how it was computed.
+
+- **Briefing**: opening it on a page gives a plain summary of that page, plus *Things I noticed*: findings compared with your own normal (an outage, latency or data use well above usual, more 5G drops than usual, a data plan that will run out early, a device using far more than usual, a new device, a slow speed test).
+- **Questions** in everyday words, with suggestions and autocomplete: *Why is it slow?* · *Is it my Wi-Fi or the internet?* · *What was the worst ping yesterday evening?* · *How often was latency above 200 ms today?* · *How much did the TV use this week vs last week?* · *Will my data last the month?* · *Why does 5G keep dropping?* · *When is the best time for video calls?* · *What is SINR?* Times ("tonight", "at 9pm", "between 8 and 10pm", "last week", "on Saturday"), devices (by name, even misspelled, or by kind: "the cameras"), worst/best/average/total, thresholds and comparisons are understood, and follow-ups like *and yesterday?* or *what about the TV?* keep the topic.
+- **Explain** buttons on every chart and card say what it shows, read its current values and say what stands out and what to do.
+- **Report**: a plain-language report for the past 7 days (connection, outages with times, data use, signal, what to do), to copy or download, for example for your provider.
+- **When it isn't sure**, it asks *Did you mean…?* instead of guessing. *Not what you meant?* lets you pick the right topic, and it remembers that phrasing on this PC (`data/analyst_learned.json`).
+
+How it understands: a small intent model (TF-IDF on words and letter fragments + logistic regression, scikit-learn) trained at startup on about 430 example phrasings in 27 topics, plus rules for times, devices, glossary words and follow-ups. Answers are written from the live figures with plain-English wording that uses the same limits as the rest of NetCheck, and reuse the explanations (SHAP, model cards) where they apply. `python -m netcheck.analyst.eval` measures it on phrasings it never trained on: currently 99% of topics right, 100% of off-topic questions refused, and all time and device test cases correct.
+
 ## Plain language (for people who aren't IT experts)
 Every technical word and abbreviation in the dashboard and on the phone page (SINR, RSRP, ms, Mb/s, jitter, 5G NSA, MAC, median, SHAP and about 100 more) has a dotted underline the first time it appears in a card. Point at it, tap it or tab to it to read what it means in everyday words and, where it helps, what a good value is (for example *SINR: how clearly the router hears the tower over background noise; good: 13 dB or more*). Coloured dots say what their colour means. A tapped explanation stays open until you tap elsewhere, even while the card refreshes.
 
@@ -137,7 +148,8 @@ Checked on this network: an 8 MB test download was credited as 8.82 MB to this P
 - `netcheck/server.py`: API and background polling
 - `netcheck/router.py`: router client; the "remember me" password is encrypted with Windows DPAPI in `data/router.cred`
 - `netcheck/usage.py`: usage accounting (SQLite `data/netcheck.db`)
-- `netcheck/static/glossary.js`: plain-language explanations of every word, abbreviation and sign, and the Help page
+- `netcheck/analyst/`, `netcheck/static/analyst.js`: the Analyst (understanding questions, reading the data, writing answers, Explain, briefings, the report) and its side panel
+- `netcheck/static/glossary.js`, `glossary.json`: plain-language explanations of every word, abbreviation and sign (shared with the Analyst), and the Help page
 - `netcheck/explain.py`, `netcheck/static/xai.js`: explanations (SHAP and exact decompositions) and how the page shows them
 - `netcheck/history.py`: 30-s quality samples, outage detector and log, uptime, speed-test history, router health, settings
 - `netcheck/lan.py`, `netcheck/appctl.py`, `netcheck_service.pyw`: phone view (PIN, rules, listener), start at logon, quit, background launcher

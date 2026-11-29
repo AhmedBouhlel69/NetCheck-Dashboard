@@ -1,0 +1,943 @@
+{
+ "about": "NetCheck glossary: plain-language explanations of every word, abbreviation and sign. Used by glossary.js (underlines, Help page) and analyst (what is X?). k: name, g: group, full: what the letters stand for, plain: the explanation, good: a good value, cs/ci: words matched case-sensitively/-insensitively, re: regex sources, auto:false = Help page only.",
+ "groups": {
+  "money": "Amounts and speed",
+  "quality": "Connection quality",
+  "mobile": "Mobile network (4G and 5G)",
+  "home": "Wi-Fi and your home network",
+  "windows": "Windows and NetCheck settings",
+  "stats": "Statistics and AI"
+ },
+ "terms": [
+  {
+   "k": "ms",
+   "g": "money",
+   "full": "milliseconds",
+   "plain": "Thousandths of a second, used for delays. 50 ms is a twentieth of a second. You start to notice lag above about 100 ms.",
+   "cs": [
+    "ms"
+   ]
+  },
+  {
+   "k": "Mb/s",
+   "g": "money",
+   "full": "megabits per second",
+   "plain": "Speed: how much data flows each second. Divide by 8 to get megabytes per second. A video call needs about 2 to 4 Mb/s, HD video about 5 to 8 Mb/s.",
+   "cs": [
+    "Mb/s",
+    "Mbps"
+   ]
+  },
+  {
+   "k": "kb/s",
+   "g": "money",
+   "full": "kilobits per second",
+   "plain": "A small unit of speed: 1000 kb/s make 1 Mb/s.",
+   "cs": [
+    "kb/s",
+    "kbps"
+   ]
+  },
+  {
+   "k": "Gb/s",
+   "g": "money",
+   "full": "gigabits per second",
+   "plain": "A big unit of speed: 1 Gb/s is 1000 Mb/s. Usually the top speed of a Wi-Fi or cable link, not of your internet.",
+   "cs": [
+    "Gb/s",
+    "Gbps"
+   ]
+  },
+  {
+   "k": "KB",
+   "g": "money",
+   "full": "kilobyte",
+   "plain": "A small amount of data: 1000 bytes. A short text message is about 1 KB.",
+   "cs": [
+    "KB"
+   ]
+  },
+  {
+   "k": "MB",
+   "g": "money",
+   "full": "megabyte",
+   "plain": "An amount of data: 1000 KB. A photo is about 3 MB, a song about 4 MB. Not the same as Mb/s, which is speed.",
+   "cs": [
+    "MB"
+   ]
+  },
+  {
+   "k": "GB",
+   "g": "money",
+   "full": "gigabyte",
+   "plain": "A large amount of data: 1000 MB. An hour of HD video is about 3 GB. Mobile data plans are counted in GB.",
+   "cs": [
+    "GB"
+   ]
+  },
+  {
+   "k": "TB",
+   "g": "money",
+   "full": "terabyte",
+   "plain": "A very large amount of data: 1000 GB.",
+   "cs": [
+    "TB"
+   ]
+  },
+  {
+   "k": "MHz / GHz",
+   "g": "money",
+   "full": "megahertz / gigahertz",
+   "plain": "Radio frequency, like a station on a dial (1 GHz = 1000 MHz). For mobile links MHz can also mean how wide the channel is: wider is faster.",
+   "cs": [
+    "MHz",
+    "GHz"
+   ]
+  },
+  {
+   "k": "Download / upload",
+   "g": "money",
+   "plain": "Download (↓) is data coming to you: web pages, videos, updates. Upload (↑) is data you send: photos, video calls, backups.",
+   "auto": false
+  },
+  {
+   "k": "Data plan",
+   "g": "money",
+   "plain": "How much mobile data your subscription includes each month. Set it on the Insights page to see how long it will last.",
+   "auto": false
+  },
+  {
+   "k": "Billing period",
+   "g": "money",
+   "plain": "The monthly cycle of your data plan: it starts again on your billing day.",
+   "auto": false
+  },
+  {
+   "k": "Throughput",
+   "g": "money",
+   "plain": "How much data actually flows through the connection each second: the speed in use, not the maximum possible.",
+   "ci": [
+    "throughput"
+   ]
+  },
+  {
+   "k": "Latency",
+   "g": "quality",
+   "plain": "How long data takes to reach a server and come back, in milliseconds. Lower is better: under 50 ms feels instant, over 150 ms makes calls and games lag.",
+   "good": "under 50 ms",
+   "ci": [
+    "latency"
+   ]
+  },
+  {
+   "k": "Ping",
+   "g": "quality",
+   "plain": "A tiny test message sent to a server and back. The time it takes is the latency.",
+   "ci": [
+    "pings",
+    "ping"
+   ]
+  },
+  {
+   "k": "Jitter",
+   "g": "quality",
+   "plain": "How much the latency jumps around from moment to moment. High jitter makes calls choppy even when the average is fine.",
+   "good": "under 30 ms",
+   "ci": [
+    "jitter"
+   ]
+  },
+  {
+   "k": "Packet loss",
+   "g": "quality",
+   "plain": "Data travels in small pieces called packets. Loss is the share that never arrives and has to be sent again: it causes freezes and stutters.",
+   "good": "0%",
+   "ci": [
+    "packet loss",
+    "loss"
+   ]
+  },
+  {
+   "k": "Bufferbloat",
+   "g": "quality",
+   "plain": "Extra lag while the line is busy: a big download or upload fills a waiting line in the router, and everything else (calls, games) waits behind it.",
+   "ci": [
+    "bufferbloat",
+    "latency under load"
+   ]
+  },
+  {
+   "k": "Wi-Fi hop",
+   "g": "quality",
+   "plain": "The short trip between this PC and the router over Wi-Fi. If it's slow, the problem is the Wi-Fi in your home, not the internet.",
+   "good": "under 10 ms",
+   "ci": [
+    "Wi-Fi hop"
+   ]
+  },
+  {
+   "k": "Uptime",
+   "g": "quality",
+   "plain": "The share of time the internet was working. 99.9% means about 1.5 minutes without internet per day.",
+   "good": "99.9% or more",
+   "ci": [
+    "uptime"
+   ]
+  },
+  {
+   "k": "Outage",
+   "g": "quality",
+   "plain": "A period when the internet didn't work at all, while the router itself was still on.",
+   "auto": false
+  },
+  {
+   "k": "Speed test",
+   "g": "quality",
+   "plain": "Measures how fast data can be downloaded and uploaded right now. It uses real mobile data, up to the limit you choose.",
+   "auto": false
+  },
+  {
+   "k": "DNS",
+   "g": "quality",
+   "full": "Domain Name System",
+   "plain": "The internet's phone book: it turns names like google.com into the number addresses computers use. Slow DNS makes every new website take longer to start.",
+   "good": "under 100 ms",
+   "cs": [
+    "DNS"
+   ]
+  },
+  {
+   "k": "Reverse DNS",
+   "g": "quality",
+   "plain": "The name your mobile operator gave to your public address.",
+   "ci": [
+    "reverse DNS"
+   ]
+  },
+  {
+   "k": "HTTPS",
+   "g": "quality",
+   "plain": "The secure way web pages load. NetCheck loads a small HTTPS page as an extra check that the internet really works.",
+   "cs": [
+    "HTTPS"
+   ]
+  },
+  {
+   "k": "MTU",
+   "g": "quality",
+   "full": "Maximum Transmission Unit",
+   "plain": "The biggest piece of data the connection carries in one go. A wrong setting can make some websites hang.",
+   "cs": [
+    "MTU"
+   ]
+  },
+  {
+   "k": "TCP",
+   "g": "quality",
+   "full": "Transmission Control Protocol",
+   "plain": "The rules computers follow to send data reliably and resend what gets lost.",
+   "cs": [
+    "TCP"
+   ]
+  },
+  {
+   "k": "Public IP",
+   "g": "quality",
+   "plain": "The address the rest of the internet sees for your home. All your devices share it.",
+   "ci": [
+    "public IP",
+    "public address"
+   ]
+  },
+  {
+   "k": "ISP",
+   "g": "quality",
+   "full": "Internet Service Provider",
+   "plain": "The company that sells you internet access. Here, your mobile operator.",
+   "cs": [
+    "ISP"
+   ]
+  },
+  {
+   "k": "AS number",
+   "g": "quality",
+   "full": "Autonomous System number",
+   "plain": "An ID number for your operator's network on the internet.",
+   "re": [
+    "AS\\d{2,7}"
+   ]
+  },
+  {
+   "k": "4G",
+   "g": "mobile",
+   "plain": "The fourth generation of mobile networks, also called LTE.",
+   "cs": [
+    "4G"
+   ]
+  },
+  {
+   "k": "5G",
+   "g": "mobile",
+   "plain": "The fifth generation of mobile networks: faster, and quicker to respond than 4G.",
+   "cs": [
+    "5G"
+   ]
+  },
+  {
+   "k": "LTE",
+   "g": "mobile",
+   "full": "Long Term Evolution",
+   "plain": "The technical name for 4G.",
+   "cs": [
+    "LTE"
+   ]
+  },
+  {
+   "k": "NR",
+   "g": "mobile",
+   "full": "New Radio",
+   "plain": "The technical name for 5G.",
+   "cs": [
+    "NR"
+   ]
+  },
+  {
+   "k": "NSA",
+   "g": "mobile",
+   "full": "Non-Standalone 5G",
+   "plain": "A kind of 5G that rides on a 4G connection. The router keeps a 4G link (the anchor) and adds a 5G leg for extra speed. That's why the router reports it as 4G.",
+   "cs": [
+    "5G NSA",
+    "5G(NSA)",
+    "NSA"
+   ]
+  },
+  {
+   "k": "4G anchor",
+   "g": "mobile",
+   "plain": "The 4G connection that carries the control signals. The 5G leg only works while the anchor is up.",
+   "ci": [
+    "4G anchor"
+   ]
+  },
+  {
+   "k": "5G leg",
+   "g": "mobile",
+   "plain": "The 5G part of your connection, which adds speed on top of the 4G anchor.",
+   "ci": [
+    "5G leg"
+   ]
+  },
+  {
+   "k": "5G paired",
+   "g": "mobile",
+   "plain": "4G and 5G were working together at that time. This is the normal, faster state.",
+   "ci": [
+    "5G paired"
+   ]
+  },
+  {
+   "k": "4G only",
+   "g": "mobile",
+   "plain": "The 5G leg wasn't connected, so only 4G was in use. Usually slower; it often happens when the 5G signal is weak.",
+   "ci": [
+    "4G only"
+   ]
+  },
+  {
+   "k": "EN-DC",
+   "g": "mobile",
+   "full": "E-UTRA New Radio Dual Connectivity",
+   "plain": "The technical name for 4G and 5G working together at the same time (“5G paired”).",
+   "cs": [
+    "EN-DC"
+   ]
+  },
+  {
+   "k": "SINR",
+   "g": "mobile",
+   "full": "Signal to Interference plus Noise Ratio",
+   "plain": "How clearly the router hears the mobile tower over background noise. The most important signal number: higher is better. Below 0 dB the noise is louder than the signal, so data must be resent.",
+   "good": "13 dB or more (5 dB or more is usable)",
+   "cs": [
+    "SINR"
+   ]
+  },
+  {
+   "k": "RSRP",
+   "g": "mobile",
+   "full": "Reference Signal Received Power",
+   "plain": "How strong the tower's signal is where the router stands, like volume. It's always negative: closer to zero is stronger (−80 dBm is strong, −110 dBm is weak).",
+   "good": "−90 dBm or higher",
+   "cs": [
+    "RSRP"
+   ]
+  },
+  {
+   "k": "RSRQ",
+   "g": "mobile",
+   "full": "Reference Signal Received Quality",
+   "plain": "Signal quality, which drops when the cell is busy or noisy. Closer to zero is better: −10 dB is good, −20 dB is poor.",
+   "good": "−15 dB or higher",
+   "cs": [
+    "RSRQ"
+   ]
+  },
+  {
+   "k": "dB",
+   "g": "mobile",
+   "full": "decibel",
+   "plain": "A scale for comparing two levels. For SINR, a higher number means a cleaner signal.",
+   "cs": [
+    "dB"
+   ]
+  },
+  {
+   "k": "dBm",
+   "g": "mobile",
+   "full": "decibel-milliwatts",
+   "plain": "A scale for signal strength. The values are negative: closer to zero is stronger (−55 is stronger than −80).",
+   "cs": [
+    "dBm"
+   ]
+  },
+  {
+   "k": "CQI",
+   "g": "mobile",
+   "full": "Channel Quality Indicator",
+   "plain": "The router's own rating of the connection, from 0 to 15. The tower uses it to choose how fast to send. Higher is better.",
+   "good": "10 or more",
+   "cs": [
+    "CQI"
+   ]
+  },
+  {
+   "k": "Modulation",
+   "g": "mobile",
+   "plain": "How much data is packed into each radio signal. QPSK is slow but robust, used when the signal is poor. 64QAM and 256QAM are fast but need a clean signal.",
+   "cs": [
+    "QPSK",
+    "16QAM",
+    "64QAM",
+    "256QAM"
+   ],
+   "ci": [
+    "modulation"
+   ]
+  },
+  {
+   "k": "Band",
+   "g": "mobile",
+   "plain": "Which slice of the radio spectrum is used. Low bands like B20 (800 MHz) reach far and through walls. Higher bands like n3 or n78 are faster but reach less far.",
+   "re": [
+    "B(?:1|3|7|8|20|28|32|38|40|41)",
+    "n(?:1|3|7|8|20|28|40|41|77|78)"
+   ]
+  },
+  {
+   "k": "Cell",
+   "g": "mobile",
+   "plain": "The area served by one antenna of a mobile tower. A cell change (handover) means the router switched to another one, which can cause a short hiccup.",
+   "ci": [
+    "cell changes",
+    "cell change",
+    "handover",
+    "cell"
+   ]
+  },
+  {
+   "k": "Tower",
+   "g": "mobile",
+   "plain": "The mobile network antenna your router connects to.",
+   "ci": [
+    "tower"
+   ]
+  },
+  {
+   "k": "Operator",
+   "g": "mobile",
+   "plain": "Your mobile network company.",
+   "auto": false
+  },
+  {
+   "k": "Placement mode",
+   "g": "mobile",
+   "plain": "A live view of the signal while you move the router around, to find the spot with the best signal. Saved spots are ranked by SINR.",
+   "ci": [
+    "placement mode"
+   ]
+  },
+  {
+   "k": "Carrier NAT",
+   "g": "mobile",
+   "full": "Network Address Translation",
+   "plain": "Your operator shares one public address among many customers. Your devices can reach the internet, but the internet can't reach them, so port forwarding doesn't work.",
+   "cs": [
+    "CGNAT",
+    "NAT"
+   ],
+   "ci": [
+    "carrier NAT"
+   ]
+  },
+  {
+   "k": "MIFI",
+   "g": "mobile",
+   "plain": "A small router that connects to the internet over the mobile network.",
+   "cs": [
+    "MIFI"
+   ]
+  },
+  {
+   "k": "Router",
+   "g": "home",
+   "plain": "The box that connects your devices to each other and to the internet. Yours connects through the mobile network.",
+   "auto": false
+  },
+  {
+   "k": "Gateway",
+   "g": "home",
+   "plain": "The router's address in your home network: devices send everything meant for the internet there.",
+   "ci": [
+    "gateway"
+   ]
+  },
+  {
+   "k": "Wi-Fi bands",
+   "g": "home",
+   "plain": "Wi-Fi uses two radio bands. 2.4 GHz reaches further and through walls but is slower and more crowded. 5 GHz is faster but reaches less far.",
+   "ci": [
+    "2.4 GHz",
+    "5 GHz"
+   ]
+  },
+  {
+   "k": "Channel",
+   "g": "home",
+   "plain": "A lane within a Wi-Fi band. Neighbours' networks on the same lane slow each other down.",
+   "ci": [
+    "channels",
+    "channel"
+   ]
+  },
+  {
+   "k": "SSID",
+   "g": "home",
+   "full": "Service Set Identifier",
+   "plain": "The name of a Wi-Fi network.",
+   "cs": [
+    "SSID"
+   ]
+  },
+  {
+   "k": "RSSI",
+   "g": "home",
+   "full": "Received Signal Strength Indicator",
+   "plain": "Wi-Fi signal strength as a device hears it, in dBm: closer to zero is stronger.",
+   "cs": [
+    "RSSI"
+   ]
+  },
+  {
+   "k": "Link rate",
+   "g": "home",
+   "plain": "The top speed of the Wi-Fi or cable link between a device and the router. It isn't your internet speed: the mobile link is usually slower.",
+   "ci": [
+    "link rate",
+    "link speed",
+    "Wi-Fi rate"
+   ]
+  },
+  {
+   "k": "DFS",
+   "g": "home",
+   "full": "Dynamic Frequency Selection",
+   "plain": "Some 5 GHz Wi-Fi channels are shared with weather and aviation radar, so the router must leave them when it detects radar.",
+   "cs": [
+    "DFS"
+   ]
+  },
+  {
+   "k": "LAN",
+   "g": "home",
+   "full": "Local Area Network",
+   "plain": "Your home network: everything behind the router.",
+   "cs": [
+    "LAN"
+   ]
+  },
+  {
+   "k": "WAN",
+   "g": "home",
+   "full": "Wide Area Network",
+   "plain": "The router's connection to the internet. Here, that's the mobile network.",
+   "cs": [
+    "WAN"
+   ]
+  },
+  {
+   "k": "IP address",
+   "g": "home",
+   "full": "Internet Protocol address",
+   "plain": "A device's address on a network, like a house number. Inside your home they look like 192.168.1.x.",
+   "cs": [
+    "IPs",
+    "IP"
+   ],
+   "ci": [
+    "IP address"
+   ]
+  },
+  {
+   "k": "MAC address",
+   "g": "home",
+   "full": "Media Access Control address",
+   "plain": "A device's hardware ID on the network, like a serial number. Its first half usually tells who made the device.",
+   "cs": [
+    "MAC"
+   ]
+  },
+  {
+   "k": "Private MAC",
+   "g": "home",
+   "plain": "Phones and laptops invent a different MAC address for each Wi-Fi network, for privacy. Then the maker can't be looked up.",
+   "ci": [
+    "private (randomized) MAC",
+    "private MAC",
+    "randomized MAC"
+   ]
+  },
+  {
+   "k": "Subnet",
+   "g": "home",
+   "plain": "The range of addresses your home network uses. 192.168.1.0/24 means 192.168.1.0 up to 192.168.1.255.",
+   "ci": [
+    "subnet"
+   ],
+   "re": [
+    "\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}/\\d{1,2}"
+   ]
+  },
+  {
+   "k": "Port",
+   "g": "home",
+   "plain": "A numbered door on a device for one kind of service, for example 554 for camera video. Which doors are open helps guess what a device is.",
+   "ci": [
+    "open ports",
+    "ports",
+    "port"
+   ]
+  },
+  {
+   "k": "Port forwarding",
+   "g": "home",
+   "plain": "Letting the internet reach a device at home, for example a game server or a camera. It doesn't work when the operator shares addresses (carrier NAT).",
+   "ci": [
+    "port forwarding"
+   ]
+  },
+  {
+   "k": "DHCP lease",
+   "g": "home",
+   "full": "Dynamic Host Configuration Protocol",
+   "plain": "The router hands out addresses automatically. A lease is how long a device may keep its address.",
+   "cs": [
+    "DHCP"
+   ]
+  },
+  {
+   "k": "ARP",
+   "g": "home",
+   "full": "Address Resolution Protocol",
+   "plain": "How devices on the home network find each other. NetCheck uses it to discover devices.",
+   "cs": [
+    "ARP"
+   ]
+  },
+  {
+   "k": "mDNS / NetBIOS",
+   "g": "home",
+   "plain": "Ways devices announce their own names on the home network, which NetCheck uses to name them.",
+   "cs": [
+    "mDNS",
+    "NetBIOS"
+   ]
+  },
+  {
+   "k": "Firewall",
+   "g": "home",
+   "plain": "A guard that decides which connections may come in or go out of a device.",
+   "ci": [
+    "firewall"
+   ]
+  },
+  {
+   "k": "PIN",
+   "g": "home",
+   "plain": "A 6-digit code a phone must enter before it can see NetCheck.",
+   "cs": [
+    "PIN"
+   ]
+  },
+  {
+   "k": "Connection table",
+   "g": "home",
+   "plain": "The router's list of every connection each device has open to the internet. NetCheck reads it to see who uses how much data.",
+   "ci": [
+    "connection table",
+    "connection-table"
+   ]
+  },
+  {
+   "k": "Hardware accelerator",
+   "g": "home",
+   "plain": "A shortcut inside the router that moves traffic quickly but skips its counters, so some data can't be matched to a device.",
+   "ci": [
+    "hardware accelerator"
+   ]
+  },
+  {
+   "k": "OpenWrt",
+   "g": "home",
+   "plain": "The software (operating system) that runs on your router.",
+   "cs": [
+    "OpenWrt"
+   ]
+  },
+  {
+   "k": "UAC",
+   "g": "windows",
+   "full": "User Account Control",
+   "plain": "Windows' “Do you want to allow this app to make changes?” window. NetCheck only changes system settings after you approve it there.",
+   "cs": [
+    "UAC"
+   ],
+   "ci": [
+    "admin prompt",
+    "admin permission"
+   ]
+  },
+  {
+   "k": "Metered connection",
+   "g": "windows",
+   "plain": "A Windows setting saying the connection costs money per GB, so apps download less in the background.",
+   "ci": [
+    "metered connection",
+    "metered"
+   ]
+  },
+  {
+   "k": "Delivery Optimization",
+   "g": "windows",
+   "plain": "The Windows service that downloads updates. It can be limited so updates don't take over the line.",
+   "ci": [
+    "Delivery Optimization"
+   ]
+  },
+  {
+   "k": "QoS",
+   "g": "windows",
+   "full": "Quality of Service",
+   "plain": "Rules that limit or prioritise some traffic, so for example one PC's upload can't fill the whole line.",
+   "cs": [
+    "QoS"
+   ]
+  },
+  {
+   "k": "Auto-tuning / RSS",
+   "g": "windows",
+   "full": "RSS: Receive Side Scaling",
+   "plain": "Windows network settings. Auto-tuning adapts how much data Windows accepts at once; RSS spreads network work over several processor cores.",
+   "cs": [
+    "RSS"
+   ],
+   "ci": [
+    "auto-tuning"
+   ]
+  },
+  {
+   "k": "Scheduled task",
+   "g": "windows",
+   "plain": "A Windows feature that starts programs automatically. Here it starts NetCheck when you log in.",
+   "ci": [
+    "scheduled task"
+   ]
+  },
+  {
+   "k": "Median",
+   "g": "stats",
+   "plain": "The middle value: half the measurements are lower and half are higher. A few huge spikes don't distort it the way they distort an average.",
+   "ci": [
+    "median"
+   ]
+  },
+  {
+   "k": "Percentile",
+   "g": "stats",
+   "plain": "The 90th percentile is the value that 9 out of 10 measurements stay under. It shows the “bad moments” without being thrown off by the single worst one.",
+   "ci": [
+    "percentile"
+   ],
+   "re": [
+    "\\d{2}th(?:-percentile| percentile| pct)"
+   ]
+  },
+  {
+   "k": "80% range",
+   "g": "stats",
+   "plain": "How sure the forecast is: the real value should land inside this band 8 times out of 10.",
+   "ci": [
+    "80% range"
+   ]
+  },
+  {
+   "k": "Forecast",
+   "g": "stats",
+   "plain": "A prediction of the coming hours, based on your past patterns.",
+   "auto": false
+  },
+  {
+   "k": "ML",
+   "g": "stats",
+   "full": "machine learning",
+   "plain": "Software that learns patterns from your data instead of following fixed rules.",
+   "cs": [
+    "ML"
+   ],
+   "ci": [
+    "machine learning"
+   ]
+  },
+  {
+   "k": "Anomaly",
+   "g": "stats",
+   "plain": "Something unusual compared with your normal pattern.",
+   "ci": [
+    "anomalies",
+    "anomalous",
+    "anomaly"
+   ]
+  },
+  {
+   "k": "Baseline",
+   "g": "stats",
+   "plain": "The usual or starting value that changes are compared with.",
+   "ci": [
+    "baseline"
+   ]
+  },
+  {
+   "k": "SHAP",
+   "g": "stats",
+   "full": "SHapley Additive exPlanations",
+   "plain": "A method that shows how much each input pushed a model's answer up or down, so you can see why it said what it said.",
+   "cs": [
+    "SHAP"
+   ]
+  },
+  {
+   "k": "TreeExplainer",
+   "g": "stats",
+   "plain": "The part of SHAP that explains tree-based models exactly, without estimating.",
+   "cs": [
+    "TreeExplainer"
+   ]
+  },
+  {
+   "k": "IsolationForest",
+   "g": "stats",
+   "plain": "An anomaly detector: it flags moments that are easy to tell apart from your usual ones.",
+   "cs": [
+    "IsolationForest"
+   ]
+  },
+  {
+   "k": "KMeans",
+   "g": "stats",
+   "plain": "A method that sorts devices into groups that behave alike (when and how much they use the internet).",
+   "cs": [
+    "KMeans"
+   ],
+   "ci": [
+    "clustering"
+   ]
+  },
+  {
+   "k": "Gradient boosting",
+   "g": "stats",
+   "plain": "A prediction method that adds up many small decision trees, each one correcting the mistakes of the ones before.",
+   "ci": [
+    "gradient boosting",
+    "gradient-boosting"
+   ]
+  },
+  {
+   "k": "Regression",
+   "g": "stats",
+   "plain": "Fitting a line through data points to measure a relationship. Huber's version isn't thrown off by rare extreme points.",
+   "cs": [
+    "Huber"
+   ],
+   "ci": [
+    "regression"
+   ]
+  },
+  {
+   "k": "Quantile",
+   "g": "stats",
+   "plain": "Like a percentile: a quantile of 90% is the value 9 out of 10 measurements stay under.",
+   "ci": [
+    "quantile"
+   ]
+  },
+  {
+   "k": "z-score",
+   "g": "stats",
+   "plain": "How unusual a value is: how many normal-sized swings it sits away from typical. 4 or more is very unusual.",
+   "ci": [
+    "z-score",
+    "robust z"
+   ]
+  },
+  {
+   "k": "MAD",
+   "g": "stats",
+   "full": "Median Absolute Deviation",
+   "plain": "The typical distance of the measurements from their median: a robust measure of normal ups and downs.",
+   "cs": [
+    "MAD"
+   ]
+  },
+  {
+   "k": "R²",
+   "g": "stats",
+   "full": "R squared",
+   "plain": "How well a fitted line matches the data, from 0 (not at all) to 1 (perfectly).",
+   "cs": [
+    "R²"
+   ]
+  },
+  {
+   "k": "Training data",
+   "g": "stats",
+   "plain": "The past measurements a model learned from.",
+   "ci": [
+    "training data"
+   ]
+  },
+  {
+   "k": "Fallback",
+   "g": "stats",
+   "plain": "The model doesn't have enough history yet, so a simpler method is used until it does.",
+   "ci": [
+    "fallback"
+   ]
+  },
+  {
+   "k": "Accuracy",
+   "g": "stats",
+   "plain": "How close a model's predictions came to what really happened, checked on data it didn't learn from.",
+   "auto": false
+  }
+ ]
+}

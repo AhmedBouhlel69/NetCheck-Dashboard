@@ -11,6 +11,7 @@ so nothing pretends to know more than it does):
   6. Device behavior       - KMeans clustering of devices by when and how much they use the network.
 """
 import math
+import threading
 import time
 from datetime import datetime, timedelta
 
@@ -92,6 +93,7 @@ class Insights:
     def __init__(self, tracker: UsageTracker, history: History):
         self.tracker, self.history = tracker, history
         self._cache, self._cache_at = None, 0.0
+        self._lock, self._built_at = threading.Lock(), 0.0
 
     # ---------------------------------------------------------------- data
     def _usage(self, mac: str, since: datetime | None = None) -> pd.Series:
@@ -625,6 +627,19 @@ class Insights:
     def build(self, state: dict, names: dict, force: bool = False) -> dict:
         if self._cache and not force and time.time() - self._cache_at < 60:
             return self._cache
+        asked = time.time()
+        # One build at a time: builds take seconds and use every core, so callers that arrive during one (the page,
+        # the 5-minute loop, "Retrain now") wait for it and share its result instead of starting their own.
+        with self._lock:
+            if self._cache and self._built_at >= asked:
+                return self._cache
+            from threadpoolctl import threadpool_limits
+            with threadpool_limits(limits=4):  # leave the rest of the PC free while models train
+                out = self._build(state, names)
+            self._built_at = time.time()
+            return out
+
+    def _build(self, state: dict, names: dict) -> dict:
         t0 = time.time()
         wan = state.get("router_wan") or {}
         up_s = (state.get("router_system") or {}).get("uptime_s")

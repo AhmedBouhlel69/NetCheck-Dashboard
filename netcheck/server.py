@@ -941,3 +941,59 @@ def report_speedtests():
     return _csv("speedtests", ["time", "download_mbps", "upload_mbps", "data_used_mb", "idle_latency_ms", "scheduled"],
                 [[_local(s["at"]), s["down_mbps"], s["up_mbps"], round((s["bytes"] or 0) / 1e6, 1),
                   "" if s["rtt"] is None else round(s["rtt"]), "yes" if s["auto"] else "no"] for s in reversed(qhist.speeds(10000))])
+
+
+# ---------------- analyst: NetCheck's own figures explained in plain English (netcheck/analyst; not a chatbot) ----------------
+from .analyst import Analyst, Sources as AnalystSources  # noqa: E402
+from .identify import DATA_DIR  # noqa: E402
+from .ml import _clean  # noqa: E402
+
+analyst = Analyst(AnalystSources(hist=qhist, tracker=tracker, insights=lambda: insights._cache, devices=lambda: devices(),
+                                 radio_now=lambda: state.get("radio"), reliability=lambda: reliability(), live=lambda: live(),
+                                 test=lambda: state.get("test"), optimize=lambda: state.get("opt"), health=lambda: router_health(24)),
+                  DATA_DIR, STATIC / "glossary.json")
+
+
+class AskReq(BaseModel):
+    q: str
+    context: dict | None = None
+    intent: str | None = None  # a topic the person picked after "did you mean"
+
+
+class LearnReq(BaseModel):
+    q: str
+    intent: str
+
+
+@app.post("/api/analyst/ask")
+def analyst_ask(req: AskReq):
+    return _clean(analyst.ask(req.q, req.context, req.intent))
+
+
+@app.get("/api/analyst/brief")
+def analyst_brief(page: str = "overview"):
+    return _clean(analyst.brief(page))
+
+
+@app.get("/api/analyst/explain")
+def analyst_explain(figure: str):
+    return _clean(analyst.explain(figure))
+
+
+@app.get("/api/analyst/suggest")
+def analyst_suggest(page: str = "overview"):
+    return {"questions": analyst.suggest(page), "topics": analyst.topics()}
+
+
+@app.get("/api/analyst/complete")
+def analyst_complete(q: str = ""):
+    return {"questions": analyst.complete(q)}
+
+
+@app.post("/api/analyst/learn")
+def analyst_learn(req: LearnReq):
+    """'Not what you meant?' -> the right topic: saved on this PC (data/analyst_learned.json) and learned at once."""
+    try:
+        return analyst.learn(req.q, req.intent)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
