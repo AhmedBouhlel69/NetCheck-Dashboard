@@ -13,7 +13,7 @@ The dashboard is split into pages, listed in the sidebar (a tab strip on phones)
 - **Overview**: what needs attention (outage in progress, router not logged in), then one card per page with its headline numbers. Click a card to open its page.
 - **Connection**: connection check, speed test and the router (login, data counters, link details).
 - **Mobile signal**: the 5G NSA link and placement mode.
-- **Devices**: every device on the Wi-Fi and its data use.
+- **Devices**: every device on the Wi-Fi, its data use, what it talks to, and control over its internet.
 - **Reliability**: uptime, outage log, speed-test history, router responsiveness and alerts.
 - **Insights**: usage forecast, latency patterns and the ML models. The data plan is set here.
 - **Optimize**: analyze and one-click fixes.
@@ -31,7 +31,31 @@ Turn it on in Settings > NetCheck app. Windows asks once for admin permission to
 ## What it shows
 - **Internet connection**: latency, jitter and packet loss to the router and to the internet; DNS speed; public IP and provider; an optional speed test with a data cap.
 - **Router** (after logging in with the router's admin account): total data used today and since the router started, live whole-network speed, WAN/4G link details.
-- **Devices**: every device on the LAN with name, maker, type, IP/MAC, open ports, live speed, data used today and in total, and a 24-hour chart per device (click a row). Devices can be renamed.
+- **Devices**: every device on the LAN with name, maker, type, IP/MAC, open ports, live speed, how long it's been online, data used today and in total, and a 24-hour chart per device (click a row). Devices can be renamed.
+
+## Device monitoring & control
+Click a device, then its **Activity & services** or **Control** tab. The **Control & monitoring** card above the table sums it up.
+
+**Monitoring** (needs the router login):
+- **Online / offline**: a device counts as online while it has connections in the router's table or answers a scan, and as offline after 10 quiet minutes. A 7-day timeline shows when it was online and how much data it used each hour.
+- **Talks to**: every connection in the router's table has a remote address. The router's own resolver turns it into a name, and NetCheck groups names into services (Google, YouTube, Meta, Netflix, TikTok, Apple, Microsoft, Steam, CDNs...), with data and connection counts for today and the last 7 days. Addresses without a name are matched against the published address blocks of Apple, Google, Meta, Cloudflare, Netflix and Microsoft. NetCheck never sees inside a connection, only who it's with, the port and the bytes. CDNs (Akamai, CloudFront, Fastly) carry many apps, so they're named as such.
+- **Connections right now**: server, service, kind of traffic (web, calls, push messages, VPN, games...), bytes and how long it's been open.
+- **Behavior flags**: risky ports (Telnet, port 2323, SMB or IRC to the internet, direct SMTP), far more open connections than normal (scanning or peer-to-peer), VPN/relay use, data at an hour it's never active, and services it talks to for the first time today.
+- **Alerts**: “Watch” a device to get a notification when it comes online or goes offline. Suspicious behavior also notifies (once a day per device and reason). Both can be turned off in Settings.
+
+**Control** (through the router's firewall):
+- **Block internet** / **Unblock**, **Pause** for 15 min, 1 h, 2 h or until 07:00, and **schedules** (for example 22:00–07:00 on weekdays).
+- **Block new devices until I approve them**: a device NetCheck has never seen gets no internet until you approve it.
+- **Unblock everything** lifts every NetCheck block at once (schedules stay).
+- Devices blocked by the router's own rule show up too, and Unblock takes them off it.
+- This PC and the router can't be blocked, so you can't lock yourself out.
+
+How it works and its limits:
+- NetCheck keeps one firewall rule on the router, “NetCheck: blocked devices”, refusing internet (LAN → WAN) to a list of MAC addresses, and rewrites it only when the list changes. Changes use the router's rollback: if NetCheck can't confirm within 30 s, the router undoes them. The rule is deleted when nobody is blocked, because a rule with no MACs would block everyone.
+- About 90% of this router's traffic runs through a hardware fast path that skips the firewall once a connection is running. A block refuses every new connection at once, but a video or download that's already playing can go on for a few minutes until the app reconnects.
+- Wi-Fi stays connected and the device can still reach other devices at home. Per-device speed limits aren't possible on this router: the admin account has no traffic shaping, and the fast path would skip it anyway.
+- Pauses and schedules are switched by NetCheck, so they change only while NetCheck runs. When this PC is off the router keeps the last list it got.
+- A device using a private (randomized) MAC that changes it looks like a new device and escapes a block. Turn that off for your network on the device (iPhone: Wi-Fi > ⓘ > Private Wi-Fi Address; Android: Wi-Fi > network > Privacy > Use device MAC).
 
 ## Mobile link (5G NSA)
 Your line is 5G NSA: a 4G anchor (band 20, 800 MHz) plus a 5G leg (n3, 1810 MHz). The router labels it "4G". NetCheck reads the router's own status endpoint every 15 s and shows:
@@ -165,3 +189,4 @@ Checked on this network: an 8 MB test download was credited as 8.82 MB to this P
 External services used: ipinfo.io (public IP), api.macvendors.com (only the first 3 bytes of a MAC), speed.cloudflare.com (speed test, only when you click it).
 
 Wi-Fi name/signal for this PC needs Windows Location turned on (Settings > Privacy & security > Location).
+"# netcheck" 
