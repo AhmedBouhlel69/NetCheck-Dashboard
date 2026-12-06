@@ -25,8 +25,7 @@ function hero() {
   const S = H.status, el = $("#hmHero"), col = HERO[S.level] || HERO[""];
   const C = 2 * Math.PI * 56, sc = H.score;
   el.innerHTML = `<div class="txt">
-      <div class="hm-tag"><span class="dot ${S.level}"></span>${esc(S.tag)}</div>
-      <h3 class="hm-title">${esc(S.title)}</h3>
+      <h3 class="hm-title"><span class="dot ${S.level}"></span><span class="visually-hidden">${esc(S.tag)}: </span>${esc(S.title)}</h3>
       <p class="hm-text">${esc(S.text)}</p>
       <div class="hm-nums">
         <div><span class="k">Ping</span><span class="v">${S.ping == null ? "–" : ms(S.ping)}</span></div>
@@ -47,7 +46,7 @@ function hero() {
 }
 
 function attention() {
-  $("#hmAttn").innerHTML = (H.attention || []).map(a => `<div class="hm-banner ${esc(a.level)}"><span class="dot ${esc(a.level)}"></span>
+  $("#hmAttn").innerHTML = (H.attention || []).filter(a => !/^This PC (froze|crashed)/.test(a.title)).map(a => `<div class="hm-banner ${esc(a.level)}"><span class="dot ${esc(a.level)}"></span>
       <div class="t"><b>${esc(a.title)}</b> <span class="sub">${esc(a.text)}</span></div>
       ${a.href ? `<a class="btnlink" href="${esc(a.href)}">${esc(a.action || "Open")}</a>` : ""}</div>`).join("");
 }
@@ -69,7 +68,7 @@ function tops() {
       <span class="dev-ic">${NC.deviceIcon(d.type)}</span>
       <span class="nm"><b>${esc(d.name)}${d.is_self ? ' <span class="sub" style="font-weight:400">(this PC)</span>' : ""}</b><span>${d.top_service ? "busiest: " + esc(svcName(d.top_service)) : esc(d.type || "")}</span></span>
       <span class="sp">${esc(fmtRate(d.down_bps))}</span></div>`).join("") +
-      (T.devices.some(d => d.type === "Unknown" || /^[0-9A-F]{2}:/.test(d.name)) ? `<a href="#devices" style="font-size:12.5px;text-decoration:none">Name the unknown device →</a>` : "")
+      (T.devices.some(d => d.type === "Unknown" || /^[0-9A-F]{2}:/.test(d.name)) ? `<a href="#devices" style="font-size:12.5px;text-decoration:none;display:inline-block;padding-block:6px">Name the unknown device →</a>` : "")
     : `<p class="sub">${H.router_logged_in ? "Nothing is downloading right now." : "Log in to the router to see per-device speeds."}</p>`;
   $("#hmApps").innerHTML = T.apps.length ? `<div class="hm-appgrid">${T.apps.slice(0, 8).map(a => { const c = CAT_SLOT[svcCat[a.service]];
       return `<div class="tf-tile" data-tip="${esc(`<b>${esc(svcName(a.service))}</b><br>${esc(a.device_names.join(", "))}`)}">
@@ -90,13 +89,13 @@ function radios() {
 
 function cards() {
   const C = H.cards || {}, A = C.audit, R = C.router, P = C.plan, AL = C.alert;
-  const gradeCol = g => g === "A" || g === "B" ? "var(--good)" : g === "C" || g === "D" ? "var(--warning)" : "var(--critical)";
+  const gradeCol = g => g === "A" || g === "B" ? "var(--good-text)" : g === "C" || g === "D" ? "var(--warning-text)" : "var(--critical)";
   const card = (href, k, big, s, tip) => `<a class="hm-card" href="${href}"${tip ? ` data-tip="${esc(tip)}"` : ""}><span class="k">${k}</span>${big}<span class="s">${s}</span></a>`;
   $("#hmCards").innerHTML =
     (A ? card("#audit", "Last week's audit", `<div style="display:flex;gap:10px;align-items:baseline"><span class="big" style="color:${gradeCol(A.grade)}">${esc(A.grade)}</span><b>${Math.round(A.score)}/100</b></div>`,
         A.sla_met ? "SLA met" : `SLA not met${A.misses?.length ? ": " + esc([...new Set(A.misses.map(m => m.split(",")[0].replace(/ \(.*\)$/, "").toLowerCase()))].slice(0, 2).join(" and ")) : ""}`)
        : card("#audit", "Weekly audit", `<span class="big">–</span>`, "The first audit is saved after a full week")) +
-    (R ? card("#router", "Router health", `<div style="display:flex;gap:10px;align-items:baseline"><span class="big">${R.score ?? "–"}</span><b style="color:${R.level === "good" ? "var(--good)" : R.level === "fair" ? "var(--warning)" : "var(--critical)"}">${R.level ? R.level[0].toUpperCase() + R.level.slice(1) : ""}</b></div>`,
+    (R ? card("#router", "Router health", `<div style="display:flex;gap:10px;align-items:baseline"><span class="big">${R.score ?? "–"}</span><b style="color:${R.level === "good" ? "var(--good-text)" : R.level === "fair" ? "var(--warning-text)" : "var(--critical)"}">${R.level ? R.level[0].toUpperCase() + R.level.slice(1) : ""}</b></div>`,
         `Up ${R.uptime_s != null ? esc(fmtDur(R.uptime_s)) : "–"}${R.mem_avail ? ` · ${Math.round(R.mem_avail / 2 ** 20)} MB memory free` : ""}`)
        : card("#connection", "Router health", `<span class="big">–</span>`, "Log in to the router")) +
     (P ? card("#insights", "This billing period", `<div style="display:flex;gap:8px;align-items:baseline"><span class="big">${esc(fmtB(P.used).split(" ")[0])}</span><b>${esc(fmtB(P.used).split(" ")[1] || "")}</b></div>`,
@@ -128,7 +127,7 @@ async function loadCats() { try { const r = await api("/api/traffic?days=7"); sv
 $("#modOverview").addEventListener("click", async e => {
   const b = e.target.closest("[data-hm]"); if (!b) return;
   const a = b.dataset.hm;
-  if (a === "speed") { location.hash = "connection"; setTimeout(() => { const s = $("#btnSpeed"); s?.scrollIntoView({block: "center"}); s?.focus(); }, 250); }
+  if (a === "speed") { location.hash = "connection/speed"; setTimeout(() => { const s = $("#btnSpeed"); s?.scrollIntoView({block: "center"}); s?.focus(); }, 250); }
   else if (a === "pause-dev") { location.hash = "devices"; NC.toast("Open a device's row, then Control → Pause", {tone: "info"}); }
   else if (a === "analyst") document.querySelector(".an-fab")?.click();
   else if (a === "pause-ads") {

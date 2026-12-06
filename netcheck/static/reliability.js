@@ -42,16 +42,7 @@ function render() {
   $("#relInc").innerHTML += `<p class="note" style="margin-top:10px">“Internet down” is counted only when 1.1.1.1, 8.8.8.8 and an HTTPS check all fail while the router still answers.
     “Bad connection” means 90 s or more of ≥50% packet loss or latency over 400 ms.</p>`;
 
-  // speed tests
-  const sp = R.speeds || [], mx = Math.max(1, ...sp.map(s => s.down_mbps || 0));
-  const f1 = v => v == null ? "–" : Number(v).toFixed(1);
-  $("#relSpeed").innerHTML = sp.length ? sp.slice(0, 8).map(s => `<div class="spd-row" data-tip="<b>${esc(when(s.at))}</b><br>↓ ${f1(s.down_mbps)} Mb/s · ↑ ${f1(s.up_mbps)} Mb/s<br>idle ping ${s.rtt == null ? "–" : Math.round(s.rtt) + " ms"}<br>used ${esc(fmtB(s.bytes))}${s.auto ? "<br>scheduled test" : ""}${radioTip(s.radio)}">
-      <span>${esc(when(s.at))}${s.auto ? ' <span class="tag">auto</span>' : ""} ${radioTag(s.radio)}</span>
-      ${NC.bar(s.down_mbps || 0, 0, mx)}
-      <span class="num"><span class="rate-d">↓</span><b>${f1(s.down_mbps)}</b> <span class="sub">Mb/s</span></span>
-      <span class="num"><span class="rate-u">↑</span>${f1(s.up_mbps)} <span class="sub">Mb/s</span></span>
-      <span class="num sub spd-bytes">${fmtB(s.bytes)}</span></div>`).join("")
-    : `<p class="sub" style="margin:8px 0">No speed tests yet. Results are kept from now on (Speed test on the <a href="#connection">Connection</a> page).</p>`;
+  // speed tests: the Speed test page shows the history (speedtest.js); the scheduled-test control stays here
   const A = R.auto_speed || {hours: 0, mb: 10};
   if (!document.activeElement || !["asHours", "asMb"].includes(document.activeElement.id)) {
     const perMonth = A.hours > 0 ? (24 / A.hours) * A.mb * 1e6 * 30 : 0;
@@ -134,34 +125,22 @@ function renderHealth() {
     (H.relogins ? ` Router session renewed automatically ${H.relogins}× since NetCheck started.` : "") : "";
 }
 
-// ---------- stability: router restarts, PC crashes and sleep, NetCheck crashes, and every gap labelled ----------
-const hrs = s => s >= 3600 ? `${(s / 3600).toFixed(s >= 36000 ? 0 : 1)} h` : `${Math.round(s / 60)} min`;
-const GAP_DOT = {pc_crash: "critical", netcheck_crash: "critical", pc_off: "", pc_sleep: "", netcheck_stopped: "", not_running: "", unknown: "warning"};
+// ---------- stability: router restarts and NetCheck crashes (PC crash, sleep and gap tracking is not shown: this app watches the router) ----------
 function renderStab(S) {
   const el = $("#relStab"); if (!el) return;
-  const C = S.counts, G = S.gap_seconds || {};
+  const C = S.counts;
   const chip = (label, val, sub, tone = "") => `<div class="tile"><div class="sub">${label}</div><div class="big" style="font-size:19px;${tone ? `color:var(--${tone})` : ""}">${val}</div><div class="sub">${sub}</div></div>`;
-  const notRec = Object.entries(G).sort((a, b) => b[1] - a[1]);
-  const LBL = {pc_crash: "PC froze or crashed", pc_off: "PC off", pc_sleep: "PC asleep", netcheck_stopped: "NetCheck closed",
-    netcheck_crash: "NetCheck stopped unexpectedly", not_running: "NetCheck not running", unknown: "unknown"};
   const items = [
     ...(S.events || []).filter(e => e.source === "router" && e.kind === "reboot").map(e => ({ts: e.ts, dot: (e.data.cause || "").startsWith("unexpected") ? "serious" : "", text: `<b>Router restarted.</b> ${esc(e.detail)}`})),
-    ...(S.pc_crashes || []).map(c => ({ts: c.ts, dot: "critical", text: `<b>This PC ${c.bugcheck ? "crashed (blue screen)" : "froze, crashed or lost power"}.</b> ${esc(c.why || "")}`})),
     ...(S.events || []).filter(e => e.source === "netcheck").map(e => ({ts: e.ts, dot: "critical", text: `<b>NetCheck stopped unexpectedly.</b> ${esc(e.detail)}`})),
   ].sort((a, b) => b.ts - a.ts);
   el.innerHTML = `<div class="stab-chips">
       ${chip("Router restarts", C.router_reboots, `${C.router_requested} requested · ${C.router_unexpected} on its own`, C.router_unexpected ? "serious" : "")}
-      ${chip("PC crashes", C.pc_crashes, C.pc_bluescreens ? `${C.pc_bluescreens} with a blue screen` : "freezes or power loss", C.pc_crashes ? "critical" : "")}
       ${chip("NetCheck crashes", C.netcheck_crashes, "tracked from now on", C.netcheck_crashes ? "critical" : "")}
-      ${chip("Not recorded", hrs(notRec.reduce((a, [, v]) => a + v, 0)), notRec.slice(0, 2).map(([k, v]) => `${LBL[k] || k} ${hrs(v)}`).join(" · ") || "nothing missing")}
     </div>
     ${items.length ? `<ul class="stab-list">${items.slice(0, 10).map(i => `<li><span class="dot ${i.dot}"></span><div>${i.text} <span class="sub">${esc(when(i.ts))}</span></div></li>`).join("")}</ul>`
-      : `<p class="sub">No crashes or router restarts in the last 30 days.</p>`}
-    ${(S.gaps || []).length ? `<details class="stab-gaps"><summary>Every gap in the history, explained (${S.gaps.length})</summary>
-      <table style="margin-top:8px"><thead><tr><th>From</th><th class="num">Lasted</th><th>Why</th></tr></thead><tbody>${S.gaps.slice(0, 30).map(g =>
-        `<tr><td>${esc(when(g.start))}</td><td class="num">${hrs(g.duration_s)}</td><td><span class="dot ${GAP_DOT[g.label] ?? ""}" style="display:inline-block;margin-right:6px"></span>${esc(g.text)}</td></tr>`).join("")}</tbody></table></details>` : ""}
-    <p class="note">PC events come from the Windows event log (sleep, shutdown, unexpected shutdown with its blue-screen code). Router restarts come from its uptime,
-      read every minute; NetCheck crashes are written to <code>data/crash.log</code>.</p>`;
+      : `<p class="sub">No router restarts in the last 30 days.</p>`}
+    <p class="note">Router restarts come from its uptime, read every minute; NetCheck crashes are written to <code>data/crash.log</code>.</p>`;
 }
 async function loadStab() {
   try { renderStab(await api("/api/stability?days=30")); } catch (e) { $("#relStab").innerHTML = `<p class="sub">Couldn't read stability: ${esc(e.message)}</p>`; }
@@ -179,8 +158,6 @@ async function load() {
   try { H = await api("/api/router/health"); renderHealth(); } catch {}
   clearTimeout(load.t); load.t = setTimeout(load, R && R.current ? 10000 : 30000);
 }
-let lastW = 0, rt;
-new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w === lastW) return; lastW = w;
-  clearTimeout(rt); rt = setTimeout(renderHealth, 120); }).observe($("#relCard"));
+NC.onWidth(document.querySelectorAll('.module[data-mod="reliability"] > [data-v]'), renderHealth);
 load();
 })();

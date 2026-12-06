@@ -19,6 +19,8 @@ const tgt = k => (k.better === "high" ? "≥ " : "≤ ") + fmt(k.target, k.unit)
 const pill = s => `<span class="st-pill ${s}">${STATUS[s] || s}</span>`;
 const durTxt = s => s == null ? "–" : s < 90 ? `${Math.round(s)} s` : fmtDur(s);
 const when = ts => new Date(ts * 1000).toLocaleString([], {weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
+// the server still writes findings about this PC (crashes, freezes); this app is about the router, so they are not shown
+const PC_TEXT = /PC.*(froze|crash|lost power)|For the PC crashes/i;
 const slaTxt = v => v === true ? ["pass", "SLA met"] : v === false ? ["fail", "SLA not met"] : ["nodata", "Not judged"];
 
 // ---- sections added 2026-12-06 (weeks saved earlier don't have them, so each one only shows when present) ----
@@ -33,25 +35,20 @@ function trafficPanel(R) {
   const list = (rows, label) => rows && rows.length ? `<table><thead><tr><th>${label}</th><th class="num">Data</th><th class="num">Share</th><th class="num">vs last week</th></tr></thead><tbody>${rows.map(r =>
     `<tr><td>${esc(String(r.label).replace(/^unnamed servers \((.*)\)$/, "unnamed ($1)"))}</td><td class="num">${esc(GB(r.bytes))}</td><td class="num">${(r.share * 100).toFixed(0)}%</td><td class="num sub">${vs(r.bytes, r.prev)}</td></tr>`).join("")}</tbody></table>` : "";
   const P = R.info?.plan;
-  return `<div class="panel wide"><h3>Traffic this week <span class="sub">${esc(GB(T.week_bytes))}${T.prev_week_bytes ? ` · last week ${esc(GB(T.prev_week_bytes))}` : ""}${T.avg4_bytes ? ` · 4-week average ${esc(GB(T.avg4_bytes))}` : ""}</span></h3>
+  return `<h3>Traffic this week <span class="sub">${esc(GB(T.week_bytes))}${T.prev_week_bytes ? ` · last week ${esc(GB(T.prev_week_bytes))}` : ""}${T.avg4_bytes ? ` · 4-week average ${esc(GB(T.avg4_bytes))}` : ""}</span></h3>
     ${bars}
     ${P ? `<p class="sub" style="margin:8px 0 0">Data plan: ${esc(GB(P.used))} of ${P.quota_gb} GB used since ${esc(P.period_start)}; projected ${P.projected_pct.toFixed(0)}% by ${esc(P.period_end)}.</p>` : ""}
     <div class="ins-grid" style="margin-top:10px"><div>${list(T.top_devices, "Top devices")}</div><div>${list(T.top_services, "Top apps and services")}</div></div>
     ${(T.new_services || []).length ? `<p class="sub" style="margin:8px 0 0">New this week: ${T.new_services.slice(0, 8).map(n => `${esc(n.service)} (${esc(n.label)})`).join(", ")}.</p>` : ""}
-    ${(T.spikes || []).length ? `<p class="sub" style="margin:4px 0 0">Usage spikes: ${T.spikes.slice(0, 4).map(s => esc(s.title)).join("; ")}.</p>` : ""}</div>`;
+    ${(T.spikes || []).length ? `<p class="sub" style="margin:4px 0 0">Usage spikes: ${T.spikes.slice(0, 4).map(s => esc(s.title)).join("; ")}.</p>` : ""}`;
 }
 function stabilityPanel(R) {
   const S = R.stability; if (!S) return "";
-  const G = S.gap_seconds || {}, LBL = {pc_crash: "PC froze or crashed", pc_off: "PC off", pc_sleep: "PC asleep", netcheck_stopped: "NetCheck closed",
-    netcheck_crash: "NetCheck stopped unexpectedly", not_running: "NetCheck not running", unknown: "unknown"};
-  const gaps = Object.entries(G).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${LBL[k] || k} ${fmtDur(v)}`).join(" · ");
   const rr = S.router_restarts || [];
-  return `<div class="panel wide"><h3>Stability <span class="sub">why things stopped this week</span></h3><div class="kv">
+  return `<h3>Router stability <span class="sub">this week</span></h3><div class="kv">
       <span class="k">Router restarts</span><span class="v">${rr.length ? rr.map(r => `${esc(when(r.ts))}: ${esc(r.detail)}`).join("<br>") : S.tracked_from ? "none" : "not tracked yet"}</span>
-      <span class="k">This PC froze or crashed</span><span class="v">${(S.pc_crashes || []).length ? S.pc_crashes.map(c => `${esc(when(c.ts))}: ${esc(c.why || "")}`).join("<br>") : "never"}</span>
       <span class="k">NetCheck crashes</span><span class="v">${S.tracked_from ? S.netcheck_crashes : "not tracked yet"}</span>
-      <span class="k">Time not recorded</span><span class="v">${gaps || "none"}</span>
-      <span class="k">Failed router reads</span><span class="v">${S.failed_reads ?? "–"}</span></div></div>`;
+      <span class="k">Failed router reads</span><span class="v">${S.failed_reads ?? "–"}</span></div>`;
 }
 
 function render() {
@@ -106,34 +103,35 @@ function render() {
       ${R.incidents.length > 12 ? `<p class="sub">+ ${R.incidents.length - 12} more in the printable report</p>` : ""}` : `<p class="sub" style="margin:8px 0">No incidents this week.</p>`;
 
   const I = R.info;
+  // the report is spread over tabs: the summary (tiles, notes) goes in #audBody and every panel in its own card
+  const put = (id, html) => { const el = $("#" + id); el.innerHTML = html; el.classList.toggle("is-empty", !html); };
   $("#audBody").innerHTML = `
     <div class="tiles">${grade}${sla}${["availability", "latency_p50", "loss", "qos_compliance"].map(k => K[k] ? tile(K[k]) : "").join("")}</div>
     <p style="margin:0 0 6px;line-height:1.55">${esc(R.summary)}</p>
     ${K.coverage && K.coverage.status !== "pass" ? `<p class="note warn">NetCheck watched ${fmt(K.coverage.value, "%")} of this week${R.complete ? "" : " so far"}. Time it wasn't running is left out, not counted as up or down.</p>` : ""}
     ${R.frozen && W ? `<div style="margin:10px 0 0"><button type="button" id="audRegen">Recalculate with current targets</button>
-      <span class="sub" style="margin-left:8px">This week is saved as generated; recalculating uses the raw data still on file (radio and router data are kept 30 days).</span></div>` : ""}
-    <div class="ins-grid" style="margin-top:16px">
-      <div class="panel"><h3>Findings</h3><ul class="aud-find">${R.findings.map(f => `<li class="${esc(f.level)}">${esc(f.text)}</li>`).join("") || '<li class="good">No issues found.</li>'}</ul></div>
-      <div class="panel"><h3>Recommended actions</h3><ol class="aud-acts">${R.actions.map(a => `<li>${esc(a)}</li>`).join("")}</ol></div>
-      <div class="panel wide"><h3>KPI scorecard <span class="sub">${R.prev ? `compared with ${esc(R.prev.week)}` : "no earlier week to compare"}</span></h3>
-        <div class="table-wrap" tabindex="0" role="region" aria-label="KPI scorecard"><table id="audKpi"><thead><tr><th scope="col">KPI</th><th scope="col" class="num">This week</th>
-          <th scope="col" class="num">Target</th><th scope="col">Status</th><th scope="col" class="num">Last week</th><th scope="col">Trend</th></tr></thead><tbody>${rows}</tbody></table></div></div>
-      <div class="panel wide"><h3>Day by day</h3><div class="table-wrap" tabindex="0" role="region" aria-label="Day by day"><table><thead><tr><th>Day</th>
-        <th class="num">Watched</th><th class="num">Availability</th><th class="num">Latency p50</th><th class="num">Jitter</th><th class="num">Loss</th>
-        <th class="num">QoS ok</th><th class="num">Outages</th><th class="num">Bad conn.</th><th class="num">Data</th></tr></thead><tbody>${daily}</tbody></table></div></div>
-      <div class="panel"><h3>Latency by hour of day <span class="sub">median</span></h3>${bars}${rsTxt}</div>
-      <div class="panel"><h3>Incidents</h3>${incs}</div>
-      <div class="panel wide"><h3>Traffic &amp; capacity</h3><div class="kv">
-        <span class="k">Data through the mobile link</span><span class="v">${fmtB(I.data_bytes)} <span class="sub">(${fmtB(I.data_down)} down, ${fmtB(I.data_up)} up)</span></span>
-        <span class="k">Busiest hour</span><span class="v">${I.peak_hour ? `${esc(I.peak_hour)}:00 · ${fmtB(I.peak_hour_bytes)}` : "–"}</span>
-        <span class="k">Peak download rate</span><span class="v">${I.peak_down_mbps == null ? "–" : I.peak_down_mbps.toFixed(1) + " Mb/s"} <span class="sub">99th percentile of 30 s samples</span></span>
-        <span class="k">Speed tests</span><span class="v">${I.speedtests}${I.speedtests ? ` · median ↓ ${I.speed_down_p50.toFixed(1)} / ↑ ${I.speed_up_p50.toFixed(1)} Mb/s` : ""}</span>
-        <span class="k">Devices online at peak</span><span class="v">${I.devices_peak ?? "–"}</span>
-        <span class="k">Router load, median</span><span class="v">${I.router_load_p50 == null ? "–" : I.router_load_p50.toFixed(1)}</span>
-        <span class="k">Cell changes · 5G drops</span><span class="v">${I.cell_changes} · ${I.nr_drops_total}</span>
-        <span class="k">Brief interruptions (&lt; 60 s)</span><span class="v">${I.brief_interruptions}</span></div></div>
-      ${trafficPanel(R)}${stabilityPanel(R)}
-    </div>`;
+      <span class="sub" style="margin-left:8px">This week is saved as generated; recalculating uses the raw data still on file (radio and router data are kept 30 days).</span></div>` : ""}`;
+  put("audSecFind", `<h3>Findings</h3><ul class="aud-find">${R.findings.filter(f => !PC_TEXT.test(f.text)).map(f => `<li class="${esc(f.level)}">${esc(f.text)}</li>`).join("") || '<li class="good">No issues found.</li>'}</ul>`);
+  put("audSecActs", `<h3>Recommended actions</h3><ol class="aud-acts">${R.actions.filter(a => !PC_TEXT.test(a)).map(a => `<li>${esc(a)}</li>`).join("")}</ol>`);
+  put("audSecKpi", `<h3>KPI scorecard <span class="sub">${R.prev ? `compared with ${esc(R.prev.week)}` : "no earlier week to compare"}</span></h3>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="KPI scorecard"><table id="audKpi"><thead><tr><th scope="col">KPI</th><th scope="col" class="num">This week</th>
+      <th scope="col" class="num">Target</th><th scope="col">Status</th><th scope="col" class="num">Last week</th><th scope="col">Trend</th></tr></thead><tbody>${rows}</tbody></table></div>`);
+  put("audSecDays", `<h3>Day by day</h3><div class="table-wrap" tabindex="0" role="region" aria-label="Day by day"><table><thead><tr><th>Day</th>
+    <th class="num">Watched</th><th class="num">Availability</th><th class="num">Latency p50</th><th class="num">Jitter</th><th class="num">Loss</th>
+    <th class="num">QoS ok</th><th class="num">Outages</th><th class="num">Bad conn.</th><th class="num">Data</th></tr></thead><tbody>${daily}</tbody></table></div>`);
+  put("audSecHours", `<h3>Latency by hour of day <span class="sub">median</span></h3>${bars}${rsTxt}`);
+  put("audSecInc", `<h3>Incidents</h3>${incs}`);
+  put("audSecCap", `<h3>Traffic &amp; capacity</h3><div class="kv">
+    <span class="k">Data through the mobile link</span><span class="v">${fmtB(I.data_bytes)} <span class="sub">(${fmtB(I.data_down)} down, ${fmtB(I.data_up)} up)</span></span>
+    <span class="k">Busiest hour</span><span class="v">${I.peak_hour ? `${esc(I.peak_hour)}:00 · ${fmtB(I.peak_hour_bytes)}` : "–"}</span>
+    <span class="k">Peak download rate</span><span class="v">${I.peak_down_mbps == null ? "–" : I.peak_down_mbps.toFixed(1) + " Mb/s"} <span class="sub">99th percentile of 30 s samples</span></span>
+    <span class="k">Speed tests</span><span class="v">${I.speedtests}${I.speedtests ? ` · median ↓ ${I.speed_down_p50.toFixed(1)} / ↑ ${I.speed_up_p50.toFixed(1)} Mb/s` : ""}</span>
+    <span class="k">Devices online at peak</span><span class="v">${I.devices_peak ?? "–"}</span>
+    <span class="k">Router load, median</span><span class="v">${I.router_load_p50 == null ? "–" : I.router_load_p50.toFixed(1)}</span>
+    <span class="k">Cell changes · 5G drops</span><span class="v">${I.cell_changes} · ${I.nr_drops_total}</span>
+    <span class="k">Brief interruptions (&lt; 60 s)</span><span class="v">${I.brief_interruptions}</span></div>`);
+  put("audSecTraffic", trafficPanel(R));
+  put("audSecStab", stabilityPanel(R));
   const rg = $("#audRegen");
   if (rg) rg.onclick = async () => {
     rg.disabled = true; rg.classList.add("spin");
@@ -154,7 +152,23 @@ function renderWeeks() {
         <td><button type="button" data-audweek="${esc(w.week)}">View</button></td></tr>`; }).join("")}</tbody></table>
     <p class="sub" style="margin:8px 0 0">Each finished week is generated and saved automatically early on Monday (with a notification), so its report stays the same afterwards.</p>`
     : `<p class="sub">No measurements yet.</p>`;
-  document.querySelectorAll("[data-audweek]").forEach(b => b.onclick = () => { week = b.dataset.audweek; $("#audWeek").value = week; loadReport(); scrollTo({top: 0, behavior: "smooth"}); });
+  renderTrend();
+  document.querySelectorAll("[data-audweek]").forEach(b => b.onclick = () => { week = b.dataset.audweek; $("#audWeek").value = week; loadReport(); location.hash = "audit"; });  // the report opens on its first tab
+}
+
+// the score of every judged week as bars, oldest to newest, coloured by grade
+function renderTrend() {
+  const el = $("#audTrend"); if (!el) return;
+  const ws = W.weeks.filter(w => w.score != null).slice().reverse();
+  $("#audTrendMeta").textContent = ws.length ? `${ws.length} week${ws.length === 1 ? "" : "s"}` : "";
+  if (!ws.length) { el.innerHTML = `<p class="sub">Scores appear once a week has enough data.</p>`; return; }
+  const col = g => g === "A" || g === "B" ? "var(--good)" : g === "C" || g === "D" ? "var(--warning)" : "var(--critical)";
+  const avg = ws.reduce((a, w) => a + w.score, 0) / ws.length, best = ws.reduce((a, w) => w.score > a.score ? w : a), worst = ws.reduce((a, w) => w.score < a.score ? w : a);
+  const met = ws.filter(w => w.sla_met === true).length, judged = ws.filter(w => w.sla_met != null).length;
+  const stat = (k, v, s) => `<div class="tile"><div class="sub">${k}</div><div class="big">${v}</div><div class="sub">${s}</div></div>`;
+  el.innerHTML = `<div class="tiles" style="margin-bottom:14px">${stat("Average score", Math.round(avg), "across these weeks")}${stat("Best week", Math.round(best.score), esc(best.week))}${stat("Weakest week", Math.round(worst.score), esc(worst.week))}${stat("SLA met", `${met}<small style="font-size:14px;color:var(--muted);font-weight:500"> of ${judged}</small>`, "weeks")}</div>
+    <div class="week-bars" role="img" aria-label="Score of each week">${ws.map(w => `<a href="#audit" data-audweek="${esc(w.week)}" style="--c:${col(w.grade)}" data-tip="${esc(`<b>${esc(w.week)}</b><br>${esc(w.label)}<br>score ${Math.round(w.score)} · grade ${esc(w.grade || "–")}`)}">
+      <i style="height:${Math.max(3, w.score)}%"></i><b>${Math.round(w.score)}</b><span>${esc(w.week.replace(/^\d+-/, ""))}</span></a>`).join("")}</div>`;
 }
 
 function renderTargets() {
@@ -210,5 +224,5 @@ $("#audTargetsBtn").onclick = e => {
   if (show && W) renderTargets();
 };
 addEventListener("nc:show", e => { if (e.detail === "audit") open(); });
-if (location.hash === "#audit") open();
+if (/^#audit(\/|$)/.test(location.hash)) open();
 })();

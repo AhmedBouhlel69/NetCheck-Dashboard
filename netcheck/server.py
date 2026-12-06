@@ -618,6 +618,16 @@ async def speedtest(req: SpeedReq):
     return res
 
 
+@app.get("/api/speedtest/progress")
+def speed_progress():
+    return conn.speed_progress()
+
+
+@app.get("/api/speedtests")
+def speed_history(limit: int = 200):
+    return {"tests": qhist.speeds(max(1, min(limit, 1000))), "running": state["speeding"]}
+
+
 @app.get("/api/speedtest")
 def last_speed():
     if not state["speed"]:

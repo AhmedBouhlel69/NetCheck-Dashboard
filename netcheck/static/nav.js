@@ -349,28 +349,44 @@ window.NC = {
 };
 
 // ---------- groups: the sidebar shows groups; a group with several pages gets tabs ----------
+// A page ("module") can have several views, shown as tabs: "insights" is its first view, "insights/lag" another one.
+// Sections of a module carry data-v="view [view…]" in index.html; only the active view's sections are shown.
 const GROUPS = [
-  {id: "home", label: "Home", mods: ["overview"]},
+  {id: "home", label: "Home", tabs: ["overview"]},
   {id: "internet", label: "Internet", sub: "How the connection is doing, the mobile signal behind it, its history, and what to tune.",
-   mods: ["connection", "mobile", "reliability", "optimize"]},
-  {id: "devices", label: "Devices", mods: ["devices"]},
-  {id: "traffic", label: "Traffic", mods: ["traffic"]},
-  {id: "router", label: "Router", mods: ["router"]},
+   tabs: ["connection", "connection/speed", "connection/router", "mobile", "mobile/history", "reliability", "reliability/stability", "optimize"]},
+  {id: "devices", label: "Devices", tabs: ["devices", "devices/control"]},
+  {id: "traffic", label: "Traffic", tabs: ["traffic", "traffic/where", "traffic/breakdown"]},
+  {id: "router", label: "Router", tabs: ["router", "router/blocking", "router/history"]},
   {id: "reports", label: "Reports", sub: "The weekly audit against SLA and quality targets, and what the models learned from your history.",
-   mods: ["audit", "insights"]},
-  {id: "help", label: "Help", mods: ["help"]},
-  {id: "settings", label: "Settings", mods: ["settings"]},
+   tabs: ["audit", "audit/kpis", "audit/detail", "audit/traffic", "audit/weeks", "insights", "insights/lag", "insights/usage", "insights/models"]},
+  {id: "help", label: "Help", tabs: ["help", "help/signs", "help/words"]},
+  {id: "settings", label: "Settings", tabs: ["settings", "settings/notifications", "settings/appearance"]},
 ];
-const TAB = {connection: "Connection", mobile: "Mobile signal", reliability: "Reliability", optimize: "Optimize", audit: "Audit", insights: "Insights"};
+for (const g of GROUPS) g.mods = [...new Set(g.tabs.map(t => t.split("/")[0]))];
+const TAB = {connection: "Connection", "connection/speed": "Speed test", "connection/router": "Router login",
+  mobile: "Mobile signal", "mobile/history": "Signal history",
+  reliability: "Outages & alerts", "reliability/stability": "Stability", optimize: "Optimize",
+  devices: "Devices", "devices/control": "Control",
+  traffic: "Right now", "traffic/where": "Where it goes", "traffic/breakdown": "Breakdown",
+  router: "Health", "router/blocking": "Ad blocking", "router/history": "Last 30 days",
+  audit: "Audit", "audit/kpis": "Scorecard", "audit/detail": "Latency & incidents", "audit/traffic": "Traffic & stability", "audit/weeks": "Week by week", insights: "Forecast", "insights/lag": "Lag & latency", "insights/usage": "Usage patterns", "insights/models": "Devices & models",
+  help: "Guide", "help/signs": "Colours & signs", "help/words": "Words",
+  settings: "NetCheck app", "settings/notifications": "Notifications", "settings/appearance": "Appearance"};
+const ALL_TABS = GROUPS.flatMap(g => g.tabs);
 const groupOf = m => GROUPS.find(g => g.mods.includes(m)) || GROUPS[0];
 const badgeState = {};
 const RANK = {critical: 4, serious: 3, warning: 2, accent: 1, good: 0, "": 0};
 const lastTab = {};
 try { Object.assign(lastTab, JSON.parse(sessionStorage.getItem("nc_last_tab") || "{}")); } catch {}
+const BADGE_WORD = {critical: "Problem right now", serious: "Serious issue", warning: "Needs a look", accent: "New"};
 function paintOne(el, st) {
   if (!el) return;
   st = st || {text: "", level: "", tip: ""};
   el.textContent = st.text; el.title = st.tip;
+  // a dot with no number says nothing to a screen reader (a title on a bare span is not exposed): give it a name
+  if (!st.text && st.level) { el.setAttribute("role", "img"); el.setAttribute("aria-label", st.tip || BADGE_WORD[st.level] || "Needs a look"); }
+  else { el.removeAttribute("role"); el.removeAttribute("aria-label"); }
   el.className = "nb" + (st.level ? " " + st.level : "") + (!st.text && st.level ? " dot-only" : "");
   el.hidden = !st.text && !st.level;
 }
@@ -384,7 +400,7 @@ function paintBadges() {
   const moreMods = [...document.querySelectorAll("#modnav a[data-more]")].flatMap(a => (GROUPS.find(g => g.id === a.dataset.group) || {mods: []}).mods);
   const mb = topOf(moreMods);
   paintOne(document.querySelector('[data-gbadge="more"]'), mb && mb.level ? {text: "", level: mb.level, tip: mb.tip} : null);
-  document.querySelectorAll("#grpTabs [data-badge]").forEach(el => paintOne(el, badgeState[el.dataset.badge]));
+  document.querySelectorAll("#grpTabs [data-badge], .subnav [data-badge]").forEach(el => paintOne(el, badgeState[el.dataset.badge]));
 }
 // the label doubles as a tooltip when the sidebar shrinks to icons
 document.querySelectorAll("#modnav a").forEach(a => a.title = a.querySelector(".nl")?.textContent || "");
@@ -393,10 +409,15 @@ document.querySelectorAll("#modnav a").forEach(a => a.title = a.querySelector(".
 const moreBtn = document.getElementById("navMore"), moreSheet = document.getElementById("navMoreSheet");
 if (moreBtn && moreSheet) {
   moreSheet.innerHTML = [...document.querySelectorAll("#modnav a[data-more]")].map(a =>
-    `<a href="${a.getAttribute("href")}" data-group="${a.dataset.group}">${a.querySelector(".ni").outerHTML}<span>${escH(a.querySelector(".nl").textContent)}</span></a>`).join("");
+    `<a href="${a.getAttribute("href")}" data-group="${a.dataset.group}">${a.querySelector(".ni").outerHTML}<span>${escH(a.querySelector(".nl").textContent)}</span></a>`).join("") +
+    // on a phone the floating Analyst button would sit on top of page content, so it lives here instead (analyst.js builds the button later)
+    `<button type="button" class="nav-more-analyst"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 9.5h7M8.5 12.5h4"/></svg></span><span>Ask the Analyst</span></button>`;
   const setOpen = open => { moreSheet.hidden = !open; moreBtn.setAttribute("aria-expanded", String(open)); };
   moreBtn.addEventListener("click", () => setOpen(moreSheet.hidden));
-  moreSheet.addEventListener("click", e => { if (e.target.closest("a")) setOpen(false); });
+  moreSheet.addEventListener("click", e => {
+    if (e.target.closest(".nav-more-analyst")) { setOpen(false); document.querySelector(".an-fab")?.click(); }
+    else if (e.target.closest("a")) setOpen(false);
+  });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && !moreSheet.hidden) { setOpen(false); moreBtn.focus(); } });
   document.addEventListener("click", e => { if (!moreSheet.hidden && !e.target.closest("#navMore, #navMoreSheet")) setOpen(false); });
 }
@@ -424,8 +445,29 @@ function setStatus(source, st) {
   applyStatus();
 }
 window.NC.setStatus = setStatus;
+// charts are drawn at their container's width, so they redraw when a section's width changes, which includes it appearing
+// (a tab opening takes it from display:none to visible). One callback for every section of a module, debounced.
+window.NC.onWidth = (els, cb) => {
+  const last = new Map(); let t;
+  const ro = new ResizeObserver(entries => {
+    let changed = false;
+    for (const e of entries) { const w = Math.round(e.contentRect.width); if (last.get(e.target) !== w) { last.set(e.target, w); changed = true; } }
+    if (changed) { clearTimeout(t); t = setTimeout(cb, 120); }
+  });
+  els.forEach(el => el && ro.observe(el));
+};
 applyStatus();
 
+// wide screens: the sidebar lists the pages of the open group under it (the tab strip above the page is for narrower windows)
+for (const g of GROUPS) {
+  if (g.tabs.length < 2) continue;
+  const link = document.querySelector(`#modnav a[data-group="${g.id}"]`); if (!link) continue;
+  const seen = new Set();
+  link.setAttribute("aria-expanded", "false");
+  link.insertAdjacentHTML("afterend", `<nav class="subnav" data-group="${g.id}" aria-label="${escH(g.label)} pages" hidden>${g.tabs.map(t => {
+    const m = t.split("/")[0], badge = seen.has(m) ? "" : `<span class="nb" data-badge="${m}" hidden></span>`; seen.add(m);
+    return `<a href="#${t}">${escH(TAB[t] || t)}${badge}</a>`; }).join("")}</nav>`);
+}
 const mods = [...document.querySelectorAll(".module")];
 const names = mods.map(m => m.dataset.mod);
 let current = null;
@@ -433,41 +475,52 @@ let current = null;
 function show() {
   let want = "";
   try { want = decodeURIComponent(location.hash.slice(1)); } catch {}
-  const name = names.includes(want) ? want : "overview";
-  if (name === current) return;
-  const first = current === null; current = name;
+  const id = ALL_TABS.includes(want) ? want : ALL_TABS.includes(want.split("/")[0]) ? want.split("/")[0] : "overview";
+  if (id === current) return;
+  const first = current === null, prevMod = current ? current.split("/")[0] : null; current = id;
+  const name = id.split("/")[0], view = id.includes("/") ? id.split("/")[1] : "main";
   const apply = () => {
     mods.forEach(m => m.hidden = m.dataset.mod !== name);
-    const g = groupOf(name), grouped = g.mods.length > 1;
-    lastTab[g.id] = name;
+    document.querySelectorAll(`.module[data-mod="${name}"] > [data-v]`).forEach(sec => { sec.hidden = !sec.dataset.v.split(" ").includes(view); });
+    const g = groupOf(name), grouped = g.tabs.length > 1;
+    lastTab[g.id] = id;
     try { sessionStorage.setItem("nc_last_tab", JSON.stringify(lastTab)); } catch {}
     document.querySelectorAll("#modnav a[data-group], #navMoreSheet a[data-group]").forEach(a => {
       const gg = GROUPS.find(x => x.id === a.dataset.group);
-      if (gg) a.setAttribute("href", "#" + (lastTab[gg.id] || gg.mods[0]));  // a group opens on the tab you used last
+      if (gg) a.setAttribute("href", "#" + (gg.tabs.includes(lastTab[gg.id]) ? lastTab[gg.id] : gg.tabs[0]));  // a group opens on the tab you used last
       if (a.dataset.group === g.id) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
+    document.querySelectorAll(".subnav").forEach(n => { n.hidden = n.dataset.group !== g.id;
+      n.previousElementSibling?.setAttribute("aria-expanded", String(n.dataset.group === g.id));
+      n.querySelectorAll("a").forEach(a => { if (a.getAttribute("href") === "#" + id) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }); });
     moreBtn?.classList.toggle("is-current", !!document.querySelector(`#modnav a[data-more][data-group="${g.id}"]`));
     const head = document.getElementById("grpHead");
     if (head) {
       head.hidden = !grouped;
       document.body.toggleAttribute("data-grouped", grouped);
       if (grouped) {
-        document.getElementById("grpTitle").textContent = g.label;
+        const gt = document.getElementById("grpTitle"), crumb = document.createElement("span");
+        crumb.className = "grp-crumb"; crumb.textContent = TAB[id] || id;  // shown when the sidebar lists the pages (wide screens)
+        gt.replaceChildren(g.label, crumb);
         document.getElementById("grpSub").textContent = g.sub || "";
-        const tabs = document.getElementById("grpTabs");
+        const tabs = document.getElementById("grpTabs"), seen = new Set();
         tabs.setAttribute("aria-label", `${g.label} sections`);
-        tabs.innerHTML = g.mods.map(m => `<a href="#${m}"${m === name ? ' aria-current="page"' : ""}>${escH(TAB[m] || m)}<span class="nb" data-badge="${m}" hidden></span></a>`).join("");
+        tabs.innerHTML = g.tabs.map(t => { const m = t.split("/")[0], badge = seen.has(m) ? "" : `<span class="nb" data-badge="${m}" hidden></span>`; seen.add(m);
+          return `<a href="#${t}"${t === id ? ' aria-current="page"' : ""}>${escH(TAB[t] || t)}${badge}</a>`; }).join("");
         paintBadges();
+        const cur = tabs.querySelector('[aria-current="page"]');  // a long tab strip (phone): keep the active tab in view
+        if (cur && tabs.scrollWidth > tabs.clientWidth) tabs.scrollLeft += cur.getBoundingClientRect().left - tabs.getBoundingClientRect().left - (tabs.clientWidth - cur.offsetWidth) / 2;
       }
     }
-    const label = grouped ? `${TAB[name] || name} · ${g.label}` : g.label;
+    const label = grouped ? `${TAB[id] || id} · ${g.label}` : g.label;
     baseTitle = name === "overview" ? "NetCheck" : `${label} · NetCheck`;
     applyStatus();
     if (!first) window.scrollTo(0, 0);
     const strip = document.querySelector("#modnav"), link = strip?.querySelector(`a[data-group="${g.id}"]`);
     if (link && strip.scrollWidth > strip.clientWidth)  // phone width: keep the active tab visible in the strip
       strip.scrollLeft += link.getBoundingClientRect().left - strip.getBoundingClientRect().left - (strip.clientWidth - link.offsetWidth) / 2;
-    window.dispatchEvent(new CustomEvent("nc:show", {detail: name}));
+    if (name !== prevMod) window.dispatchEvent(new CustomEvent("nc:show", {detail: name}));  // the page's data loads when the page opens, not per tab
+    window.dispatchEvent(new CustomEvent("nc:view", {detail: {mod: name, view}}));
   };
   const focusHeading = () => {
     if (first) return;
@@ -486,6 +539,11 @@ function show() {
   apply();
   focusHeading();
 }
+
+// the page title takes focus after every navigation (so a screen reader announces it); draw its ring only for keyboard users
+const setInput = m => { if (document.documentElement.dataset.input !== m) document.documentElement.dataset.input = m; };
+addEventListener("pointerdown", () => setInput("pointer"), true);
+addEventListener("keydown", e => { if (e.key === "Tab" || e.key.startsWith("Arrow")) setInput("key"); }, true);
 
 // the sidebar sticks just below the header, whose height changes when it wraps
 // defer via rAF and guard on real height change to avoid ResizeObserver loop notifications

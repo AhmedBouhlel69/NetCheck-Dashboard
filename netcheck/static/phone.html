@@ -10,14 +10,16 @@
 :root {
   color-scheme: light dark;
   --bg: #f5f5f2; --surface: #ffffff; --surface-2: #f0efe9; --line: #e3e2dc;
-  --text: #121211; --text-2: #52514c; --muted: #75746e; --track: #e6e5de;
-  --down: #2370d1; --up: #df5d28; --good: #158f34; --warning: #d48c06; --serious: #d95d32; --critical: #cc3131; --accent: #2370d1;
+  --text: #121211; --text-2: #52514c; --muted: #66655f; --track: #e6e5de;
+  --down: #2370d1; --up: #df5d28; --good: #158f34; --warning: #d48c06; --serious: #d95d32; --critical: #cc3131; --accent: #1f66c4;
+  --good-text: #0f7a2a; --warning-text: #8f5d00;  /* status colours as text: the fill values above fail 4.5:1 on white */
   accent-color: var(--accent);
 }
 @media (prefers-color-scheme: dark) {
   :root { --bg: #101110; --surface: #181918; --surface-2: #222321; --line: #2c2d2a;
-    --text: #f2f1ed; --text-2: #b9b8af; --muted: #8b8a82; --track: #2b2c28; --down: #4c96f2; --up: #ef7746;
-    --good: #2fc45a; --warning: #f4b732; --serious: #f0865c; --critical: #ee5555; --accent: #4c96f2; }
+    --text: #f2f1ed; --text-2: #b9b8af; --muted: #9a9990; --track: #2b2c28; --down: #4c96f2; --up: #ef7746;
+    --good: #2fc45a; --warning: #f4b732; --serious: #f0865c; --critical: #ee5555; --accent: #4c96f2;
+    --good-text: #2fc45a; --warning-text: #f4b732; }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, "Segoe UI", -apple-system, sans-serif;
@@ -40,7 +42,7 @@ header .sub { margin-left: auto; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .leg { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
 .leg .t { font-size: 13px; font-weight: 600; }
-.g-excellent, .g-good { color: var(--good); } .g-fair { color: var(--warning); } .g-poor { color: var(--critical); }
+.g-excellent, .g-good { color: var(--good-text); } .g-fair { color: var(--warning-text); } .g-poor { color: var(--critical); }
 .chip { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); }
 button { font: inherit; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }

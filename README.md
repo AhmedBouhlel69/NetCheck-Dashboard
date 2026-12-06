@@ -30,7 +30,7 @@ Needs `ping` (iputils) and `ip` (iproute2); desktop notifications need `notify-s
 - **Audit PDF** uses Chrome, Chromium or Edge if one is installed.
 
 ## Pages
-The sidebar has six groups plus Settings and Help (on a phone: a bottom bar with Home, Internet, Devices, Traffic and *More*). Every page keeps its own address, so the back button and bookmarks work (for example http://127.0.0.1:8765/#reliability), and a group opens on the tab you used last.
+The sidebar has six groups plus Settings and Help (on a phone: a bottom bar with Home, Internet, Devices, Traffic and *More*). Every page keeps its own address, so the back button and bookmarks work (for example http://127.0.0.1:8765/#reliability), and a group opens on the tab you used last. Busy pages are split into tabs with their own addresses (for example `#insights/lag`, `#traffic/breakdown`, `#reliability/speed`): Internet, Devices, Traffic, Router, Reports, Help and Settings each show one focused set of cards at a time.
 - **Home**: the status in one plain sentence ("Internet works, but it's jumpy right now") with ping, jitter, loss and the Wi-Fi hop, and a health ring made of four parts (Internet, Wi-Fi, mobile signal, router). Below it:
   - what needs attention (an outage, PC crashes this week, packet loss above the audit target, unexpected router restarts, a data plan that won't last)
   - today's data, devices online, 24-h uptime and ad blocking
@@ -38,7 +38,7 @@ The sidebar has six groups plus Settings and Help (on a phone: a bottom bar with
   - last week's audit grade, router health, the billing period and the latest alert
   - quick actions
   It loads from one request (`/api/home`); the slow parts are cached on the server.
-- **Internet** (tabs): **Connection** (check, speed test, router login), **Mobile signal** (the 5G NSA link, placement mode), **Reliability** (uptime, outages, speed tests, stability, alerts), **Optimize** (analyze and one-click fixes).
+- **Internet** (tabs): **Connection** (check, the last 24 hours of ping and loss, data used this month), **Speed test** (a live dial fed by the real byte counter; download, upload, ping, jitter and how much the line lags while it is busy, with every earlier test), **Router login**, **Mobile signal** and **Signal history** (the 5G NSA link, placement mode), **Outages & alerts**, **Stability**, **Optimize** (analyze and one-click fixes).
 - **Devices**: every device on the Wi-Fi, its data use, what it talks to, and control over its internet.
 - **Traffic**: where the traffic goes. Top devices by speed and top apps by number of devices right now; a flow from categories to apps to devices; day-by-day bars by category; tables by category, device and app with the change vs the period before; apps a device used for the first time. Today, 7 or 30 days.
 - **Router**: the router's health score (with the reason for each factor), ad & malware blocking, its radios (band, Wi-Fi standard, channel width, live traffic per band), 30-day memory / load / response charts and every restart with its cause.

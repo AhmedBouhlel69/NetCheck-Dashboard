@@ -161,8 +161,6 @@ document.querySelectorAll("#tfRange [data-days]").forEach(b => {
 });
 function open() { loadPeriod(); loadLive(); }
 addEventListener("nc:show", e => { if (e.detail === "traffic") open(); });
-if (location.hash === "#traffic") open();
-let lastW = 0, rt;
-new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w === lastW) return; lastW = w;
-  clearTimeout(rt); rt = setTimeout(() => { if (R) { renderFlow(); renderDaily(); } }, 120); }).observe($("#tfCard"));
+if (/^#traffic(\/|$)/.test(location.hash)) open();
+NC.onWidth(document.querySelectorAll('.module[data-mod="traffic"] > [data-v]'), () => { if (R) { renderFlow(); renderDaily(); } });
 })();

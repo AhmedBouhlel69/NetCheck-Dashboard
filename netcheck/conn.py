@@ -111,64 +111,150 @@ def _checks(r: dict) -> list[dict]:
 
 # ---------- speed test (Cloudflare) ----------
 _speed_lock = threading.Lock()
+SPEED_HOST = "https://speed.cloudflare.com"
+# what the running test is doing right now, for the page's live gauge (GET /api/speedtest/progress): the page turns the
+# byte counter into a rate by comparing two polls
+SPEED = {"phase": "idle", "bytes": 0, "t0": 0.0, "run": 0, "ping_ms": None}
+
+
+def speed_progress() -> dict:
+    return dict(SPEED, now=time.perf_counter())
+
+
+def _set_phase(phase: str):
+    SPEED.update(phase=phase, bytes=0, t0=time.perf_counter())
+
+
+def _latency_samples(session, n: int, gap: float, stop: threading.Event | None = None) -> list[float]:
+    """Round trips (ms) of tiny requests on one kept-alive connection; the first one pays the TLS handshake and is dropped."""
+    out = []
+    for i in range(n + 1):
+        if stop is not None and stop.is_set():
+            break
+        t = time.perf_counter()
+        try:
+            session.get(f"{SPEED_HOST}/__down?bytes=0", timeout=5)
+        except requests.RequestException:
+            continue
+        out.append((time.perf_counter() - t) * 1000)
+        time.sleep(gap)
+    return out[1:]
+
+
+def _ping() -> dict:
+    sess = requests.Session()
+    try:
+        t = _latency_samples(sess, 8, 0.08)
+    finally:
+        sess.close()
+    if not t:
+        return {}
+    d = [abs(a - b) for a, b in zip(t, t[1:])]
+    return {"ms": round(statistics.median(t), 1), "jitter": round(statistics.mean(d), 1) if d else 0.0}
+
+
+class _Loaded:
+    """Latency measured while a transfer fills the line (bufferbloat): a side thread pings every 250 ms until stopped."""
+
+    def __init__(self):
+        self.stop, self.samples = threading.Event(), []
+        self.t = threading.Thread(target=self._run, daemon=True)
+
+    def _run(self):
+        sess = requests.Session()
+        try:
+            while not self.stop.is_set():
+                self.samples += _latency_samples(sess, 1, 0.2, self.stop)
+        finally:
+            sess.close()
+
+    def __enter__(self):
+        self.t.start()
+        return self
+
+    def __exit__(self, *a):
+        self.stop.set()
+        self.t.join(3)
+
+    @property
+    def ms(self):
+        return round(statistics.median(self.samples), 1) if self.samples else None
 
 
 def speed_test(max_mb_down: int = 40, max_mb_up: int = 10, seconds: float = 8.0) -> dict:
-    """Parallel download/upload against speed.cloudflare.com. Stops at the time OR data cap."""
+    """Latency, then parallel download and upload against speed.cloudflare.com (each stops at the time OR the data cap),
+    with latency measured again under each load."""
     if not _speed_lock.acquire(blocking=False):
         return {"error": "A speed test is already running"}
     try:
-        return {"download": _down(max_mb_down * 1_000_000, seconds),
-                "upload": _up(max_mb_up * 1_000_000, seconds), "at": time.time()}
+        SPEED["run"] += 1
+        _set_phase("ping")
+        ping = _ping()
+        SPEED["ping_ms"] = ping.get("ms")
+        _set_phase("download")
+        with _Loaded() as ld:
+            down = _down(max_mb_down * 1_000_000, seconds)
+        _set_phase("upload")
+        with _Loaded() as lu:
+            up = _up(max_mb_up * 1_000_000, seconds)
+        return {"download": down, "upload": up, "ping": ping, "loaded": {"down_ms": ld.ms, "up_ms": lu.ms}, "at": time.time()}
     finally:
+        SPEED["phase"] = "idle"
         _speed_lock.release()
 
 
-def _down(cap: int, seconds: float) -> dict:
+def _transfer(cap: int, seconds: float, step) -> dict:
+    """Run `step(stop, add)` in 4 threads until the data cap or the time limit; `add(n)` counts bytes and may end the test."""
     total, stop, lock = [0], threading.Event(), threading.Lock()
     t0 = time.perf_counter()
 
-    def worker():
-        while not stop.is_set():
-            try:
-                with requests.get("https://speed.cloudflare.com/__down?bytes=25000000",
-                                  stream=True, timeout=10) as r:
-                    for chunk in r.iter_content(65536):
-                        with lock:
-                            total[0] += len(chunk)
-                            if total[0] >= cap or time.perf_counter() - t0 > seconds:
-                                stop.set()
-                        if stop.is_set():
-                            return
-            except requests.RequestException:
-                return
+    def add(n):
+        with lock:
+            total[0] += n
+            SPEED["bytes"] = total[0]
+            if total[0] >= cap or time.perf_counter() - t0 > seconds:
+                stop.set()
 
-    ts = [threading.Thread(target=worker, daemon=True) for _ in range(4)]
+    ts = [threading.Thread(target=step, args=(stop, add), daemon=True) for _ in range(4)]
     for t in ts:
         t.start()
     for t in ts:
         t.join(seconds + 12)
     el = time.perf_counter() - t0
-    return {"mbps": round(total[0] * 8 / el / 1e6, 2), "bytes": total[0], "seconds": round(el, 1)}
+    return {"mbps": round(total[0] * 8 / el / 1e6, 2) if el else 0, "bytes": total[0], "seconds": round(el, 1)}
+
+
+def _down(cap: int, seconds: float) -> dict:
+    def worker(stop, add):
+        while not stop.is_set():
+            try:
+                with requests.get(f"{SPEED_HOST}/__down?bytes=25000000", stream=True, timeout=10) as r:
+                    for chunk in r.iter_content(65536):
+                        add(len(chunk))
+                        if stop.is_set():
+                            return
+            except requests.RequestException:
+                return
+    return _transfer(cap, seconds, worker)
 
 
 def _up(cap: int, seconds: float) -> dict:
-    total, t0 = 0, time.perf_counter()
-    sess = requests.Session()
-    try:
-        while total < cap and time.perf_counter() - t0 < seconds:
-            size = min(2_000_000, max(65536, cap - total))
-            try:
-                r = sess.post("https://speed.cloudflare.com/__up", data=b"0" * size, timeout=15)
+    blob = b"0" * 400_000
+
+    def worker(stop, add):
+        sess = requests.Session()
+        try:
+            while not stop.is_set():
+                try:
+                    r = sess.post(f"{SPEED_HOST}/__up", data=blob, timeout=15)
+                except requests.RequestException:
+                    return
                 if not r.ok:
-                    break
-                total += size
-            except requests.RequestException:
-                break
-    finally:
-        sess.close()
-    el = time.perf_counter() - t0
-    return {"mbps": round(total * 8 / el / 1e6, 2) if el else 0, "bytes": total, "seconds": round(el, 1)}
+                    return
+                add(len(blob))
+        finally:
+            sess.close()
+    return _transfer(cap, seconds, worker)
 
 
 # ---------- this PC's own traffic ----------

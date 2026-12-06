@@ -64,7 +64,7 @@ window.XAI = {
     "5G paired": ["#mobile", "Placement mode: a better spot can keep the 5G leg paired"],
     "Network traffic": ["#optimize", "Optimize: cap uploads and big downloads so traffic doesn't fill the line"],
     "Wi-Fi hop to router": ["#optimize", "Optimize: Wi-Fi band and signal, or move closer to the router"],
-    "Time of day": ["#insights", "Some hours are busier on the cell: see Best time to game or call"],
+    "Time of day": ["#insights/usage", "Some hours are busier on the cell: see Best time to game or call"],
     "Devices online": ["#devices", "Devices: see which ones are active"]},
   // signed contributions in ms, as diverging bars: "5G signal (SINR) · 3 dB · +8 ms"
   msBars(parts) {

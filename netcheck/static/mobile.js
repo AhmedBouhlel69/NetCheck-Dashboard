@@ -41,7 +41,7 @@ function renderNow() {
   const r = D?.now;
   if (!r) {
     $("#mobNow").innerHTML = `<p class="sub" style="margin:0">${liveState?.router?.logged_in ? (D?.error ? `Couldn't read the radio status: ${esc(D.error)}` : "Waiting for the first reading…")
-      : `Log in to the router (<a href="#connection">Connection</a> page) to see the 4G/5G signal.`}</p>`;
+      : `Log in to the router (<a href="#connection/router">Router login</a>) to see the 4G/5G signal.`}</p>`;
     return;
   }
   const st = D.stats || {};
@@ -104,7 +104,7 @@ function radioShap() {  // the latency drivers model's view (Insights): how much
   if (!dr.shares.some(s => RADIO.includes(s.f))) return `<p class="sub" style="margin:8px 0 0">The latency model has no radio inputs yet (it needs radio readings for at least 20% of samples).</p>`;
   return `<p class="xline" style="margin:10px 0 0">Model view ${XAI.tag()}: the radio (5G pairing and 4G/5G SINR) accounts for <b>${XAI.pct(share)}</b> of what moves your latency`
     + (now.length ? `, and right now it ${nowMs >= 0 ? "adds" : "removes"} about <b>${Math.abs(nowMs).toFixed(0)} ms</b>` : "") +
-    `. <a href="#insights">What's behind your lag</a></p>`;
+    `. <a href="#insights/lag">What's behind your lag</a></p>`;
 }
 
 function renderCompare() {
@@ -213,9 +213,7 @@ async function load() {
   try { D = await api("/api/radio"); renderNow(); renderChart(); renderCompare(); renderEvents(); NC.publish("radio", D); }
   catch (e) { $("#mobMeta").textContent = "couldn't load: " + e.message; }
 }
-let lastW = 0, rt;
-new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w === lastW) return; lastW = w;
-  clearTimeout(rt); rt = setTimeout(renderChart, 120); }).observe($("#mobCard"));
+NC.onWidth(document.querySelectorAll('.module[data-mod="mobile"] > [data-v]'), renderChart);
 load();
 addEventListener("nc:show", e => { if (e.detail === "mobile") load(); });
 setTimeout(load, 8000);

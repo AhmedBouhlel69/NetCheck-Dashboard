@@ -11,7 +11,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "
 const get = url => fetch(url).then(r => r.ok ? r.json() : Promise.reject(new Error(r.statusText)));
 const post = (url, body) => fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)})
   .then(r => r.ok ? r.json() : r.json().then(j => Promise.reject(new Error(j.detail || r.statusText))));
-const page = () => location.hash.slice(1) || "overview";
+const page = () => location.hash.slice(1).split("/")[0] || "overview";  // "#insights/lag" is the insights page
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const sheet = () => matchMedia("(max-width: 600px)").matches;
 const ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 12v-2M12 12V8M16 12v-3"/></svg>`;
@@ -321,7 +321,7 @@ function hideList() { list.hidden = true; list.innerHTML = ""; sel = -1; }
 const FIGS = [["ov-net", "#ovNet"], ["ov-sig", "#ovSig"], ["ov-up", "#ovUp"], ["ov-data", "#ovData"], ["ov-dev", "#ovDev"], ["ov-opt", "#ovOpt"],
   ["ov-alerts", "#ovAlerts"], ["conn-check", "#vWhy"], ["conn-router", "#routerBody"], ["mob-now", "#mobNow"], ["mob-sinr", "#mobChart"],
   ["mob-compare", "#mobCompare"], ["mob-events", "#mobEvents"], ["dev-table", "#devTbl"], ["rel-uptime", "#relTiles"], ["rel-outages", "#relInc"],
-  ["rel-speed", "#relSpeed"], ["rel-router", "#rhChart"], ["rel-alerts", "#relAlerts"], ["ins-tiles", "#insTiles"], ["ins-forecast", "#fcChart"],
+  ["rel-speed", "#stChart"], ["rel-router", "#rhChart"], ["rel-alerts", "#relAlerts"], ["ins-tiles", "#insTiles"], ["ins-forecast", "#fcChart"],
   ["ins-fcwhy", "#fcWhy"], ["ins-drivers", "#drivers"], ["ins-latency", "#latChart"], ["ins-throughput", "#tpChart"], ["ins-heatmap", "#heatmap"],
   ["ins-hours", "#hourChart"], ["ins-scatter", "#scatter"], ["ins-share", "#share"], ["ins-anoms", "#anoms"], ["ins-andrivers", "#anDrivers"],
   ["ins-clusters", "#clusters"], ["ins-models", "#models"], ["opt", "#optBody"]];

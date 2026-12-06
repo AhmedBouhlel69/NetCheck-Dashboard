@@ -380,8 +380,6 @@ $("#planForm").onsubmit = async e => {
   } catch (err) { NC.toast("Couldn't save data plan: " + err.message, {tone: "error"}); }
 };
 // redraw at the real width whenever the section's size changes (window resize, panel open/close)
-let rt, lastW = 0;
-new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w === lastW) return; lastW = w;
-  clearTimeout(rt); rt = setTimeout(render, 120); }).observe($("#insCard"));
+NC.onWidth(document.querySelectorAll('.module[data-mod="insights"] > [data-v]'), render);
 load(false); setTimeout(() => load(false), 15000); setInterval(() => load(false), 60000);
 })();

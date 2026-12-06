@@ -54,6 +54,11 @@ class History:
             for col in self.HEALTH_EXTRA:
                 if col not in have:
                     self.db.execute(f"ALTER TABLE router_health ADD COLUMN {col} REAL")
+            # speed tests gained latency, jitter and latency under load (2026-12-07)
+            have = {r[1] for r in self.db.execute("PRAGMA table_info(speedtests)")}
+            for col in ("ping_ms", "jitter_ms", "load_down_ms", "load_up_ms"):
+                if col not in have:
+                    self.db.execute(f"ALTER TABLE speedtests ADD COLUMN {col} REAL")
             # an incident still open when NetCheck stopped ends at the last sample taken before the stop
             for iid, start in self.db.execute("SELECT id, start FROM incidents WHERE end IS NULL").fetchall():
                 last = self.db.execute("SELECT MAX(ts) FROM quality WHERE ts >= ?", (start,)).fetchone()[0]
@@ -186,16 +191,19 @@ class History:
     # ---- speed tests ----
     def add_speed(self, res: dict, auto: bool):
         with self.lock:
-            self.db.execute("INSERT OR REPLACE INTO speedtests VALUES (?,?,?,?,?,?)",
+            ping, ld = res.get("ping") or {}, res.get("loaded") or {}
+            self.db.execute("INSERT OR REPLACE INTO speedtests (ts, down_mbps, up_mbps, bytes, auto, rtt, ping_ms, jitter_ms, load_down_ms, load_up_ms) "
+                            "VALUES (?,?,?,?,?,?,?,?,?,?)",
                             (res["at"], res["download"]["mbps"], res["upload"]["mbps"],
-                             res["download"]["bytes"] + res["upload"]["bytes"], int(auto), self.last_rtt))
+                             res["download"]["bytes"] + res["upload"]["bytes"], int(auto), self.last_rtt,
+                             ping.get("ms"), ping.get("jitter"), ld.get("down_ms"), ld.get("up_ms")))
             self.db.commit()
 
     def speeds(self, limit: int = 50, include_radio: bool = True) -> list[dict]:
         with self.lock:
-            rows = self.db.execute("SELECT ts, down_mbps, up_mbps, bytes, auto, rtt FROM speedtests ORDER BY ts DESC LIMIT ?",
-                                   (limit,)).fetchall()
-        out = [dict(zip(("at", "down_mbps", "up_mbps", "bytes", "auto", "rtt"), r)) for r in rows]
+            rows = self.db.execute("SELECT ts, down_mbps, up_mbps, bytes, auto, rtt, ping_ms, jitter_ms, load_down_ms, load_up_ms "
+                                   "FROM speedtests ORDER BY ts DESC LIMIT ?", (limit,)).fetchall()
+        out = [dict(zip(("at", "down_mbps", "up_mbps", "bytes", "auto", "rtt", "ping_ms", "jitter_ms", "load_down_ms", "load_up_ms"), r)) for r in rows]
         if include_radio:
             for s in out:
                 s["radio"] = self.radio_near(s["at"])

@@ -11,7 +11,7 @@ let O = null, F = null, loaded = false;
 function renderHealth() {
   const H = O.health || {}, S = O.system || {}, el = $("#rtHealth");
   if (!O.logged_in && !S.uptime_s) {
-    el.innerHTML = `<p class="sub">Log in to the router on the <a href="#connection">Connection</a> page to see its health.</p>`;
+    el.innerHTML = `<p class="sub">Log in to the router on the <a href="#connection/router">Router login</a> tab to see its health.</p>`;
     return;
   }
   const [dot, word] = LV[H.level] || ["", "–"];
@@ -148,10 +148,8 @@ async function load() {
   if (!$('.module[data-mod="router"]').hidden) load.t = setTimeout(load, 15000);
 }
 addEventListener("nc:show", e => { if (e.detail === "router") load(); });
-if (location.hash === "#router") load();
-let lastW = 0, rt;
-new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w === lastW) return; lastW = w;
-  clearTimeout(rt); rt = setTimeout(renderTrends, 120); }).observe($("#rtTrendCard"));
+if (/^#router(\/|$)/.test(location.hash)) load();
+NC.onWidth(document.querySelectorAll('.module[data-mod="router"] > [data-v]'), renderTrends);
 // a light background refresh so the sidebar badge stays current without opening the page
 setTimeout(async function bg() { if ($('.module[data-mod="router"]').hidden) { try { O = await api("/api/router/overview"); renderHealth(); } catch {} }
   setTimeout(bg, 300000); }, 8000);

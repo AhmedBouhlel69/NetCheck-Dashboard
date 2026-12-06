@@ -18,7 +18,7 @@
   --line-2-l: #d2d0c8; --line-2-d: #3c3d38;
   --text-l: #121211; --text-d: #f2f1ed;
   --text-2-l: #52514c; --text-2-d: #b9b8af;
-  --muted-l: #75746e; --muted-d: #8b8a82;
+  --muted-l: #66655f; --muted-d: #9a9990;
   --down-l: #2370d1; --down-d: #4c96f2;
   --up-l: #df5d28; --up-d: #ef7746;
   --track-l: #e6e5de; --track-d: #2b2c28;
@@ -26,7 +26,10 @@
   --warning-l: #d48c06; --warning-d: #f4b732;
   --serious-l: #d95d32; --serious-d: #f0865c;
   --critical-l: #cc3131; --critical-d: #ee5555;
-  --accent-l: #2370d1; --accent-d: #4c96f2;
+  /* status colours as TEXT: the light values above are tuned for dots and fills (amber is 2.8:1 on white); these reach 4.5:1 */
+  --good-text-l: #0f7a2a; --good-text-d: #2fc45a;
+  --warning-text-l: #8f5d00; --warning-text-d: #f4b732;
+  --accent-l: #1f66c4; --accent-d: #4c96f2;
   --sb-thumb-l: #75736b; --sb-thumb-d: #797870;
   --sb-track-l: #ecebe5; --sb-track-d: #1c1d1b;
   --shadow-card-l: 0 1px 2px rgb(16 17 16 / .04), 0 4px 12px -4px rgb(16 17 16 / .05);
@@ -41,6 +44,7 @@
   --down: var(--down-l); --up: var(--up-l); --track: var(--track-l);
   --good: var(--good-l); --warning: var(--warning-l); --serious: var(--serious-l); --critical: var(--critical-l);
   --accent: var(--accent-l);
+  --good-text: var(--good-text-l); --warning-text: var(--warning-text-l);
   --sb-thumb: var(--sb-thumb-l); --sb-track: var(--sb-track-l);
   --shadow-card: var(--shadow-card-l); --shadow-hover: var(--shadow-hover-l);
 
@@ -56,6 +60,7 @@
     --down: var(--down-d); --up: var(--up-d); --track: var(--track-d);
     --good: var(--good-d); --warning: var(--warning-d); --serious: var(--serious-d); --critical: var(--critical-d);
     --accent: var(--accent-d);
+    --good-text: var(--good-text-d); --warning-text: var(--warning-text-d);
     --sb-thumb: var(--sb-thumb-d); --sb-track: var(--sb-track-d);
     --shadow-card: var(--shadow-card-d); --shadow-hover: var(--shadow-hover-d);
   }
@@ -87,6 +92,8 @@
     --serious: light-dark(var(--serious-l), var(--serious-d));
     --critical: light-dark(var(--critical-l), var(--critical-d));
     --accent: light-dark(var(--accent-l), var(--accent-d));
+    --good-text: light-dark(var(--good-text-l), var(--good-text-d));
+    --warning-text: light-dark(var(--warning-text-l), var(--warning-text-d));
     --sb-thumb: light-dark(var(--sb-thumb-l), var(--sb-thumb-d));
     --sb-track: light-dark(var(--sb-track-l), var(--sb-track-d));
   }
@@ -99,6 +106,7 @@
     --down: var(--down-d); --up: var(--up-d); --track: var(--track-d);
     --good: var(--good-d); --warning: var(--warning-d); --serious: var(--serious-d); --critical: var(--critical-d);
     --accent: var(--accent-d); --sb-thumb: var(--sb-thumb-d); --sb-track: var(--sb-track-d);
+    --good-text: var(--good-text-d); --warning-text: var(--warning-text-d);
   }
   :root:has(> head > meta[name="color-scheme"][content="light"]) {
     --bg: var(--bg-l); --surface: var(--surface-l); --surface-2: var(--surface-2-l); --surface-3: var(--surface-3-l);
@@ -107,6 +115,7 @@
     --down: var(--down-l); --up: var(--up-l); --track: var(--track-l);
     --good: var(--good-l); --warning: var(--warning-l); --serious: var(--serious-l); --critical: var(--critical-l);
     --accent: var(--accent-l); --sb-thumb: var(--sb-thumb-l); --sb-track: var(--sb-track-l);
+    --good-text: var(--good-text-l); --warning-text: var(--warning-text-l);
   }
 }
 /* Scrollbar styling + legacy WebKit fallback */
@@ -128,7 +137,8 @@
   box-shadow: 0 8px 24px rgb(0 0 0 / .3); }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.48 system-ui, "Segoe UI", -apple-system, sans-serif;
-  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; text-wrap: pretty; }
+h1, h2, h3, .hm-title { text-wrap: balance; }
 header { display: flex; align-items: center; gap: 12px 18px; padding: 11px 24px;
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   -webkit-backdrop-filter: blur(12px) saturate(1.15); backdrop-filter: blur(12px) saturate(1.15);
@@ -146,7 +156,7 @@ header h1 { font-size: 16.5px; margin: 0; font-weight: 700; letter-spacing: -.01
 .hdr-status .dot { width: 7px; height: 7px; }
 .livebar { display: flex; gap: 10px 18px; margin-left: auto; flex-wrap: wrap; align-items: center; }
 .live-item { display: grid; gap: 1px; }
-.livebar .k { color: var(--muted); font-size: 11.5px; display: inline-flex; align-items: center; gap: 3px; }
+.livebar .k { color: var(--muted); font-size: 12px; display: inline-flex; align-items: center; gap: 3px; }
 .livebar .v { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 13px; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .rate-d { color: var(--down); font-weight: 700; margin-right: 1px; }
 .rate-u { color: var(--up); font-weight: 700; margin-right: 1px; }
@@ -155,7 +165,7 @@ a { color: var(--accent); text-underline-offset: 2px; }
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
 /* ---- layout: sidebar of modules + one module page at a time ---- */
-.shell { display: grid; grid-template-columns: 224px minmax(0, 1fr); max-width: 1520px; margin: 0 auto; }
+.shell { display: grid; grid-template-columns: 236px minmax(0, 1fr); }  /* the page uses the whole window */
 .modnav { position: sticky; top: var(--hdr-h, 58px); align-self: start; height: calc(100vh - var(--hdr-h, 58px));
   display: flex; flex-direction: column; gap: 3px; padding: 18px 10px 20px 16px; overflow-y: auto; }
 .modnav a { display: flex; align-items: center; gap: 10px; padding: 8px 11px; border-radius: 9px; color: var(--text-2);
@@ -166,6 +176,21 @@ a { color: var(--accent); text-underline-offset: 2px; }
   box-shadow: inset 0 0 0 1px var(--line), var(--shadow-card); }
 .modnav a[aria-current="page"] .ni { color: var(--accent); }
 .modnav .sep { flex: 1; min-height: 16px; }
+/* the open group's pages, listed under it (wide screens only; narrower windows keep the tab strip) */
+.subnav { display: grid; gap: 1px; margin: 1px 0 8px 22px; padding-left: 10px; border-left: 1px solid var(--line); }
+.subnav[hidden] { display: none; }
+.modnav .subnav a { padding: 6px 10px; min-block-size: 32px; font-size: 13px; border-radius: 8px; font-weight: 500; color: var(--text-2); gap: 8px; }
+.modnav .subnav a:hover { background: var(--surface-2); color: var(--text); }
+.modnav .subnav a[aria-current="page"] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); }
+.subnav .nb { margin-left: auto; }
+.grp-crumb { display: none; }
+.grp-crumb::before { content: "›"; margin: 0 .5em; color: var(--muted); font-weight: 400; }
+@media (min-width: 1201px) {
+  .grp-head .grp-tabs { display: none; }  /* the sidebar lists the pages */
+  .grp-crumb { display: inline; }
+  .grp-head { margin-bottom: 4px; }
+}
+@media (max-width: 1200px) { .subnav { display: none !important; } }
 .ni { display: grid; place-items: center; flex: none; }
 .ni svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .nb { margin-left: auto; font-size: 11px; font-weight: 600; line-height: 18px; min-width: 18px; padding: 0 6px; border-radius: 9px;
@@ -183,10 +208,12 @@ main { padding: 20px 24px 92px 12px; min-width: 0; view-transition-name: nc-main
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 .module { display: grid; gap: 18px; grid-template-columns: repeat(12, minmax(0, 1fr)); }
-.module[hidden] { display: none; }
+.module[hidden], [data-v][hidden] { display: none !important; }
+.is-empty { display: none !important; }  /* a module shows only its active view's sections (nav.js) */
 .mod-head { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 4px 14px; flex-wrap: wrap; margin-bottom: -2px; }
 .mod-title { font-size: 22px; font-weight: 700; letter-spacing: -.02em; margin: 0; border-radius: 4px; }
 .mod-title:focus:not(:focus-visible) { outline: none; }
+html[data-input="pointer"] :is(.mod-title, .grp-title):focus { outline: none; }
 @media (min-width: 901px) and (max-width: 1200px) {  /* mid-size windows: icon rail, labels as tooltips */
   .shell { grid-template-columns: 64px minmax(0, 1fr); }
   .modnav { padding: 16px 8px; align-items: center; }
@@ -202,7 +229,7 @@ main { padding: 20px 24px 92px 12px; min-width: 0; view-transition-name: nc-main
     overflow: visible; -webkit-mask-image: none !important; mask-image: none !important;
     border-top: 1px solid var(--line); border-bottom: 0 !important; background: color-mix(in srgb, var(--surface) 96%, transparent); }
   .modnav a[data-more], .modnav .sep { display: none !important; }
-  .modnav a, .nav-more-btn { position: relative; flex-direction: column; gap: 3px; padding: 6px 2px !important; min-block-size: 50px; font-size: 11px !important;
+  .modnav a, .nav-more-btn { position: relative; flex-direction: column; gap: 3px; padding: 6px 2px !important; min-block-size: 50px; font-size: 12px !important;
     justify-content: center; align-items: center; border-radius: 10px; box-shadow: none !important; background: none !important; }
   .modnav .nav-more-btn { display: flex; border: 0; color: var(--text-2); font: inherit; cursor: pointer; }
   .modnav a[aria-current="page"], .nav-more-btn.is-current { color: var(--text); }
@@ -212,15 +239,17 @@ main { padding: 20px 24px 92px 12px; min-width: 0; view-transition-name: nc-main
   .modnav .nb.dot-only { top: 6px; right: calc(50% - 14px); }
   .nav-more-sheet:not([hidden]) { display: grid; position: fixed; right: 10px; bottom: calc(70px + env(safe-area-inset-bottom)); z-index: 31; min-width: 200px;
     background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 6px; box-shadow: var(--shadow-hover); }
-  .nav-more-sheet a { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px; color: var(--text); text-decoration: none; min-block-size: 44px; }
+  .nav-more-sheet a, .nav-more-sheet button { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px; color: var(--text); text-decoration: none; min-block-size: 44px; }
+  .nav-more-sheet button { width: 100%; border: 0; background: none; font: inherit; text-align: start; cursor: pointer; border-top: 1px solid var(--line); border-radius: 0 0 10px 10px; margin-top: 4px; }
+  .nav-more-sheet button:hover { background: var(--surface-2); }
   .nav-more-sheet a[aria-current="page"] { background: var(--surface-2); font-weight: 600; }
   main { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
   .grp-title { font-size: 19px; }
-  .an-fab.an-fab { bottom: calc(76px + env(safe-area-inset-bottom)); right: 12px; }  /* above the bottom bar, not on "More" */
+  .an-fab.an-fab { display: none; }  /* it covered page actions on a phone: "Ask the Analyst" is in the More sheet instead (nav.js) */
 }
 @media (max-width: 900px) {
   header { position: static; padding: 10px 14px; gap: 8px 10px; }
-  .hdr-status { font-size: 11.5px; padding: 3px 8px; }
+  .hdr-status { font-size: 12px; padding: 3px 8px; }
   .hdr-actions { margin-left: auto; }
   .livebar { order: 3; width: 100%; margin-left: 0; padding-top: 8px; border-top: 1px solid var(--line);
     display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
@@ -257,9 +286,9 @@ main { padding: 20px 24px 92px 12px; min-width: 0; view-transition-name: nc-main
 body[data-grouped] .module .mod-head .mod-title { display: none; }  /* the tab already names the page */
 .nav-more-btn, .nav-more-sheet { display: none; }
 .span-4 { grid-column: span 4; } .span-5 { grid-column: span 5; } .span-6 { grid-column: span 6; }
-.span-7 { grid-column: span 7; } .span-12 { grid-column: span 12; }
+.span-7 { grid-column: span 7; } .span-8 { grid-column: span 8; } .sp4 { grid-column: span 4; } .span-12 { grid-column: span 12; }
 @media (max-width: 1250px) { .span-4 { grid-column: span 6; } }
-@media (max-width: 1150px) { .span-7, .span-5 { grid-column: span 12; } }
+@media (max-width: 1150px) { .span-7, .span-5, .span-8, .sp4 { grid-column: span 12; } }
 @media (max-width: 760px) { .span-4, .span-6 { grid-column: span 12; } }
 /* ---- skeleton loaders ---- */
 .skel-wrap { display: grid; gap: 10px; padding: 2px 0; }
@@ -328,7 +357,8 @@ input, select { font: inherit; padding: 6px 10px; min-block-size: 32px; border-r
   color: var(--text); transition: border-color .14s ease, box-shadow .14s ease; }
 input:hover:not(:disabled), select:hover:not(:disabled) { border-color: var(--line-2); }
 input:focus, select:focus { border-color: var(--accent); }
-input[type="checkbox"], input[type="radio"] { min-block-size: 0; width: 16px; height: 16px; padding: 0; cursor: pointer; accent-color: var(--accent); }
+input[type="checkbox"], input[type="radio"] { min-block-size: 0; width: 18px; height: 18px; padding: 0; cursor: pointer; accent-color: var(--accent); }
+label:has(> input[type="checkbox"], > input[type="radio"]) { padding-block: 3px; cursor: pointer; }  /* the whole label toggles it: 24px+ tall */
 @supports not (accent-color: auto) {
   input[type="checkbox"] { appearance: none; -webkit-appearance: none; background: var(--surface); border: 1.5px solid var(--line-2);
     border-radius: 4px; display: inline-grid; place-items: center; }
@@ -336,6 +366,8 @@ input[type="checkbox"], input[type="radio"] { min-block-size: 0; width: 16px; he
   input[type="checkbox"]:checked::after { content: "✓"; color: #fff; font-size: 11px; font-weight: 700; line-height: 1; }
 }
 @media (pointer: coarse) {
+  input[type="checkbox"], input[type="radio"] { width: 24px; height: 24px; }
+  label:has(> input[type="checkbox"], > input[type="radio"]) { padding-block: 8px; }
   button, input:not([type="checkbox"]):not([type="radio"]), select, a.btnlink { min-block-size: 38px; }
 }
 .verdict { display: flex; align-items: center; gap: 10px; padding: 10px 13px; border-radius: 10px; background: var(--surface-2);
@@ -425,7 +457,7 @@ tr.details > td { background: var(--surface-2); padding: 14px 16px; border-botto
 .fpill:hover { background: var(--surface-2); color: var(--text); }
 .fpill[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 14%, var(--surface-2));
   border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); color: var(--text); font-weight: 600; }
-.fpill .cnt { font-variant-numeric: tabular-nums; font-size: 11px; color: var(--muted); }
+.fpill .cnt { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--muted); }
 .fpill[aria-pressed="true"] .cnt { color: var(--accent); }
 .dev-count { margin-left: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .name { font-weight: 600; display: flex; align-items: center; gap: 9px; }
@@ -439,7 +471,7 @@ tr.details > td { background: var(--surface-2); padding: 14px 16px; border-botto
 .tf-ic .badge.brand svg { width: 12px; height: 12px; }
 .tf-ic svg { width: 22px; height: 22px; fill: none; stroke: var(--text-2); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .sub { color: var(--muted); font-size: 12px; font-weight: 400; }
-.tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--text-2);
+.tag { display: inline-block; font-size: 12px; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--text-2);
   border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); margin-right: 4px; font-weight: 500; vertical-align: 1px; }
 /* Proportional bar: track is always full width; inner fill scales accurately from 0% to 100% */
 .bar-track { flex: 1; height: 8px; border-radius: 999px; background: var(--track); overflow: hidden; min-width: 56px; }
@@ -454,7 +486,7 @@ tr.details > td { background: var(--surface-2); padding: 14px 16px; border-botto
 .legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-2); align-items: center; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 .note { font-size: 12.5px; color: var(--text-2); background: var(--surface-2); border-radius: 10px; padding: 10px 13px; margin: 10px 0 0; line-height: 1.5; }
-.note.warn { border-left: 3px solid var(--warning); background: color-mix(in srgb, var(--warning) 7%, var(--surface-2)); }
+.note.warn { border: 1px solid color-mix(in srgb, var(--warning) 45%, var(--line)); background: color-mix(in srgb, var(--warning) 7%, var(--surface-2)); }
 .err { color: var(--critical); font-size: 13px; }
 form.login { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 form.login label { font-size: 12px; color: var(--muted); display: grid; gap: 4px; }
@@ -477,9 +509,10 @@ form.login .full { grid-column: span 2; }
 .opt-row ul li { margin: 2px 0; }
 .opt-row .act { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; min-width: 170px; }
 .opt-row .act .sub { text-align: right; max-width: 220px; }
-.ok-msg { color: var(--good); font-size: 12px; font-weight: 500; }
+.ok-msg { color: var(--good-text); font-size: 12px; font-weight: 500; }
 @media (max-width: 700px) { .opt-row { grid-template-columns: 1fr; } .opt-row .act { align-items: flex-start; } }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 16px; }
+@media (max-width: 600px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }  /* key numbers two across on a phone, not six in a column */
 .tile { background: var(--surface-2); border: 1px solid color-mix(in srgb, var(--line) 65%, transparent); border-radius: 10px; padding: 12px 14px; display: grid; gap: 3px; }
 .tile .big { font-size: 22px; }
 /* ---- category colours (traffic): the validated reference palette, light/dark steps; slot order = stack order ---- */
@@ -505,7 +538,7 @@ form.login .full { grid-column: span 2; }
 .rt-radio .hd svg { width: 22px; height: 22px; fill: none; stroke: var(--text-2); stroke-width: 1.8; stroke-linecap: round; }
 .rt-radio .band { font-size: 17px; font-weight: 650; }
 .wpills { display: inline-flex; gap: 4px; }
-.wpills span { font-size: 11.5px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-variant-numeric: tabular-nums; }
+.wpills span { font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-variant-numeric: tabular-nums; }
 .wpills span.on { background: var(--text); color: var(--surface); border-color: var(--text); font-weight: 600; }
 .rt-net { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
 .dns-state { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
@@ -525,10 +558,10 @@ form.login .full { grid-column: span 2; }
 .tf-ic .badge { position: absolute; right: -6px; bottom: -6px; width: 20px; height: 20px; border-radius: 6px; font-size: 10.5px; font-weight: 700;
   display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line); color: var(--text); }
 .tf-tile .v { font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
-.tf-tile .n { font-size: 11.5px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tf-tile .n { font-size: 12px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tf-flow { overflow-x: auto; }
 .tf-flow svg { display: block; }
-.tf-flow .lbl { font-size: 12px; fill: var(--text); } .tf-flow .lbl2 { font-size: 11px; fill: var(--muted); }
+.tf-flow .lbl { font-size: 12px; fill: var(--text); } .tf-flow .lbl2 { font-size: 12px; fill: var(--muted); }
 .tf-flow .link { fill: none; stroke-opacity: .28; transition: stroke-opacity .15s; } .tf-flow .link:hover, .tf-flow .link.hi { stroke-opacity: .6; }
 .tf-flow .node { cursor: default; }
 .chip-cat { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 7px; vertical-align: -1px; }
@@ -536,9 +569,8 @@ form.login .full { grid-column: span 2; }
 /* ---- home ---- */
 .hm-hero { display: flex; gap: 28px; align-items: center; flex-wrap: wrap; padding: 24px 28px; }
 .hm-hero .txt { flex: 1 1 420px; min-width: 0; display: grid; gap: 10px; }
-.hm-tag { display: flex; align-items: center; gap: 9px; font-size: 12px; color: var(--text-2); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
-.hm-tag .dot { width: 11px; height: 11px; }
-.hm-title { margin: 0; font-size: 32px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; }
+.hm-title { margin: 0; color: var(--text); font-size: 32px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; }
+.hm-title .dot { width: 14px; height: 14px; display: inline-block; vertical-align: .08em; margin-right: 12px; }  /* the status colour leads the headline; the words are in it */
 .hm-text { margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.5; max-width: 60ch; }
 .hm-nums { display: flex; gap: 26px; flex-wrap: wrap; margin-top: 4px; }
 .hm-nums div { display: grid; } .hm-nums .k { font-size: 12px; color: var(--muted); } .hm-nums .v { font-size: 21px; font-weight: 650; font-variant-numeric: tabular-nums; }
@@ -584,15 +616,15 @@ form.login .full { grid-column: span 2; }
 .hm-actions .sub { margin-right: 4px; }
 /* ---- audit ---- */
 .aud-grade { font-size: 34px; font-weight: 700; line-height: 1; }
-.aud-grade.A, .aud-grade.B { color: var(--good); } .aud-grade.C, .aud-grade.D { color: var(--warning); } .aud-grade.F { color: var(--critical); }
-.st-pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; background: var(--surface-2); color: var(--text-2); }
-.st-pill.pass { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }
+.aud-grade.A, .aud-grade.B { color: var(--good-text); } .aud-grade.C, .aud-grade.D { color: var(--warning-text); } .aud-grade.F { color: var(--critical); }
+.st-pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--surface-2); color: var(--text-2); }
+.st-pill.pass { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good-text); }
 .st-pill.warn { background: color-mix(in srgb, var(--warning) 20%, transparent); color: color-mix(in srgb, var(--warning) 75%, var(--text)); }
 .st-pill.fail { background: color-mix(in srgb, var(--critical) 15%, transparent); color: var(--critical); }
-.sla-tag { font-size: 10px; font-weight: 700; color: var(--accent); border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 6px; vertical-align: 1px; }
+.sla-tag { font-size: 11px; font-weight: 700; color: var(--accent); border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 6px; vertical-align: 1px; }
 #audKpi tr.grp th { background: var(--surface-2); color: var(--text); font-size: 12.5px; }
 #audKpi td .sub { display: block; font-size: 12px; margin-top: 2px; }
-.trend.better { color: var(--good); } .trend.worse { color: var(--critical); } .trend { font-size: 12px; white-space: nowrap; }
+.trend.better { color: var(--good-text); } .trend.worse { color: var(--critical); } .trend { font-size: 12px; white-space: nowrap; }
 .aud-find { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .aud-find li { padding: 8px 12px; border-radius: 8px; background: var(--surface-2); border-left: 3px solid var(--muted); font-size: 13px; line-height: 1.45; }
 .aud-find li.critical { border-color: var(--critical); } .aud-find li.warning { border-color: var(--warning); }
@@ -602,7 +634,7 @@ form.login .full { grid-column: span 2; }
 .aud-hours div { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; }
 .aud-hours i { display: block; width: 100%; border-radius: 3px 3px 0 0; background: var(--down); }
 .aud-hours i.hot { background: var(--serious); }
-.aud-hours span { font-size: 9.5px; color: var(--muted); }
+.aud-hours span { font-size: 11px; color: var(--muted); }
 .aud-tgt { display: grid; gap: 10px; margin-bottom: 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
 .aud-tgt input { width: 84px; }
 .aud-tgt td, .aud-tgt th { background: transparent; }
@@ -623,9 +655,11 @@ form.login .full { grid-column: span 2; }
 @media (max-width: 1100px) { .ins-grid { grid-template-columns: 1fr; } .ins-grid .panel.wide { grid-column: span 1; } }
 .panel h3 { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 13.5px; color: var(--text); margin: 0 0 10px; }
 .panel h3 .legend, .panel h3 .sub { font-weight: 400; }
+.card.panel > h3 { font-size: 14px; font-weight: 650; margin: 0 0 14px; }  /* a panel that is its own card */
+.module > .note { grid-column: 1 / -1; margin: 0; }
 .chart svg .grid { stroke: var(--line); stroke-width: 1; }
 .chart svg .baseline { stroke: var(--muted); stroke-width: 1; }
-.chart svg .axis { font-size: 11px; fill: var(--muted); }
+.chart svg .axis { font-size: 12px; fill: var(--muted); }
 .chart svg .divider { stroke: var(--text-2); stroke-width: 1; stroke-dasharray: 2 3; }
 .chart svg .ref { stroke: var(--critical); stroke-width: 1.5; stroke-dasharray: 6 4; }
 .chart svg .incident { stroke: var(--critical); stroke-width: 1; opacity: .5; }
@@ -658,7 +692,7 @@ form.login .full { grid-column: span 2; }
 .meter-row .num { text-align: right; font-variant-numeric: tabular-nums; }
 .meter { height: 6px; border-radius: 999px; background: var(--track); overflow: hidden; }
 .meter i { display: block; height: 100%; border-radius: 999px; }
-.g-excellent, .g-good { color: var(--good); } .g-fair { color: var(--warning); } .g-poor { color: var(--critical); }
+.g-excellent, .g-good { color: var(--good-text); } .g-fair { color: var(--warning-text); } .g-poor { color: var(--critical); }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .chip { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; padding: 4px 10px; border-radius: 999px;
   background: var(--surface-2); border: 1px solid color-mix(in srgb, var(--line) 75%, transparent); color: var(--text-2); }
@@ -683,13 +717,16 @@ a.btnlink:hover { background: var(--surface-3); border-color: var(--line-2); }
 .recover-box h3 { color: var(--text); font-size: 13px; display: flex; align-items: center; gap: 7px; margin: 0 0 8px; }
 .alerts { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; font-size: 13px; max-height: 260px; overflow-y: auto; }
 .alerts li { display: flex; gap: 9px; align-items: flex-start; } .alerts .dot { margin-top: 5px; }
-form.plan { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+form.plan { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+form.plan label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }  /* wraps between the two phrases, not mid-phrase */
+form.plan label > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+@media (max-width: 600px) { form.plan, form.plan label { width: 100%; } form.plan button { margin-left: auto; } }
 form.plan input { width: 70px; padding: 4px 8px; min-block-size: 30px; }
 .copy-row { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .lan-qr { display: flex; gap: 14px; align-items: center; margin: 0 0 12px; }
 .lan-qr svg { width: 148px; height: 148px; flex: none; border-radius: 10px; border: 1px solid var(--line); }
 .lan-qr .sub { margin: 0; max-width: 30ch; line-height: 1.5; }
-.btn-xs { padding: 3px 8px; min-block-size: 26px; font-size: 11.5px; border-radius: 6px; }
+.btn-xs { padding: 3px 8px; min-block-size: 26px; font-size: 12px; border-radius: 6px; }
 .theme-seg { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); flex-wrap: wrap; }
 .theme-seg button { border: 1px solid transparent; border-radius: 7px; padding: 5px 12px; min-block-size: 32px; font-size: 13px; background: transparent;
   color: var(--text-2); font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
@@ -699,14 +736,14 @@ form.plan input { width: 70px; padding: 4px 8px; min-block-size: 30px; }
 .theme-seg button[aria-pressed="true"] svg { color: var(--accent); }
 /* ---- explanations (XAI, see xai.js) ---- */
 details.why { margin: 8px 0 0; font-size: 13px; }
-details.why > summary { cursor: pointer; color: var(--accent); font-size: 12px; font-weight: 500; list-style: none;
+details.why > summary { min-block-size: 24px; cursor: pointer; color: var(--accent); font-size: 12px; font-weight: 500; list-style: none;
   display: inline-flex; align-items: center; gap: 5px; }
 details.why > summary::-webkit-details-marker { display: none; }
 details.why > summary::before { content: "▸"; font-size: 10px; transition: transform .15s; }
 details.why[open] > summary::before { transform: rotate(90deg); }
 details.why > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
 .why-body { margin-top: 8px; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); overflow-x: auto; }
-.xtag { display: inline-block; font-size: 10px; letter-spacing: .05em; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+.xtag { display: inline-block; font-size: 11px; letter-spacing: .05em; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
   border-radius: 4px; padding: 0 5px; font-weight: 600; line-height: 15px; text-transform: none; vertical-align: 1px; }
 .xline { font-size: 12px; color: var(--text-2); margin-top: 3px; }
 .xgroup { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
@@ -720,23 +757,25 @@ details.why > summary:focus-visible { outline: 2px solid var(--accent); outline-
 .xdiv i { position: absolute; top: 1px; height: 8px; border-radius: 3px; }
 .xwf .tot { font-weight: 650; border-top: 1px solid var(--line); padding-top: 6px; align-self: stretch; }
 .xup { color: var(--up); } .xdown { color: var(--down); }
-.xinfo { display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--muted) 75%, transparent);
-  color: var(--muted); font: italic 600 9px/1 Georgia, serif; margin-left: 3px; vertical-align: 1px; cursor: help; text-transform: none; letter-spacing: 0; }
+.xinfo { position: relative; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--muted) 75%, transparent);
+  color: var(--muted); font: italic 600 11px/1 Georgia, serif; margin-left: 4px; vertical-align: -2px; cursor: help; text-transform: none; letter-spacing: 0; }
+.xinfo::after { content: ""; position: absolute; inset: -5px; }  /* the circle stays 16px; the hit area is 26px */
+@media (pointer: coarse) { .xinfo::after { inset: -10px; } }  /* 36px on touch */
 .xinfo:hover, .xinfo:focus-visible { color: var(--accent); border-color: var(--accent); }
 .xms { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, .9fr) minmax(70px, 1fr) 58px; gap: 6px 10px; align-items: center; font-size: 12px; }
 .xms .sw, .legend .sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
-.xworse { color: var(--critical); } .xbetter { color: var(--good); }
+.xworse { color: var(--critical); } .xbetter { color: var(--good-text); }
 .xfac { display: flex; gap: 2px; height: 54px; background: linear-gradient(var(--line), var(--line)) 0 50% / 100% 1px no-repeat; }
 .xfac > div { flex: 1; position: relative; } .xfac > div i { position: absolute; left: 0; right: 0; border-radius: 2px; }
-.xfac-x { display: flex; gap: 2px; font-size: 10px; color: var(--muted); margin-top: 2px; } .xfac-x span { flex: 1; overflow: visible; white-space: nowrap; }
+.xfac-x { display: flex; gap: 2px; font-size: 11px; color: var(--muted); margin-top: 2px; } .xfac-x span { flex: 1; overflow: visible; white-space: nowrap; }
 .xadvice { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 12px; }
 .xadvice li::before { content: "→ "; color: var(--muted); }
-.toggles .rule { margin: -4px 0 4px 25px; font-size: 11.5px; }
+.toggles .rule { margin: -4px 0 4px 25px; font-size: 12px; }
 /* ---- NetCheck Analyst (analyst.js): a floating window with fluid motion; a bottom sheet on phones ---- */
 .an-fab { position: fixed; right: 20px; bottom: 20px; z-index: 29; display: flex; align-items: center; gap: 7px; padding: 10px 16px 10px 13px;
   min-block-size: 42px; border-radius: 999px; background: var(--accent); border-color: transparent; color: #fff; font-weight: 600;
   box-shadow: 0 10px 28px -6px color-mix(in srgb, var(--accent) 55%, transparent), 0 4px 12px rgba(0,0,0,.22);
-  transition: transform .32s cubic-bezier(.2,.9,.3,1.25), opacity .2s ease, box-shadow .2s ease; }
+  transition: transform .32s cubic-bezier(.25,1,.5,1), opacity .2s ease, box-shadow .2s ease; }
 .an-fab:hover { transform: translateY(-2px); background: var(--accent); border-color: transparent;
   box-shadow: 0 14px 34px -6px color-mix(in srgb, var(--accent) 68%, transparent), 0 6px 16px rgba(0,0,0,.24); }
 .an-fab:active { transform: scale(.97); }
@@ -748,7 +787,7 @@ details.why > summary:focus-visible { outline: 2px solid var(--accent); outline-
   background: color-mix(in srgb, var(--surface) 88%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3);
   border: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
   box-shadow: 0 30px 70px -18px rgba(0,0,0,.5), 0 10px 24px -10px rgba(0,0,0,.3), inset 0 1px 0 color-mix(in srgb, #fff 6%, transparent);
-  opacity: 0; transform: scale(.86); transition: opacity .2s ease, transform .34s cubic-bezier(.2,.9,.25,1.12); }
+  opacity: 0; transform: scale(.86); transition: opacity .2s ease, transform .34s cubic-bezier(.25,1,.5,1); }
 .an-panel.is-open { opacity: 1; transform: none; }
 .an-panel[hidden] { display: none; }
 .an-panel.is-dragging { transition: none; user-select: none; }
@@ -759,7 +798,7 @@ details.why > summary:focus-visible { outline: 2px solid var(--accent); outline-
 .an-logo { width: 32px; height: 32px; flex: none; border-radius: 10px; display: grid; place-items: center; color: #fff;
   background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #8b6fd6)); }
 .an-logo svg { width: 18px; height: 18px; }
-.an-t { display: grid; gap: 1px; min-width: 0; } .an-t b { font-size: 14px; } .an-t .sub { font-size: 11.5px; }
+.an-t { display: grid; gap: 1px; min-width: 0; } .an-t b { font-size: 14px; } .an-t .sub { font-size: 12px; }
 .an-actions { margin-left: auto; display: flex; gap: 2px; flex: none; }
 .an-ib { width: 32px; height: 32px; min-block-size: 32px; padding: 0; display: grid; place-items: center; border-radius: 9px; border-color: transparent; background: transparent; color: var(--text-2);
   transition: background .15s, color .15s; }
@@ -768,15 +807,15 @@ details.why > summary:focus-visible { outline: 2px solid var(--accent); outline-
 .an-body { flex: 1; min-height: 0; position: relative; }
 .an-log { position: absolute; inset: 0; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; scroll-behavior: smooth; overscroll-behavior: contain; }
 .an-jump { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; gap: 5px; align-items: center; padding: 5px 12px 5px 9px;
-  border-radius: 999px; font-size: 12px; background: var(--surface); box-shadow: 0 6px 16px rgba(0,0,0,.2); animation: an-pop .25s cubic-bezier(.2,.9,.3,1.2) both; }
+  border-radius: 999px; font-size: 12px; background: var(--surface); box-shadow: 0 6px 16px rgba(0,0,0,.2); animation: an-pop .25s cubic-bezier(.25,1,.5,1) both; }
 .an-jump[hidden] { display: none; } .an-jump svg { width: 14px; height: 14px; }
 .an-q { align-self: flex-end; max-width: 85%; padding: 8px 13px; border-radius: 16px 16px 4px 16px; font-size: 13px; color: #fff;
   background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 75%, #8b6fd6)); transform-origin: bottom right;
-  animation: an-pop .3s cubic-bezier(.2,.9,.3,1.2) both; box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--accent) 60%, transparent); }
+  animation: an-pop .3s cubic-bezier(.25,1,.5,1) both; box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--accent) 60%, transparent); }
 .an-q.an-sys { align-self: flex-start; color: var(--text-2); background: transparent; border: 1px dashed var(--line); box-shadow: none; transform-origin: bottom left; font-size: 12px; }
 .acard { flex: none; background: color-mix(in srgb, var(--surface-2) 82%, transparent); border: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
   border-radius: 14px; padding: 12px 14px; font-size: 13px; display: grid; gap: 8px; min-width: 0; transform-origin: top left;
-  animation: an-pop .32s cubic-bezier(.2,.9,.3,1.1) both; }
+  animation: an-pop .32s cubic-bezier(.25,1,.5,1) both; }
 .acard > * { animation: an-rise .38s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 55ms + 40ms); }
 .acard p { margin: 0; line-height: 1.55; }
 .an-wait { display: flex; align-items: center; gap: 10px; }
@@ -790,11 +829,11 @@ details.why > summary:focus-visible { outline: 2px solid var(--accent); outline-
 .afact b { color: var(--text); font-variant-numeric: tabular-nums; }
 .achart-box { background: var(--surface); border-radius: 10px; padding: 7px 9px 3px; }
 .achart { width: 100%; height: auto; display: block; }
-.achart .axis { font-size: 9px; fill: var(--muted); } .achart .baseline { stroke: var(--muted); stroke-width: 1; }
+.achart .axis { font-size: 11px; fill: var(--muted); } .achart .baseline { stroke: var(--muted); stroke-width: 1; }
 .achart .ref { stroke: var(--critical); stroke-width: 1; stroke-dasharray: 4 3; }
 .achart .aline { stroke-dasharray: 1; stroke-dashoffset: 1; animation: an-draw .9s ease-out .15s forwards; }
 .achart .abar { transform-box: fill-box; transform-origin: bottom; animation: an-grow .45s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--b, 0) * 18ms + 120ms); }
-.asec h4, .anoticed h4 { margin: 2px 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-2); }
+.asec h4, .anoticed h4 { margin: 2px 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-2); }
 .asec ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
 .anoticed ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; } .anoticed li { display: flex; gap: 8px; }
 .anoticed .dot { margin-top: 5px; flex: none; }
@@ -807,7 +846,7 @@ details.why > summary:focus-visible { outline: 2px solid var(--accent); outline-
 .an-chip.an-brief { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); color: var(--accent); }
 .an-link { padding: 0; min-block-size: 0; border: 0; background: none; color: var(--accent); font-size: 12px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .an-link:hover { background: none; }
-.afoot { font-size: 11px; color: var(--muted); border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); padding-top: 7px; display: grid; gap: 3px; }
+.afoot { font-size: 12px; color: var(--muted); border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); padding-top: 7px; display: grid; gap: 3px; }
 .an-foot { padding: 8px 12px 12px; display: grid; gap: 8px; border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
 .an-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; scroll-behavior: smooth; padding: 2px 2px 4px;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 12px, #000 calc(100% - 22px), transparent);
@@ -819,12 +858,12 @@ details.why > summary:focus-visible { outline: 2px solid var(--accent); outline-
 .an-ask:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); }
 .an-ask input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 7px 0; outline: none; color: var(--text); }
 .an-send { width: 36px; height: 36px; min-block-size: 36px; flex: none; padding: 0; display: grid; place-items: center; border-radius: 50%; border-color: transparent;
-  background: var(--accent); color: #fff; transition: transform .2s cubic-bezier(.2,.9,.3,1.3), filter .15s; }
+  background: var(--accent); color: #fff; transition: transform .2s cubic-bezier(.25,1,.5,1), filter .15s; }
 .an-send:hover { transform: scale(1.08); background: var(--accent); border-color: transparent; filter: brightness(1.08); } .an-send:active { transform: scale(.94); }
 .an-send svg { width: 17px; height: 17px; }
 .an-complete { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); background: var(--surface); border: 1px solid var(--line);
   border-radius: 14px; box-shadow: 0 12px 30px -8px rgba(0,0,0,.35); overflow: hidden; z-index: 2; transform-origin: bottom center;
-  animation: an-pop .2s cubic-bezier(.2,.9,.3,1.15) both; }
+  animation: an-pop .2s cubic-bezier(.25,1,.5,1) both; }
 .an-complete[hidden] { display: none; }
 .an-complete div { padding: 8px 14px; font-size: 13px; cursor: pointer; transition: background .12s; }
 .an-complete div:hover, .an-complete div[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 12%, transparent); }
@@ -833,7 +872,7 @@ details.why > summary:focus-visible { outline: 2px solid var(--accent); outline-
     right 4px bottom 4px / 14px 14px no-repeat; }
 .an-resize:hover { opacity: 1; }
 /* Subtle ghost Explain button: stays out of the way until hovered/focused */
-.an-explain { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; min-block-size: 24px; font-size: 11px; font-weight: 500; text-transform: none;
+.an-explain { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; min-block-size: 24px; font-size: 12px; font-weight: 500; text-transform: none;
   letter-spacing: 0; border-radius: 999px; background: transparent; color: var(--muted); border-color: transparent; flex: none;
   transition: background .15s, color .15s, border-color .15s; }
 .an-explain svg { width: 13px; height: 13px; opacity: .8; }
@@ -862,8 +901,13 @@ details.why > summary:focus-visible { outline: 2px solid var(--accent); outline-
   .achart .aline { stroke-dashoffset: 0; }
 }
 /* ---- Help page (glossary.js) ---- */
-.hguide { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 13px; }
-.hguide li a { font-weight: 600; text-decoration: none; margin-right: 8px; }
+.hmap { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 22px 48px; }
+.hmap h3 { margin: 0 0 6px; font-size: 13px; color: var(--text); }
+.hlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 13px; }
+.hlist li { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 4px 12px; padding: 6px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent); }
+.hlist li:last-child { border-bottom: 0; } .hlist a { font-weight: 600; text-decoration: none; } .hlist span { color: var(--text-2); }
+.hguide { margin: 0; padding-left: 20px; display: grid; gap: 2px; font-size: 13px; }
+.hguide li a { font-weight: 600; text-decoration: none; margin-right: 8px; display: inline-block; padding-block: 4px; }  /* 27px tall: a list link is its own target, not inline text */
 .hsigns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px 28px; }
 .hsigns table td { padding: 6px; font-size: 13px; vertical-align: middle; }
 .hsigns td.hs { width: 36%; color: var(--text-2); }
@@ -896,21 +940,22 @@ table.xchecks tr.hit td { background: color-mix(in srgb, var(--warning) 12%, tra
 .hdr-reboot { text-decoration: none; color: var(--text); font-variant-numeric: tabular-nums; }
 .hdr-reboot[hidden] { display: none; }
 .hdr-actions { display: flex; align-items: center; }
-.hdr-round { position: relative; width: 38px; height: 38px; min-block-size: 38px; padding: 0; border-radius: 50%; display: grid; place-items: center;
-  color: var(--text-2); background: var(--surface-2); border: 1px solid var(--line); cursor: pointer;
-  transition: color .15s ease, border-color .15s ease, background .15s ease, transform .15s ease; }
+.hdr-round { position: relative; display: inline-grid; place-items: center; width: 40px; height: 40px; min-block-size: 40px; padding: 0;
+  border-radius: 50%; color: var(--critical); cursor: pointer;
+  background: color-mix(in srgb, var(--critical) 9%, var(--surface)); border: 1.5px solid color-mix(in srgb, var(--critical) 50%, var(--line));
+  transition: color .15s ease, border-color .15s ease, background .15s ease, box-shadow .15s ease, transform .15s ease; }
 .hdr-round[hidden] { display: none; }
-.hdr-round .ic { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.hdr-round:hover:not(:disabled) { color: var(--critical); border-color: color-mix(in srgb, var(--critical) 60%, var(--line));
-  background: color-mix(in srgb, var(--critical) 9%, var(--surface-2)); }
-.hdr-round:active:not(:disabled) { transform: scale(.94); }
+.hdr-round .ic { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.hdr-round:hover:not(:disabled) { border-color: var(--critical); background: color-mix(in srgb, var(--critical) 20%, var(--surface));
+  box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--critical) 55%, transparent); }
+.hdr-round:active:not(:disabled) { transform: scale(.96); }
 .hdr-round:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .hdr-round .ring { position: absolute; inset: -3px; width: calc(100% + 6px); height: calc(100% + 6px); transform: rotate(-90deg); pointer-events: none; }
 .hdr-round .ring circle { fill: none; stroke: var(--warning); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; opacity: 0; }
-.hdr-round.is-rebooting { cursor: progress; color: var(--warning); opacity: 1; }
+.hdr-round.is-rebooting { cursor: progress; color: var(--warning-text); border-color: var(--line-2); background: var(--surface-2); opacity: 1; }
 .hdr-round.is-rebooting .ring circle { opacity: 1; transition: stroke-dashoffset 1s linear; }
 @media (prefers-reduced-motion: no-preference) {
-  .btn-icon .ic-rot { transition: transform .28s cubic-bezier(.2,.9,.3,1.2); }
+  .btn-icon .ic-rot { transition: transform .28s cubic-bezier(.25,1,.5,1); }
   .btn-icon:hover:not(:disabled) .ic-rot { transform: rotate(40deg); }
   .rst-spinning .ic-rot { animation: s .9s linear infinite; }
 }
@@ -991,7 +1036,7 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
 .nc-toast { pointer-events: auto; display: inline-flex; align-items: center; gap: 9px; padding: 9px 10px 9px 14px; border-radius: 12px;
   background: var(--surface); color: var(--text); border: 1px solid var(--line-2); font-size: 13px; font-weight: 500; line-height: 1.35;
   box-shadow: 0 12px 32px -8px rgba(0,0,0,.35), 0 4px 12px -4px rgba(0,0,0,.18); max-width: 100%;
-  opacity: 0; transition: opacity .2s ease, transform .24s cubic-bezier(.2,.9,.3,1.2), display .2s ease, overlay .2s ease;
+  opacity: 0; transition: opacity .2s ease, transform .24s cubic-bezier(.25,1,.5,1), display .2s ease, overlay .2s ease;
   transition-behavior: allow-discrete; }
 .nc-toast[popover] { position: fixed; inset: auto; left: 50%; bottom: calc(20px + var(--toast-y, 0px)); margin: 0;
   transform: translate(-50%, 10px); max-width: min(440px, calc(100vw - 24px)); }
@@ -1014,6 +1059,76 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
   .nc-toast:not([popover]), .nc-toast:not([popover]).is-show { transform: none; }
 }
 @keyframes s { to { transform: rotate(360deg); } }
+/* ---- speed test page (speedtest.js) ---- */
+.st-hero { display: grid; grid-template-columns: minmax(300px, 440px) minmax(0, 1fr); gap: 20px 40px; align-items: center; padding: 26px 30px; }
+.st-stage { position: relative; width: 100%; max-width: 440px; justify-self: center; aspect-ratio: 1; }
+.st-gauge { width: 100%; height: 100%; display: block; }
+.st-ring { fill: none; stroke: var(--track); stroke-width: 15; stroke-linecap: round; }
+.st-val { fill: none; stroke-width: 15; stroke-linecap: round; transition: stroke-dasharray .35s cubic-bezier(.25, 1, .5, 1); }
+.st-val.d { stroke: var(--down); } .st-val.u { stroke: var(--up); }
+.st-tick { stroke: var(--line-2); stroke-width: 1.5; }
+.st-tl { font-size: 12px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.st-notch { stroke: var(--text); stroke-width: 3; stroke-linecap: round; opacity: .8; }
+.st-notch[hidden] { display: none; }
+.st-center { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 0; text-align: center; pointer-events: none; }
+.st-phase { font-size: 15px; font-weight: 600; color: var(--text-2); }
+.st-num { font-size: clamp(54px, 7vw, 92px); font-weight: 700; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.st-unit { font-size: 15px; color: var(--muted); }
+.st-hero.is-ping .st-ring { stroke: color-mix(in srgb, var(--accent) 35%, var(--track)); }
+@media (prefers-reduced-motion: no-preference) { .st-hero.is-ping .st-ring { animation: st-pulse 1s ease-in-out infinite; } }
+@keyframes st-pulse { 50% { opacity: .45; } }
+.st-main { display: grid; gap: 18px; min-width: 0; }
+.st-head { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; }
+.st-head h2 { margin: 0; }
+.st-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.st-go { min-block-size: 44px; padding: 8px 26px; font-size: 15px; border-radius: 999px; }
+.st-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.st-tile { background: var(--surface-2); border-radius: 12px; padding: 14px 16px; display: grid; gap: 2px; border: 1px solid color-mix(in srgb, var(--line) 65%, transparent); }
+.st-tile.d { border-top: 3px solid var(--down); } .st-tile.u { border-top: 3px solid var(--up); }
+.st-tv { font-size: 32px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.st-hero.is-running .st-tiles, .st-hero.is-running .st-lag { opacity: .4; transition: opacity .2s; }
+.st-tv small { font-size: 14px; font-weight: 500; color: var(--muted); margin-left: 4px; letter-spacing: 0; }
+.st-td { font-size: 12px; min-height: 1.4em; }
+.st-up { color: var(--good-text); font-weight: 600; } .st-down { color: var(--critical); font-weight: 600; }
+.st-lag { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px 28px; align-items: center; }
+.st-lag:empty { display: none; }
+.st-lag-head { display: flex; gap: 14px; align-items: center; }
+.st-grade { flex: none; width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; font-size: 26px; font-weight: 750;
+  background: color-mix(in srgb, var(--c, var(--muted)) 16%, var(--surface-2)); color: var(--text); border: 1.5px solid var(--c, var(--muted)); }
+.st-grade.good { --c: var(--good); } .st-grade.warning { --c: var(--warning); } .st-grade.serious { --c: var(--serious); } .st-grade.critical { --c: var(--critical); }
+.st-lbars { display: grid; gap: 7px; }
+.st-lb { display: grid; grid-template-columns: 118px minmax(60px, 1fr) 62px; gap: 10px; align-items: center; font-size: 12.5px; }
+.st-lb .qbar { margin: 0; } .st-lb b { text-align: right; font-variant-numeric: tabular-nums; }
+.st-trace { min-width: 0; } .st-trace[hidden] { display: none; } .st-trace svg { width: 100%; height: 92px; display: block; }
+.st-trace .axis { font-size: 12px; fill: var(--muted); }
+.st-col { display: grid; gap: 18px; align-content: start; min-width: 0; }
+.st-cap { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 7px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); font-size: 13.5px; }
+.st-cap:last-of-type { border-bottom: 0; }
+.st-cap .sub { display: block; font-size: 12px; } .st-cap b { font-size: 17px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.st-radio { display: flex; gap: 10px; align-items: baseline; padding: 3px 0; font-size: 13.5px; } .st-radio > span:first-child { min-width: 96px; }
+.st-bar { display: flex; align-items: center; gap: 8px; min-width: 120px; } .st-bar .qbar { flex: 1; margin: 0; min-width: 50px; }
+@media (max-width: 1100px) { .st-hero { grid-template-columns: minmax(0, 1fr); padding: 20px; } .st-lag { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) { .st-col { grid-column: span 12; } .module > .span-8 { grid-column: span 12; } }
+
+/* ---- stat strips and charts added to the pages (fill.js) ---- */
+.module > .tiles { margin: 0; grid-column: 1 / -1; }
+.module > .tiles:empty { display: none; }
+.tile .big { font-variant-numeric: tabular-nums; }
+.tile .big small { font-size: 14px; font-weight: 500; color: var(--muted); margin-left: 3px; }
+.rank { display: grid; gap: 9px; }
+.rank-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(40px, 1fr) auto; gap: 10px; align-items: center; font-size: 13px; }
+.rank-row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-row .num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.kvl { display: grid; gap: 0; }
+.kvl > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); font-size: 13.5px; }
+.kvl > div:last-child { border-bottom: 0; } .kvl b { font-variant-numeric: tabular-nums; }
+.quota { height: 10px; border-radius: 999px; background: var(--track); overflow: hidden; margin: 8px 0 4px; }
+.quota i { display: block; height: 100%; border-radius: 999px; background: var(--down); }
+.week-bars { display: flex; align-items: flex-end; gap: 10px; height: 150px; padding: 6px 4px 0; }
+.week-bars > a { flex: 1 1 0; max-width: 90px; display: grid; grid-template-rows: 1fr auto auto; gap: 4px; justify-items: center; align-items: end; height: 100%; text-decoration: none; color: var(--text); }
+.week-bars i { display: block; width: 100%; border-radius: 6px 6px 2px 2px; min-height: 3px; background: var(--c, var(--muted)); }
+.week-bars b { font-size: 12px; } .week-bars span { font-size: 11px; color: var(--muted); white-space: nowrap; }
+
 </style>
 </head>
 <body>
@@ -1080,7 +1195,7 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
 <!-- ================= CONNECTION ================= -->
 <div class="module" data-mod="connection" hidden>
   <div class="mod-head"><h2 class="mod-title">Connection</h2><span class="sub">Connection check, speed test and your router.</span></div>
-  <section class="card span-7">
+  <section class="card span-12" data-v="main">
     <h2>Internet connection <span class="right"><button id="btnTest" class="primary">Run check</button></span></h2>
     <div class="verdict" style="margin-bottom:0"><span class="dot" id="vDot"></span><span id="vText">Running first check…</span></div>
     <div id="vWhy" style="margin-bottom:14px"></div>
@@ -1098,56 +1213,80 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
         <div class="kv" id="wifiKv"></div>
       </div>
     </div>
-    <div style="margin-top:16px; display:flex; align-items:center; gap:10px; flex-wrap:wrap">
-      <button id="btnSpeed">Speed test</button>
-      <label class="sub">data cap
-        <select id="speedCap"><option value="15,5">~20 MB</option><option value="40,10" selected>~50 MB</option><option value="150,30">~180 MB</option></select>
-      </label>
-      <span id="speedRes" class="sub"></span>
-    </div>
-    <p class="note warn">You're on a 5G NSA mobile router (the router reports it as 4G): a speed test uses real mobile data (up to the cap you pick).</p>
   </section>
+  <div class="tiles" id="cnStats" data-v="main"></div>
+  <section class="card panel span-8" data-v="main"><h3>Latency &amp; loss, last 24 hours <span id="cnLegend"></span></h3><div class="chart" id="cnChart"></div></section>
+  <section class="card panel sp4" data-v="main"><h3>Mobile data this month</h3><div id="cnData"></div></section>
+  <section class="card st-hero span-12" id="stHero" data-v="speed">
+    <div class="st-stage">
+      <svg class="st-gauge" id="stGauge" viewBox="0 0 380 380" role="img" aria-label="Speed test dial: download on the outer ring, upload on the inner ring"></svg>
+      <div class="st-center" aria-live="polite"><span class="st-phase" id="stPhase">Ready</span><span class="st-num" id="stNum">–</span><span class="st-unit" id="stUnit">Mb/s</span></div>
+    </div>
+    <div class="st-main">
+      <div class="st-head">
+        <h2>Speed test <span class="sub" id="stWhen" style="text-transform:none;letter-spacing:0"></span></h2>
+        <div class="st-controls">
+          <label class="sub">Data cap
+            <select id="speedCap"><option value="15,5">~20 MB</option><option value="40,10" selected>~50 MB</option><option value="150,30">~180 MB</option></select></label>
+          <button id="btnSpeed" class="primary st-go">Run speed test</button>
+        </div>
+      </div>
+      <div class="st-tiles" id="stTiles"></div>
+      <div class="st-lag" id="stLag"></div>
+      <div class="st-trace" hidden><svg id="stTrace" role="img" aria-label="Throughput during the test"></svg></div>
+      <p class="note warn">You're on a 5G NSA mobile router (the router reports it as 4G): a speed test uses real mobile data, up to the cap you pick.</p>
+    </div>
+  </section>
+  <section class="card panel span-8" id="stHist" data-v="speed"><h3>Speed over the last 30 days <span class="sub" id="stHistMeta"></span></h3><div id="stChart" class="chart"></div></section>
+  <section class="card panel sp4" data-v="speed"><h3>Latest against your history</h3><div id="stCompare"></div></section>
+  <section class="card panel span-8" data-v="speed"><h3>Recent tests</h3><div id="stTable"></div></section>
+  <div class="sp4 st-col" data-v="speed">
+    <section class="card panel"><h3>What this speed handles</h3><div id="stCap"></div></section>
+    <section class="card panel"><h3>Scheduled tests</h3><div id="relAuto"></div></section>
+  </div>
 
-  <section class="card span-5" id="routerCard">
+  <section class="card span-12" id="routerCard" data-v="router">
     <h2>Router <span class="right" id="routerBtns"></span></h2>
     <div id="routerBody"></div>
   </section>
+  <section class="card panel span-8" data-v="router"><h3>Line rate, live <span class="sub" id="rlLiveMeta"></span></h3><div class="chart" id="rlLive"></div></section>
+  <section class="card panel sp4" data-v="router"><h3>Who used the data <span class="sub">last 24 h</span></h3><div id="rlShare"></div></section>
 </div>
 
 <!-- ================= MOBILE SIGNAL ================= -->
 <div class="module" data-mod="mobile" hidden>
   <div class="mod-head"><h2 class="mod-title">Mobile signal</h2><span class="sub">Your 5G NSA link: the 4G anchor, the 5G leg, and where to put the router.</span></div>
-  <section class="card span-12" id="mobCard">
+  <div class="tiles" id="mbStats" data-v="main"></div>
+  <section class="card span-12" id="mobCard" data-v="main">
     <h2>Mobile link · 5G NSA <span class="sub" id="mobMeta" style="text-transform:none;letter-spacing:0"></span>
       <span class="right"><button id="btnPlace" class="primary">Placement mode</button></span></h2>
     <div id="mobPlace" class="place" style="display:none"></div>
     <div id="mobNow"><p class="sub" style="margin:0">Reading the router's 4G/5G radio status…</p></div>
-    <div class="ins-grid">
-      <div class="panel wide"><h3>Signal quality (SINR), last 24 h <span id="mobLegend"></span></h3><div class="chart" id="mobChart"></div></div>
-      <div class="panel"><h3>Does the radio explain the lag? <span class="sub">last 7 days</span></h3><div id="mobCompare"></div></div>
-      <div class="panel"><h3>Link events, last 24 h</h3><div id="mobEvents"></div></div>
-    </div>
   </section>
+  <section class="card panel span-12" data-v="main"><h3>Signal quality (SINR), last 24 h <span id="mobLegend"></span></h3><div class="chart" id="mobChart"></div></section>
+  <section class="card panel span-6" data-v="history"><h3>Does the radio explain the lag? <span class="sub">last 7 days</span></h3><div id="mobCompare"></div></section>
+  <section class="card panel span-6" data-v="history"><h3>Link events, last 24 h</h3><div id="mobEvents"></div></section>
 </div>
 
 <!-- ================= ROUTER ================= -->
 <div class="module" data-mod="router" hidden>
   <div class="mod-head"><h2 class="mod-title">Router</h2><span class="sub">How the router itself is doing: health, memory, restarts and its Wi-Fi radios.</span>
     <span class="sub" id="rtMeta" style="margin-left:auto"></span></div>
-  <section class="card span-12" id="rtCard">
+  <section class="card span-12" id="rtCard" data-v="main">
     <h2>Router health</h2>
     <div id="rtHealth"><div class="skel-wrap" aria-hidden="true"><div class="skel lg"></div><div class="skel md"></div><div class="skel sm"></div></div></div>
   </section>
-  <section class="card span-12" id="rtDnsCard">
+  <div class="tiles" id="bkStats" data-v="blocking"></div>
+  <section class="card span-12" id="rtDnsCard" data-v="blocking">
     <h2>Ad &amp; malware blocking <span class="sub" id="rtDnsMeta" style="text-transform:none;letter-spacing:0"></span>
       <span class="right"><button type="button" id="rtDnsTest">Test now</button></span></h2>
     <div id="rtDns"><p class="sub">Reading the router's block-list settings…</p></div>
   </section>
-  <section class="card span-12" id="rtRadioCard">
+  <section class="card span-12" id="rtRadioCard" data-v="main">
     <h2>Radios <span class="sub" id="rtRadioMeta" style="text-transform:none;letter-spacing:0"></span></h2>
     <div id="rtRadios"></div>
   </section>
-  <section class="card span-12" id="rtTrendCard">
+  <section class="card span-12" id="rtTrendCard" data-v="history">
     <h2>Last 30 days <span class="right"><span class="legend"><span><i style="background:var(--critical)"></i>Restart</span></span></span></h2>
     <div class="ins-grid">
       <div class="panel"><h3>Free memory</h3><div class="chart" id="rtMem"></div></div>
@@ -1161,11 +1300,13 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
 <!-- ================= DEVICES ================= -->
 <div class="module" data-mod="devices" hidden>
   <div class="mod-head"><h2 class="mod-title" tabindex="-1">Devices</h2><span class="sub">Everything on your Wi-Fi, how much data each one uses, what it talks to, and control over its internet. Click a row for details, activity and controls.</span></div>
-  <section class="card span-12" id="ctlCard">
+  <div class="tiles" id="ctStats" data-v="control"></div>
+  <section class="card panel span-12" data-v="control"><h3>Rules in effect <span class="sub" id="ctRulesMeta"></span></h3><div id="ctRules"></div></section>
+  <section class="card span-12" id="ctlCard" data-v="control">
     <h2>Control &amp; monitoring</h2>
     <div id="ctlBody"><div class="skel-wrap" aria-hidden="true"><div class="skel md"></div><div class="skel sm"></div></div></div>
   </section>
-  <section class="card span-12">
+  <section class="card span-12" data-v="main">
     <h2>Devices on your Wi-Fi <span class="sub" id="devMeta" style="text-transform:none;letter-spacing:0"></span>
       <span class="right"><span class="legend"><span><i style="background:var(--down)"></i>Download</span><span><i style="background:var(--up)"></i>Upload</span></span>
       <button type="button" id="btnScan">Scan now</button></span>
@@ -1207,57 +1348,56 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
 <!-- ================= TRAFFIC ================= -->
 <div class="module" data-mod="traffic" hidden>
   <div class="mod-head"><h2 class="mod-title">Traffic</h2><span class="sub">Where your internet traffic goes: which apps, which devices, and how it changes day to day.</span></div>
-  <section class="card span-12" id="tfLiveCard">
+  <div class="tiles" id="trNow" data-v="main"></div>
+  <section class="card panel span-12" data-v="main"><h3>Line rate, live <span class="sub" id="trLiveMeta"></span></h3><div class="chart" id="trLive"></div></section>
+  <section class="card span-12" id="tfLiveCard" data-v="main">
     <h2>Right now <span class="sub" style="text-transform:none;letter-spacing:0">updates every 10 s</span></h2>
     <div class="tf-live">
       <div class="panel"><h3>Top devices <span class="sub">download speed now</span></h3><div class="tf-tiles" id="tfTopDev"></div></div>
       <div class="panel"><h3>Top apps <span class="sub">devices connected to each</span></h3><div class="tf-tiles" id="tfTopApps"></div></div>
     </div>
   </section>
-  <section class="card span-12" id="tfCard">
+  <section class="card span-12" id="tfCard" data-v="where breakdown">
     <h2>Where it goes <span class="sub" id="tfMeta" style="text-transform:none;letter-spacing:0"></span>
       <span class="right"><span class="filter-pills" role="group" aria-label="Period" id="tfRange">
         <button type="button" class="fpill" data-days="1" aria-pressed="false">Today</button>
         <button type="button" class="fpill" data-days="7" aria-pressed="false">7 days</button>
         <button type="button" class="fpill" data-days="30" aria-pressed="true">30 days</button></span></span></h2>
     <div class="tiles" id="tfTiles"></div>
-    <div class="panel tf-flow-panel"><h3>From categories to apps to devices <span class="sub">width = data</span><span id="tfLegend" style="margin-left:auto"></span></h3>
-      <div id="tfFlow" class="tf-flow"></div></div>
-    <div class="ins-grid" style="margin-top:16px">
-      <div class="panel wide"><h3>Day by day <span class="sub">by category</span></h3><div class="chart" id="tfDaily"></div></div>
-      <div class="panel"><h3>By category</h3><div id="tfCats"></div></div>
-      <div class="panel"><h3>By device</h3><div id="tfDevs"></div></div>
-      <div class="panel wide"><h3>By app or service</h3><div id="tfSvcs"></div></div>
-      <div class="panel wide"><h3>New this period <span class="sub">apps a device talked to for the first time</span></h3><div id="tfNew"></div></div>
-    </div>
-    <p class="note" id="tfNote"></p>
+
   </section>
+  <section class="card panel tf-flow-panel span-12" data-v="where"><h3>From categories to apps to devices <span class="sub">width = data</span><span id="tfLegend" style="margin-left:auto"></span></h3>
+      <div id="tfFlow" class="tf-flow"></div></section>
+  <section class="card panel span-12" data-v="where"><h3>Day by day <span class="sub">by category</span></h3><div class="chart" id="tfDaily"></div></section>
+  <section class="card panel span-6" data-v="breakdown"><h3>By category</h3><div id="tfCats"></div></section>
+  <section class="card panel span-6" data-v="breakdown"><h3>By device</h3><div id="tfDevs"></div></section>
+  <section class="card panel span-12" data-v="breakdown"><h3>By app or service</h3><div id="tfSvcs"></div></section>
+  <section class="card panel span-12" data-v="breakdown"><h3>New this period <span class="sub">apps a device talked to for the first time</span></h3><div id="tfNew"></div></section>
+  <p class="note" id="tfNote" data-v="where breakdown"></p>
 </div>
 
 <!-- ================= RELIABILITY ================= -->
 <div class="module" data-mod="reliability" hidden>
   <div class="mod-head"><h2 class="mod-title">Reliability</h2><span class="sub">Uptime, outages, speed-test history, router responsiveness and alerts.</span></div>
-  <section class="card span-12" id="relCard">
+  <section class="card span-12" id="relCard" data-v="main">
     <h2>Reliability &amp; alerts <span class="sub" id="relMeta" style="text-transform:none;letter-spacing:0"></span>
       <span class="right"><a class="btnlink" href="/api/report/incidents.csv">Export outages (CSV)</a>
         <a class="btnlink" href="/api/report/speedtests.csv">Export speed tests (CSV)</a></span></h2>
     <div id="relNow"></div>
     <div class="tiles" id="relTiles"></div>
-    <div class="ins-grid">
-      <div class="panel"><h3>Events &amp; outages, last 30 days</h3><div id="relInc"></div></div>
-      <div class="panel"><h3>Speed test history</h3><div id="relSpeed"></div><div id="relAuto" style="margin-top:12px"></div></div>
-      <div class="panel"><h3>Router responsiveness, last 24 h <span id="rhLegend"></span></h3><div class="chart" id="rhChart"></div>
-        <p class="sub" id="rhMeta" style="margin:6px 0 0"></p></div>
-      <div class="panel"><h3>Recent alerts <a class="sub" href="#settings" style="margin-left:auto">Notification settings →</a></h3><div id="relAlerts"></div></div>
-      <div class="panel wide"><h3>Stability: why things stopped <span class="sub">last 30 days</span></h3><div id="relStab"><p class="sub">Reading the router and Windows logs…</p></div></div>
-    </div>
   </section>
+  <section class="card panel span-7" data-v="main"><h3>Events &amp; outages, last 30 days</h3><div id="relInc"></div></section>
+  <section class="card panel span-5" data-v="main"><h3>Recent alerts <a class="sub" href="#settings/notifications" style="margin-left:auto">Notification settings →</a></h3><div id="relAlerts"></div></section>
+  <div class="tiles" id="stbStats" data-v="stability"></div>
+  <section class="card panel span-12" data-v="stability"><h3>Router responsiveness, last 24 h <span id="rhLegend"></span></h3><div class="chart" id="rhChart"></div>
+        <p class="sub" id="rhMeta" style="margin:6px 0 0"></p></section>
+  <section class="card panel span-12" data-v="stability"><h3>Router stability <span class="sub">last 30 days</span></h3><div id="relStab"><p class="sub">Reading the router and Windows logs…</p></div></section>
 </div>
 
 <!-- ================= AUDIT ================= -->
 <div class="module" data-mod="audit" hidden>
   <div class="mod-head"><h2 class="mod-title">Audit</h2><span class="sub">A weekly audit of the router and the internet link: KPIs checked against SLA and quality-of-service targets, scored and graded. Finished weeks are saved as they were.</span></div>
-  <section class="card span-12" id="audCard">
+  <section class="card span-12" id="audCard" data-v="main kpis detail traffic">
     <h2>Weekly performance audit <span class="sub" id="audMeta" style="text-transform:none;letter-spacing:0"></span>
       <span class="right"><select id="audWeek" aria-label="Week to audit"></select>
         <a class="btnlink primary" id="audPdf" download>Download PDF</a>
@@ -1265,49 +1405,51 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
         <a class="btnlink" id="audCsv">Export CSV</a>
         <button type="button" id="audTargetsBtn" aria-expanded="false" aria-controls="audTargets">Targets</button></span></h2>
     <div id="audTargets" hidden></div>
-    <div id="audBody"><div class="skel-wrap" aria-hidden="true"><div class="skel lg"></div><div class="skel md"></div><div class="skel sm"></div></div></div>
   </section>
-  <section class="card span-12"><h2>Week by week</h2><div id="audHist"></div></section>
+  <section class="card span-12" id="audBody" data-v="main"><div class="skel-wrap" aria-hidden="true"><div class="skel lg"></div><div class="skel md"></div><div class="skel sm"></div></div></section>
+  <section class="card panel span-6" id="audSecFind" data-v="main"></section>
+  <section class="card panel span-6" id="audSecActs" data-v="main"></section>
+  <section class="card panel span-12" id="audSecKpi" data-v="kpis"></section>
+  <section class="card panel span-12" id="audSecDays" data-v="kpis"></section>
+  <section class="card panel span-6" id="audSecHours" data-v="detail"></section>
+  <section class="card panel span-6" id="audSecInc" data-v="detail"></section>
+  <section class="card panel span-12" id="audSecCap" data-v="traffic"></section>
+  <section class="card panel span-12" id="audSecTraffic" data-v="traffic"></section>
+  <section class="card panel span-12" id="audSecStab" data-v="traffic"></section>
+  <section class="card panel span-12" data-v="weeks"><h3>Score by week <span class="sub" id="audTrendMeta"></span></h3><div id="audTrend"></div></section>
+  <section class="card span-12" data-v="weeks"><h2>Week by week</h2><div id="audHist"></div></section>
 </div>
 
 <!-- ================= INSIGHTS ================= -->
 <div class="module" data-mod="insights" hidden>
   <div class="mod-head"><h2 class="mod-title">Insights</h2><span class="sub">Usage forecast, latency patterns and what the models have learned.</span></div>
-  <section class="card span-12" id="insCard">
+  <section class="card span-12" id="insCard" data-v="main">
     <h2>Insights &amp; predictions <span class="sub" id="insMeta" style="text-transform:none;letter-spacing:0"></span>
-      <span class="right"><form id="planForm" class="plan"><label class="sub">Data plan <input id="planGb" type="number" min="0" step="1" placeholder="e.g. 200"> GB/month,
-        resets on day <input id="planDay" type="number" min="1" max="28" value="1"></label><button>Save</button></form>
+      <span class="right"><form id="planForm" class="plan"><label class="sub"><span>Data plan <input id="planGb" type="number" min="0" step="1" placeholder="e.g. 200"> GB/month,</span>
+        <span>resets on day <input id="planDay" type="number" min="1" max="28" value="1"></span></label><button>Save</button></form>
         <button type="button" id="btnIns">Retrain now</button></span></h2>
     <div class="tiles" id="insTiles"></div>
-    <div class="jump-bar" id="insJump" role="navigation" aria-label="Jump to Insights section" data-noterm>
-      <button type="button" class="jump-pill" data-jump="#insForecast">Forecast</button>
-      <button type="button" class="jump-pill" data-jump="#insDrivers">Lag drivers</button>
-      <button type="button" class="jump-pill" data-jump="#insLatency">Latency &amp; speed</button>
-      <button type="button" class="jump-pill" data-jump="#insPatterns">Usage patterns</button>
-      <button type="button" class="jump-pill" data-jump="#insDevices">Devices &amp; models</button>
-    </div>
-    <div class="ins-grid">
-      <div class="panel wide" id="insForecast"><h3>Hourly internet usage: last 48 h and next 24 h <span class="sub" id="fcMeta"></span></h3><div class="chart" id="fcChart"></div></div>
-      <div class="panel wide"><h3>Why this forecast? <span id="fcWhyTag"></span></h3><div id="fcWhy"></div></div>
-      <div class="panel wide" id="insDrivers"><h3>What's behind your lag <span id="drvTag"></span></h3><div id="drivers"></div></div>
-      <div class="panel" id="insLatency"><h3>Latency, last 24 h <span id="latLegend"></span></h3><div class="chart" id="latChart"></div></div>
-      <div class="panel"><h3>Network throughput, last 24 h <span id="tpLegend"></span></h3><div class="chart" id="tpChart"></div></div>
-      <div class="panel" id="insPatterns"><h3>When you use data (whole network, 7 days)</h3><div id="heatmap"></div></div>
-      <div class="panel"><h3>Best time to game or call <span class="sub" id="hourMeta"></span></h3><div class="chart" id="hourChart"></div></div>
-      <div class="panel"><h3>How traffic slows your ping <span class="sub" id="scMeta"></span></h3><div class="chart" id="scatter"></div></div>
-      <div class="panel"><h3>Who uses the data <span class="seg"><button type="button" data-share="share24" class="on">24 h</button><button type="button" data-share="share7">7 days</button></span></h3>
-        <div id="share"></div></div>
-      <div class="panel"><h3>Unusual activity (ML)</h3><div id="anoms"></div></div>
-      <div class="panel"><h3>What makes latency unusual <span id="anDrvTag"></span></h3><div id="anDrivers"></div></div>
-      <div class="panel wide" id="insDevices"><h3>Device behavior groups (clustering)</h3><div id="clusters" class="table-wrap" tabindex="0"></div></div>
-      <div class="panel wide"><h3>Models</h3><div id="models" class="table-wrap" tabindex="0"></div></div>
-    </div>
   </section>
+  <section class="card panel span-12" id="insForecast" data-v="main"><h3>Hourly internet usage: last 48 h and next 24 h <span class="sub" id="fcMeta"></span></h3><div class="chart" id="fcChart"></div></section>
+  <section class="card panel span-12" data-v="main"><h3>Why this forecast? <span id="fcWhyTag"></span></h3><div id="fcWhy"></div></section>
+  <section class="card panel span-12" id="insDrivers" data-v="lag"><h3>What's behind your lag <span id="drvTag"></span></h3><div id="drivers"></div></section>
+  <section class="card panel span-6" id="insLatency" data-v="lag"><h3>Latency, last 24 h <span id="latLegend"></span></h3><div class="chart" id="latChart"></div></section>
+  <section class="card panel span-6" data-v="lag"><h3>Network throughput, last 24 h <span id="tpLegend"></span></h3><div class="chart" id="tpChart"></div></section>
+  <section class="card panel span-12" data-v="lag"><h3>How traffic slows your ping <span class="sub" id="scMeta"></span></h3><div class="chart" id="scatter"></div></section>
+  <section class="card panel span-12" id="insPatterns" data-v="usage"><h3>When you use data (whole network, 7 days)</h3><div id="heatmap"></div></section>
+  <section class="card panel span-6" data-v="usage"><h3>Best time to game or call <span class="sub" id="hourMeta"></span></h3><div class="chart" id="hourChart"></div></section>
+  <section class="card panel span-6" data-v="usage"><h3>Who uses the data <span class="seg"><button type="button" data-share="share24" class="on">24 h</button><button type="button" data-share="share7">7 days</button></span></h3>
+        <div id="share"></div></section>
+  <section class="card panel span-6" data-v="models"><h3>Unusual activity (ML)</h3><div id="anoms"></div></section>
+  <section class="card panel span-6" data-v="models"><h3>What makes latency unusual <span id="anDrvTag"></span></h3><div id="anDrivers"></div></section>
+  <section class="card panel span-12" id="insDevices" data-v="models"><h3>Device behavior groups (clustering)</h3><div id="clusters" class="table-wrap" tabindex="0"></div></section>
+  <section class="card panel span-12" data-v="models"><h3>Models</h3><div id="models" class="table-wrap" tabindex="0"></div></section>
 </div>
 
 <!-- ================= OPTIMIZE ================= -->
 <div class="module" data-mod="optimize" hidden>
   <div class="mod-head"><h2 class="mod-title">Optimize</h2><span class="sub">Find what slows your connection and fix it with one click. Every change can be undone.</span></div>
+  <div class="tiles" id="opStats"></div>
   <section class="card span-12">
     <h2>Optimize <span class="sub" id="optMeta" style="text-transform:none;letter-spacing:0"></span>
       <span class="right"><button id="btnOpt" class="primary">Analyze</button></span></h2>
@@ -1319,9 +1461,9 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
 <!-- ================= HELP (filled by glossary.js) ================= -->
 <div class="module" data-mod="help" hidden data-noterm>
   <div class="mod-head"><h2 class="mod-title">Help</h2><span class="sub">What the pages, words, colours and signs in NetCheck mean, in plain language.</span></div>
-  <section class="card span-12"><h2>How to read NetCheck</h2><div id="helpGuide"></div></section>
-  <section class="card span-12"><h2>Colours and signs</h2><div id="helpSigns"></div></section>
-  <section class="card span-12"><h2>Words and abbreviations
+  <section class="card span-12" data-v="main"><h2>How to read NetCheck</h2><div id="helpGuide"></div></section>
+  <section class="card span-12" data-v="signs"><h2>Colours and signs</h2><div id="helpSigns"></div></section>
+  <section class="card span-12" data-v="words"><h2>Words and abbreviations
       <span class="right"><label class="sub" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="helpUnderline">Underline explained words</label>
         <input id="helpSearch" type="search" placeholder="Search, e.g. SINR" aria-label="Search the words and abbreviations"></span></h2>
     <div id="helpTerms"></div></section>
@@ -1330,7 +1472,8 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
 <!-- ================= SETTINGS ================= -->
 <div class="module" data-mod="settings" hidden>
   <div class="mod-head"><h2 class="mod-title">Settings</h2><span class="sub">How NetCheck runs, phone view and notifications.</span></div>
-  <section class="card span-12" id="appCard">
+  <div class="tiles" id="appStats" data-v="main"></div>
+  <section class="card span-12" id="appCard" data-v="main">
     <h2>NetCheck app <span class="sub" id="appMeta" style="text-transform:none;letter-spacing:0"></span>
       <span class="right">
         <button type="button" id="btnRestart" class="btn-icon"><svg class="ic ic-rot" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span>Restart NetCheck</span></button>
@@ -1341,11 +1484,11 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
       <div class="panel"><h3>Phone view</h3><div id="appLan"><p class="sub">Checking…</p></div></div>
     </div>
   </section>
-  <section class="card span-7" id="notifyCard">
+  <section class="card span-12" id="notifyCard" data-v="notifications">
     <h2>Windows notifications &amp; automatic recovery</h2>
     <div id="relNotify"><div class="skel-wrap" aria-hidden="true"><div class="skel md"></div><div class="skel sm"></div></div></div>
   </section>
-  <div class="span-5" style="display:grid;gap:18px;align-content:start">
+  <div class="span-12" data-v="appearance" style="display:grid;gap:18px;align-content:start">
     <section class="card" id="appearanceCard" data-noterm>
       <h2>Appearance</h2>
       <p class="sub" style="margin:0 0 10px">Follows your Windows theme by default, or pin light or dark mode on this browser.</p>
@@ -1368,10 +1511,10 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
       <h2>Other settings</h2>
       <p class="sub" style="margin:0 0 10px">These live next to what they change:</p>
       <ul class="links">
-        <li><a href="#connection">Router login</a><span class="sub">Connection page, Router card</span></li>
-        <li><a href="#insights">Data plan and billing day</a><span class="sub">Insights page, top of the card</span></li>
-        <li><a href="#reliability">Scheduled speed tests</a><span class="sub">Reliability page, under Speed test history</span></li>
-        <li><a href="#mobile">Saved router spots</a><span class="sub">Mobile signal page, Placement mode</span></li>
+        <li><a href="#connection/router">Router login</a><span class="sub">Internet, Router login tab</span></li>
+        <li><a href="#insights">Data plan and billing day</a><span class="sub">Reports, Forecast tab, top of the card</span></li>
+        <li><a href="#connection/speed">Scheduled speed tests</a><span class="sub">Internet, Speed test tab</span></li>
+        <li><a href="#mobile">Saved router spots</a><span class="sub">Internet, Mobile signal tab, Placement mode</span></li>
         <li><a href="#devices">Device names</a><span class="sub">Devices page: click a device, then Rename</span></li>
       </ul>
     </section>
@@ -1540,19 +1683,6 @@ async function runTest() {
   b.disabled = false; b.classList.remove("spin"); NC.publish("testing", false);
 }
 $("#btnTest").onclick = runTest;
-
-$("#btnSpeed").onclick = async () => {
-  const b = $("#btnSpeed"), [d, u] = $("#speedCap").value.split(",").map(Number);
-  b.disabled = true; b.classList.add("spin"); $("#speedRes").textContent = "Testing… (~20 s)";
-  try { renderSpeed(await api("/api/speedtest", {method: "POST", body: JSON.stringify({max_mb_down: d, max_mb_up: u})})); }
-  catch (e) { $("#speedRes").textContent = "Speed test failed: " + e.message; }
-  b.disabled = false; b.classList.remove("spin");
-};
-function renderSpeed(s) {
-  if (!s || !s.download) return;
-  $("#speedRes").innerHTML = `<b style="color:var(--text)">↓ ${s.download.mbps} Mb/s</b> &nbsp; <b style="color:var(--text)">↑ ${s.upload.mbps} Mb/s</b>
-    &nbsp;·&nbsp; used ${fmtB(s.download.bytes + s.upload.bytes)} &nbsp;·&nbsp; ${new Date(s.at*1000).toLocaleTimeString()}`;
-}
 
 // ---------- live + router ----------
 let liveState = {};
@@ -1984,7 +2114,6 @@ $("#btnOpt").onclick = () => { optMsg = {}; runOpt(); };
   await refreshLive();
   const last = await api("/api/test").catch(() => ({}));
   if (last.gateway) renderTest(last); else runTest();
-  renderSpeed(await api("/api/speedtest").catch(() => ({})));
   refreshDevices();
   api("/api/optimize").then(o => { if (o.findings) { optData = o; renderOpt(); } }).catch(() => {});
   setInterval(refreshLive, 3000);
@@ -1998,6 +2127,8 @@ $("#btnOpt").onclick = () => { optMsg = {}; runOpt(); };
 <script src="/static/router.js"></script>
 <script src="/static/traffic.js"></script>
 <script src="/static/mobile.js"></script>
+<script src="/static/speedtest.js"></script>
+<script src="/static/fill.js"></script>
 <script src="/static/qr.js"></script>
 <script src="/static/app.js"></script>
 <script src="/static/overview.js"></script>

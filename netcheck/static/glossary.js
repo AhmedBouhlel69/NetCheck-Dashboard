@@ -118,10 +118,17 @@ function showFor(el) {
   tip.style.top = (r.bottom + 6 + tip.offsetHeight > innerHeight ? Math.max(8, r.top - tip.offsetHeight - 6) : r.bottom + 6) + "px";
 }
 document.addEventListener("click", e => {
-  const el = e.target.closest?.("abbr.term, .dot[data-xdot]"), tip = tipEl();
-  if (el) { e.stopPropagation(); showFor(el); tip.dataset.pinned = "1"; return; }  // don't also open the card or row around it
+  const el = e.target.closest?.("abbr.term, .dot[data-xdot], .xinfo[data-tip]"), tip = tipEl();
+  if (el) { e.stopPropagation(); if (el.matches(".xinfo")) e.preventDefault(); /* not a click on the label around it */
+    showFor(el); tip.dataset.pinned = "1"; return; }  // don't also open the card or row around it
   if (tip?.dataset.pinned) { delete tip.dataset.pinned; tip.style.display = "none"; }
 }, true);
+// WCAG 1.4.13: Escape dismisses an explanation without moving focus; Enter/Space on a focused "i" pins it like a tap
+document.addEventListener("keydown", e => {
+  const tip = tipEl();
+  if (e.key === "Escape" && tip && tip.style.display === "block") { delete tip.dataset.pinned; tip.style.display = "none"; }
+  else if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".xinfo[data-tip]")) { e.preventDefault(); showFor(e.target); tip.dataset.pinned = "1"; }
+});
 const css = document.createElement("style");
 css.textContent = `abbr.term { text-decoration: underline dotted; text-decoration-color: color-mix(in srgb, var(--muted) 65%, transparent); text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: help; border-radius: 2px; }
 abbr.term:hover { text-decoration-color: var(--accent); }
@@ -132,15 +139,37 @@ abbr.term:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px;
 document.head.appendChild(css);
 
 // ---------------------------------------------------------------- the Help page
-const GUIDE = [
-  ["Overview", "Start here. Each card is one part of your connection. Green means fine; amber or red means have a look. Click a card to open its page."],
-  ["Connection", "Tests your internet right now (“Run check”) and shows the router. The speed test uses real mobile data."],
-  ["Mobile signal", "How well the router hears the mobile tower. If the grades say poor, use Placement mode and move the router to a better spot."],
-  ["Devices", "Everything connected to your Wi-Fi, and how much data each one uses."],
-  ["Reliability", "When the internet failed and for how long. You can export it for your provider."],
-  ["Insights", "Predictions and patterns: how much data you'll use, when the connection is best, and what causes lag."],
-  ["Optimize", "Finds settings that slow you down and fixes them with one click. Every change can be undone."],
-  ["Settings", "Start NetCheck with Windows, see it on your phone, and choose which alerts you get."],
+const GUIDE = [  // the pages of NetCheck by group: [label, address, what it's for]
+  ["Home", [["Home", "overview", "The state of your connection in one sentence, what needs attention, today's numbers and who is busy right now."]]],
+  ["Internet", [
+    ["Connection", "connection", "Tests the internet right now (“Run check”): ping, jitter, loss, DNS, your public address, with the last 24 hours behind it."],
+    ["Speed test", "connection/speed", "Download, upload, ping and how much the line lags while it's busy, plus every earlier test. It uses real mobile data."],
+    ["Router login", "connection/router", "Sign in to the router; its model, uptime, live line rate and who used the data."],
+    ["Mobile signal", "mobile", "How well the router hears the tower: the 4G anchor and the 5G leg. Use Placement mode to find a better spot."],
+    ["Signal history", "mobile/history", "Whether the radio explains the lag, and every 5G drop and tower change."],
+    ["Outages & alerts", "reliability", "When the internet failed and for how long, and the alerts you were sent. You can export it for your provider."],
+    ["Stability", "reliability/stability", "Router restarts and how responsive the router has been."],
+    ["Optimize", "optimize", "Finds settings that slow you down and fixes them with one click. Every change can be undone."]]],
+  ["Devices", [
+    ["Devices", "devices", "Everything on your Wi-Fi, its data use and what it talks to. Click a row for details."],
+    ["Control", "devices/control", "Who is blocked, paused or on a schedule, and the rules for new devices."]]],
+  ["Traffic", [
+    ["Right now", "traffic", "The line rate live, and the devices and apps busiest this moment."],
+    ["Where it goes", "traffic/where", "Categories, apps and devices as a flow, and day-by-day bars."],
+    ["Breakdown", "traffic/breakdown", "The same traffic as tables, with the change against the period before."]]],
+  ["Router", [
+    ["Health", "router", "A health score with the reason for each factor, and the Wi-Fi radios."],
+    ["Ad blocking", "router/blocking", "Ad and malware blocking at the router's DNS."],
+    ["Last 30 days", "router/history", "Memory, load and response time, with every restart marked."]]],
+  ["Reports", [
+    ["Audit", "audit", "The weekly report card: score, SLA verdict, findings and what to do. Scorecard, Latency & incidents and Traffic & stability hold the detail."],
+    ["Week by week", "audit/weeks", "Every week's score side by side."],
+    ["Forecast", "insights", "Data used so far, the forecast for the next day and your data plan."],
+    ["Lag & latency", "insights/lag", "What is behind the lag, and how traffic slows your ping."],
+    ["Usage patterns", "insights/usage", "When you use data and the best time to game or call."],
+    ["Devices & models", "insights/models", "Unusual activity, device groups and what the models learned."]]],
+  ["Help & settings", [
+    ["Settings", "settings", "Start NetCheck at login, phone view, notifications and appearance."]]],
 ];
 const sw = c => `<i style="display:inline-block;width:12px;height:12px;border-radius:2px;background:${c};vertical-align:-1px"></i>`;
 const line = (style) => `<svg width="34" height="12" style="vertical-align:-1px"><line x1="1" x2="33" y1="6" y2="6" ${style}/></svg>`;
@@ -199,7 +228,7 @@ const SIGNS = [
 
 function renderHelp() {
   const g = document.getElementById("helpGuide"); if (!g) return;
-  g.innerHTML = `<ol class="hguide">${GUIDE.map(([p, t]) => `<li><a href="#${p.toLowerCase().replace(" signal", "")}">${esc(p)}</a><span>${esc(t)}</span></li>`).join("")}</ol>
+  g.innerHTML = `<div class="hmap">${GUIDE.map(([grp, pages]) => `<div><h3>${esc(grp)}</h3><ul class="hlist">${pages.map(([p, h, t]) => `<li><a href="#${h}">${esc(p)}</a><span>${esc(t)}</span></li>`).join("")}</ul></div>`).join("")}</div>
     <p class="sub" style="margin:10px 0 0">Anywhere in NetCheck, words with a dotted underline explain themselves when you point at them or tap them, and an “i” says how a number is measured. The <b>Analyst</b> button (bottom right, or press /) answers questions about your figures in plain English, and every chart has an <b>Explain</b> button.</p>`;
   document.getElementById("helpSigns").innerHTML = `<div class="hsigns">${SIGNS.map(([h, rows]) => `<div><h3>${esc(h)}</h3><table><tbody>${rows.map(([s, t]) =>
     `<tr><td class="hs">${s}</td><td>${esc(t)}</td></tr>`).join("")}</tbody></table></div>`).join("")}</div>`;
