@@ -105,6 +105,13 @@ New table `stability_events (ts, source, kind, detail)`. Sources: netcheck, pc, 
 
 ## Phase 2: New views
 
+**Status: done 2026-12-06** (Router page, Traffic page, audit sections; `netcheck/views.py`, `static/router.js`, `static/traffic.js`).
+- **Health score:** 95/100 (good) right now. The one fair factor is 8 failed reads in 24 h.
+- **Live channel and devices per band aren't available.** `luci-rpc.getWirelessDevices` answers quickly but empty, and `iwinfo assoclist` is empty too (MediaTek driver). So the Radios cards show each band's settings (Wi-Fi 6, 160 MHz on 5 GHz, 40 MHz on 2.4 GHz, channel auto) and live traffic per band from the interface counters.
+- **Charts** use the validated categorical palette (`--cat-1..7`, fixed per category, everything else grey "Other"). Lines break where nothing was recorded instead of bridging the gap.
+- **Audit:** "Traffic this week" and "Stability" sections, plus the KPIs *Unexpected router restarts* and *Data plan on track*. Weeks saved before keep their layout.
+- **App icons:** coloured letter tiles for now. The brand icon set waits for your OK (question 3).
+
 ### 2a. Router page (new; groups everything about the box)
 - **Health score** (good / fair / poor) from memory available, load, API response, failed reads, connection-table use and restarts in the last 7 days. Each factor shows its value and limit ("why", same style as the verdicts).
 - **30-day charts:** memory available, load, API response time, connections. Restarts are marked on every chart.

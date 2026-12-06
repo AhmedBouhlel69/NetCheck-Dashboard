@@ -142,6 +142,16 @@ class Traffic:
         # coverage only over days that have both: per-service tracking may have started later than the WAN counters
         both = [d for d in series if d["total"] and d["wan_bytes"]]
         covered = (sum(d["total"] for d in both) / sum(d["wan_bytes"] for d in both)) if both else None
+        pairs = {}
+        for r in cur:  # service x device, for the flow view
+            pairs[(r[2], r[1])] = pairs.get((r[2], r[1]), 0) + (r[4] or 0)
+        since_ts = datetime.combine(date.fromisoformat(d0), datetime.min.time()).timestamp()
+        with self.lock:
+            fresh = self.db.execute(f"SELECT mac, service, first FROM svc_seen WHERE first >= ? {f} ORDER BY first DESC LIMIT 60",
+                                    [since_ts, *args]).fetchall()
+            oldest = self.db.execute("SELECT MIN(first) FROM svc_seen").fetchone()[0]
+        # services seen in the first day of tracking are "new" only because tracking started: leave them out
+        fresh = [r for r in fresh if not r[1].startswith("unnamed") and (oldest is None or r[2] > oldest + 86400)]
         return {
             "days": days, "from": d0, "to": date.today().isoformat(), "generated": time.time(),
             "total_bytes": sum(r[4] or 0 for r in cur), "wan_bytes": wan_total,
@@ -151,5 +161,7 @@ class Traffic:
             "by_service": by_service,
             "by_device": ranked(group(cur, 1), pd, "mac", label=lambda m: names.get(m) or m, n=40),
             "daily": series,
+            "pairs": [{"service": s, "mac": m, "bytes": b} for (s, m), b in sorted(pairs.items(), key=lambda kv: -kv[1])[:200]],
+            "new_services": [{"mac": m, "label": names.get(m) or m, "service": s, "first": t} for m, s, t in fresh],
             "history_from": first,
         }

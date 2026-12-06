@@ -21,6 +21,39 @@ const durTxt = s => s == null ? "–" : s < 90 ? `${Math.round(s)} s` : fmtDur(s
 const when = ts => new Date(ts * 1000).toLocaleString([], {weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
 const slaTxt = v => v === true ? ["pass", "SLA met"] : v === false ? ["fail", "SLA not met"] : ["nodata", "Not judged"];
 
+// ---- sections added 2026-12-06 (weeks saved earlier don't have them, so each one only shows when present) ----
+const GB = b => b == null ? "–" : fmtB(b);
+const vs = (b, p) => p ? `${b >= p ? "▲" : "▼"} ${Math.abs((b / p - 1) * 100).toFixed(0)}%` : "";
+function trafficPanel(R) {
+  const T = R.traffic; if (!T) return "";
+  const D = T.daily30 || [], mx = Math.max(1, ...D.map(d => d.bytes || 0));
+  const bars = `<div class="aud-hours" role="img" aria-label="Data per day over 30 days, this week highlighted">${D.map(d =>
+    `<div data-tip="<b>${esc(new Date(d.day + "T12:00").toLocaleDateString(undefined, {weekday: "short", day: "numeric", month: "short"}))}</b><br>${esc(GB(d.bytes))}${d.in_week ? "<br>this week" : ""}">
+      <i style="height:${d.bytes ? Math.max(3, 100 * d.bytes / mx) : 0}%;${d.in_week ? "" : "opacity:.35"}"></i><span>${d.in_week ? new Date(d.day + "T12:00").getDate() : ""}</span></div>`).join("")}</div>`;
+  const list = (rows, label) => rows && rows.length ? `<table><thead><tr><th>${label}</th><th class="num">Data</th><th class="num">Share</th><th class="num">vs last week</th></tr></thead><tbody>${rows.map(r =>
+    `<tr><td>${esc(String(r.label).replace(/^unnamed servers \((.*)\)$/, "unnamed ($1)"))}</td><td class="num">${esc(GB(r.bytes))}</td><td class="num">${(r.share * 100).toFixed(0)}%</td><td class="num sub">${vs(r.bytes, r.prev)}</td></tr>`).join("")}</tbody></table>` : "";
+  const P = R.info?.plan;
+  return `<div class="panel wide"><h3>Traffic this week <span class="sub">${esc(GB(T.week_bytes))}${T.prev_week_bytes ? ` · last week ${esc(GB(T.prev_week_bytes))}` : ""}${T.avg4_bytes ? ` · 4-week average ${esc(GB(T.avg4_bytes))}` : ""}</span></h3>
+    ${bars}
+    ${P ? `<p class="sub" style="margin:8px 0 0">Data plan: ${esc(GB(P.used))} of ${P.quota_gb} GB used since ${esc(P.period_start)}; projected ${P.projected_pct.toFixed(0)}% by ${esc(P.period_end)}.</p>` : ""}
+    <div class="ins-grid" style="margin-top:10px"><div>${list(T.top_devices, "Top devices")}</div><div>${list(T.top_services, "Top apps and services")}</div></div>
+    ${(T.new_services || []).length ? `<p class="sub" style="margin:8px 0 0">New this week: ${T.new_services.slice(0, 8).map(n => `${esc(n.service)} (${esc(n.label)})`).join(", ")}.</p>` : ""}
+    ${(T.spikes || []).length ? `<p class="sub" style="margin:4px 0 0">Usage spikes: ${T.spikes.slice(0, 4).map(s => esc(s.title)).join("; ")}.</p>` : ""}</div>`;
+}
+function stabilityPanel(R) {
+  const S = R.stability; if (!S) return "";
+  const G = S.gap_seconds || {}, LBL = {pc_crash: "PC froze or crashed", pc_off: "PC off", pc_sleep: "PC asleep", netcheck_stopped: "NetCheck closed",
+    netcheck_crash: "NetCheck stopped unexpectedly", not_running: "NetCheck not running", unknown: "unknown"};
+  const gaps = Object.entries(G).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${LBL[k] || k} ${fmtDur(v)}`).join(" · ");
+  const rr = S.router_restarts || [];
+  return `<div class="panel wide"><h3>Stability <span class="sub">why things stopped this week</span></h3><div class="kv">
+      <span class="k">Router restarts</span><span class="v">${rr.length ? rr.map(r => `${esc(when(r.ts))}: ${esc(r.detail)}`).join("<br>") : S.tracked_from ? "none" : "not tracked yet"}</span>
+      <span class="k">This PC froze or crashed</span><span class="v">${(S.pc_crashes || []).length ? S.pc_crashes.map(c => `${esc(when(c.ts))}: ${esc(c.why || "")}`).join("<br>") : "never"}</span>
+      <span class="k">NetCheck crashes</span><span class="v">${S.tracked_from ? S.netcheck_crashes : "not tracked yet"}</span>
+      <span class="k">Time not recorded</span><span class="v">${gaps || "none"}</span>
+      <span class="k">Failed router reads</span><span class="v">${S.failed_reads ?? "–"}</span></div></div>`;
+}
+
 function render() {
   if (!R) return;
   const K = Object.fromEntries(R.kpis.map(k => [k.key, k]));
@@ -99,6 +132,7 @@ function render() {
         <span class="k">Router load, median</span><span class="v">${I.router_load_p50 == null ? "–" : I.router_load_p50.toFixed(1)}</span>
         <span class="k">Cell changes · 5G drops</span><span class="v">${I.cell_changes} · ${I.nr_drops_total}</span>
         <span class="k">Brief interruptions (&lt; 60 s)</span><span class="v">${I.brief_interruptions}</span></div></div>
+      ${trafficPanel(R)}${stabilityPanel(R)}
     </div>`;
   const rg = $("#audRegen");
   if (rg) rg.onclick = async () => {

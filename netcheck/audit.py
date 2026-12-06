@@ -65,11 +65,17 @@ KPIS = {
                 "SINR of the 5G leg while it's attached."),
     "nr_drops": ("radio", "5G drops per day", "/day", "low", 5, 15, 1, False,
                  "Times per day the 5G leg detached and the link fell back to 4G only."),
+    "router_restarts": ("router", "Unexpected router restarts", "", "low", 0, 1, 1, False,
+                        "Restarts the router did on its own (not from NetCheck's Reboot button or automatic recovery), "
+                        "detected from its uptime. Each one cuts the internet for every device for about 2 minutes."),
+    "plan_on_track": ("capacity", "Data plan on track", "%", "low", 100, 110, 1, False,
+                      "Projected data use by the end of the billing period, as a share of the plan set on Insights "
+                      "(used so far + the average day × days left). Only scored when a plan is set."),
     "coverage": ("audit", "Monitoring coverage", "%", "high", 90, 70, 0, False,
                  "Share of the week NetCheck was running and sampling. Not scored: it says how much to trust the rest."),
 }
 GROUPS = {"sla": "Service level (availability)", "qos": "Quality of service", "router": "Router & Wi-Fi health",
-          "radio": "Mobile radio (5G NSA)", "audit": "Audit validity"}
+          "radio": "Mobile radio (5G NSA)", "capacity": "Traffic & capacity", "audit": "Audit validity"}
 GRADES = ((90, "A"), (80, "B"), (70, "C"), (60, "D"), (0, "F"))
 
 
@@ -254,6 +260,10 @@ class Audit:
         rspan = (float(radio[-1, 0]) - float(radio[0, 0])) / 86400 if len(radio) > 1 else 0
         v["nr_drops"] = drops / max(rspan, 1 / 24) if len(endc) > 1 else None
 
+        v["router_restarts"] = self._router_restarts(a, b_eff)
+        plan = self._plan(b_eff)
+        v["plan_on_track"] = plan["projected_pct"] if plan else None
+
         kpis = []
         for k, (grp, label, unit, better, *_rest) in KPIS.items():
             st = status_of(k, v.get(k), targets)
@@ -288,6 +298,7 @@ class Audit:
             "wifi_incidents": sum(1 for i in incs if i["kind"] == "wifi"),
             "wifi_s": wifi_s, "down_s": down_s, "degraded_s": degr_s, "observed_s": seen,
             "samples": int(len(ts)), "nr_drops_total": drops, "cell_changes": cell_changes,
+            "plan": plan,
         }
         return {"kpis": kpis, "score": score, "grade": grade_of(score), "sla_met": sla_met, "info": info,
                 "_q": q, "_incs": incs, "_radio": radio, "_mos": mos, "_usage": usage}
@@ -322,6 +333,7 @@ class Audit:
             "incidents": [{"start": i["start"], "end": i["end"], "ongoing": i["ongoing"], "kind": i["kind"],
                            "duration_s": min(i["end"], min(b, now)) - max(i["start"], a), "worst_rtt": i["worst_rtt"],
                            "max_loss": i["max_loss"]} for i in cur["_incs"]],
+            "traffic": self._traffic(a, b, now), "stability": self._stability(a, min(b, now)),
             "method": {"outage_min_s": OUTAGE_MIN_S, "qos_rtt_ms": QOS_RTT_MS, "qos_jitter_ms": QOS_JITTER_MS,
                        "sample_s": 30, "weights": "pass = full weight, warning = half, fail = 0",
                        "grades": "A ≥ 90, B ≥ 80, C ≥ 70, D ≥ 60, F below"},
@@ -329,6 +341,117 @@ class Audit:
         rep["findings"], rep["actions"] = self._findings(rep)
         rep["summary"] = self._summary(rep)
         return rep
+
+    # ---------------- traffic, capacity and stability (sections added 2026-12-06) ----------------
+    def _table(self, name: str) -> bool:
+        return bool(self._q("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)))
+
+    def _tracking_start(self) -> float | None:
+        if not self._table("app_runs"):
+            return None
+        r = self._q("SELECT MIN(start) FROM app_runs", ())
+        return r[0][0] if r and r[0][0] else None
+
+    def _router_restarts(self, a: float, b: float) -> float | None:
+        t0 = self._tracking_start()
+        if t0 is None or b <= t0 or not self._table("stability_events"):
+            return None  # restarts weren't tracked yet in that week
+        rows = self._q("SELECT data FROM stability_events WHERE source = 'router' AND kind = 'reboot' AND ts >= ? AND ts < ?", (a, b))
+        return float(sum(1 for (d,) in rows if json.loads(d or "{}").get("cause", "").startswith("unexpected")))
+
+    def _plan(self, ref: float) -> dict | None:
+        """Where the data plan stands at `ref`: used since the billing day, projected to the period's end."""
+        st = self.h.get_settings()
+        if not st.get("quota_gb") or not self._table("usage_daily"):
+            return None
+        d = date.fromtimestamp(ref)
+        bd = st["billing_day"]
+        start = d.replace(day=bd) if d.day >= bd else (d.replace(day=1) - timedelta(days=1)).replace(day=bd)
+        end = (start.replace(day=1) + timedelta(days=32)).replace(day=bd)
+        rows = self._q("SELECT SUM(down) + SUM(up) FROM usage_daily WHERE mac = 'WAN' AND day >= ? AND day <= ?",
+                       (start.isoformat(), d.isoformat()))
+        used = (rows[0][0] or 0) if rows else 0
+        elapsed = max(1, (d - start).days + 1)
+        left = max(0, (end - d).days - 1)
+        projected = used + used / elapsed * left
+        quota = st["quota_gb"] * 1e9
+        return {"quota_gb": st["quota_gb"], "period_start": start.isoformat(), "period_end": end.isoformat(),
+                "used": used, "projected": projected, "projected_pct": 100 * projected / quota, "used_pct": 100 * used / quota}
+
+    def _names(self) -> dict:
+        names = {}
+        if self._table("seen"):
+            names.update({m: h for m, h in self._q("SELECT mac, COALESCE(hostname, type) FROM seen", ()) if h})
+        if self._table("names"):
+            names.update(dict(self._q("SELECT mac, name FROM names", ())))
+        return names
+
+    def _traffic(self, a: float, b: float, now: float) -> dict | None:
+        if not self._table("usage_daily") or not self._table("traffic_daily"):
+            return None
+        d0, d1 = date.fromtimestamp(a), date.fromtimestamp(b - 1)
+        wk = lambda x, y: self._q("SELECT SUM(down) + SUM(up) FROM usage_daily WHERE mac = 'WAN' AND day >= ? AND day <= ?",
+                                  (x.isoformat(), y.isoformat()))[0][0]
+        week = wk(d0, d1) or 0
+        # compare only with weeks the WAN counters recorded from their first day (history began part-way through a week)
+        first_wan = self._q("SELECT MIN(day) FROM usage_daily WHERE mac = 'WAN'", ())[0][0]
+        full = lambda i: bool(first_wan) and (d0 - timedelta(days=7 * i)).isoformat() >= first_wan
+        prev = wk(d0 - timedelta(days=7), d1 - timedelta(days=7)) if full(1) else None
+        avg4 = [wk(d0 - timedelta(days=7 * i), d1 - timedelta(days=7 * i)) for i in range(1, 5) if full(i)]
+        avg4 = [x for x in avg4 if x]
+        series = dict(self._q("SELECT day, down + up FROM usage_daily WHERE mac = 'WAN' AND day > ? AND day <= ?",
+                              ((d1 - timedelta(days=30)).isoformat(), d1.isoformat())))
+        daily30 = [{"day": (d1 - timedelta(days=29 - i)).isoformat(), "bytes": series.get((d1 - timedelta(days=29 - i)).isoformat()),
+                    "in_week": d0 <= d1 - timedelta(days=29 - i) <= d1} for i in range(30)]
+        names = self._names()
+
+        def top(col, prev_rows):
+            cur = self._q(f"SELECT {col}, SUM(bytes) FROM traffic_daily WHERE day >= ? AND day <= ? GROUP BY {col} ORDER BY 2 DESC LIMIT 5",
+                          (d0.isoformat(), d1.isoformat()))
+            pv = dict(self._q(f"SELECT {col}, SUM(bytes) FROM traffic_daily WHERE day >= ? AND day <= ? GROUP BY {col}",
+                              ((d0 - timedelta(days=7)).isoformat(), (d1 - timedelta(days=7)).isoformat()))) if prev_rows else {}
+            tot = self._q("SELECT SUM(bytes) FROM traffic_daily WHERE day >= ? AND day <= ?", (d0.isoformat(), d1.isoformat()))[0][0] or 1
+            return [{"key": k, "label": names.get(k, k) if col == "mac" else k, "bytes": v, "share": v / tot, "prev": pv.get(k)} for k, v in cur]
+        first = self._q("SELECT MIN(day) FROM traffic_daily", ())[0][0]
+        prev_ok = bool(first) and first <= (d0 - timedelta(days=7)).isoformat()
+        new = []
+        if self._table("svc_seen"):
+            oldest = self._q("SELECT MIN(first) FROM svc_seen", ())[0][0] or 0
+            new = [{"mac": m, "label": names.get(m, m), "service": sv, "first": t}
+                   for m, sv, t in self._q("SELECT mac, service, first FROM svc_seen WHERE first >= ? AND first < ? ORDER BY first", (a, b))
+                   if t > oldest + 86400 and not sv.startswith("unnamed")][:20]
+        spikes = [{"ts": t, "title": ti, "body": bo} for t, ti, bo in
+                  self._q("SELECT ts, title, body FROM alerts WHERE category = 'usage_spike' AND ts >= ? AND ts < ? ORDER BY ts", (a, b))] \
+            if self._table("alerts") else []
+        return {"week_bytes": week, "prev_week_bytes": prev, "avg4_bytes": sum(avg4) / len(avg4) if avg4 else None,
+                "daily30": daily30, "top_devices": top("mac", prev_ok), "top_services": top("service", prev_ok),
+                "top_categories": top("category", prev_ok), "new_services": new, "spikes": spikes[:10],
+                "history_from": first}
+
+    def _stability(self, a: float, b: float) -> dict | None:
+        t0 = self._tracking_start()
+        out = {"tracked_from": t0, "router_restarts": [], "netcheck_crashes": 0, "pc_crashes": [], "gap_seconds": {},
+               "failed_reads": None}
+        if self._table("stability_events"):
+            for ts, kind, detail, data in self._q("SELECT ts, kind, detail, data FROM stability_events WHERE source = 'router' AND ts >= ? AND ts < ? "
+                                                  "ORDER BY ts", (a, b)):
+                if kind == "reboot":
+                    out["router_restarts"].append({"ts": ts, "detail": detail, "cause": json.loads(data or "{}").get("cause")})
+            out["netcheck_crashes"] = self._q("SELECT COUNT(*) FROM stability_events WHERE source = 'netcheck' AND ts >= ? AND ts < ?",
+                                              (a, b))[0][0]
+        r = self._q("SELECT SUM(ct_fail) FROM router_health WHERE ts >= ? AND ts < ?", (a, b))
+        out["failed_reads"] = r[0][0] if r else None
+        st = getattr(self, "stability", None)
+        if st is not None:
+            try:
+                out["pc_crashes"] = [{"ts": e["ts"], "why": e.get("why"), "bugcheck": e.get("bugcheck")}
+                                     for e in st.pc_events(a, b) if e["kind"] == "unexpected_shutdown" and "bugcheck" in e]
+                for g in st.gaps(a):
+                    if g["start"] < b:
+                        out["gap_seconds"][g["label"]] = out["gap_seconds"].get(g["label"], 0) + min(g["end"], b) - g["start"]
+            except Exception as e:
+                out["error"] = f"{type(e).__name__}: {e}"
+        return out
 
     @staticmethod
     def _strip(c: dict) -> dict:
@@ -408,6 +531,28 @@ class Audit:
         if val("coverage") is not None and val("coverage") < KPIS["coverage"][5]:
             f.append(("warning", f"NetCheck only watched {val('coverage'):.0f}% of the week, so these figures cover part of it."))
             acts.append("Turn on “Start with Windows” (Settings → NetCheck app) so the next audit covers the whole week.")
+        stab, trf = rep.get("stability") or {}, rep.get("traffic") or {}
+        pcc = stab.get("pc_crashes") or []
+        if pcc:
+            bsod = [c for c in pcc if c.get("bugcheck")]
+            f.append(("critical", f"This PC froze, crashed or lost power {len(pcc)} time(s) this week"
+                      + (f", {len(bsod)} with a blue screen" if bsod else "") + ". That's when NetCheck stops recording, and it isn't the router."))
+            acts.append("For the PC crashes: install Windows and driver updates (chipset, Wi-Fi, graphics), check sleep settings, "
+                        "run Windows Memory Diagnostic (mdsched) and check the power supply or battery.")
+        own = [r for r in stab.get("router_restarts") or [] if (r.get("cause") or "").startswith("unexpected")]
+        if own:
+            f.append(("warning", f"The router restarted on its own {len(own)} time(s): " + "; ".join(r["detail"] for r in own[:2])))
+            acts.append("If the router keeps restarting on its own, note the times (Router page) and check its power adapter and placement (heat).")
+        if trf.get("week_bytes") and trf.get("avg4_bytes"):
+            ratio = trf["week_bytes"] / trf["avg4_bytes"]
+            if ratio >= 1.5 or ratio <= 0.5:
+                f.append(("info", f"Data use was {trf['week_bytes'] / 1e9:.1f} GB, {'up' if ratio > 1 else 'down'} "
+                                  f"{abs(ratio - 1) * 100:.0f}% on the 4-week average ({trf['avg4_bytes'] / 1e9:.1f} GB)."))
+        plan = (rep.get("info") or {}).get("plan")
+        if plan and st("plan_on_track") in ("warn", "fail"):
+            f.append(("warning" if st("plan_on_track") == "warn" else "critical",
+                      f"At this pace the data plan reaches {plan['projected_pct']:.0f}% of {plan['quota_gb']:g} GB by {plan['period_end']}."))
+            acts.append("Pause or limit the biggest users on the Traffic and Devices pages, or schedule big downloads after the billing day.")
         if st("availability") in ("warn", "fail"):
             f.append(("critical" if st("availability") == "fail" else "warning",
                       f"Availability was {val('availability'):.2f}%, under the {k['availability']['target']:g}% target: "
@@ -696,12 +841,59 @@ html{{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 <tr><td>4G anchor cell changes · 5G drops</td><td class=num>{info["cell_changes"]} · {info["nr_drops_total"]}</td></tr>
 <tr><td>Brief interruptions (&lt; {m["outage_min_s"]} s) · PC-side Wi-Fi incidents</td><td class=num>{info["brief_interruptions"]} · {info["wifi_incidents"]}</td></tr>
 </tbody></table>
+{_traffic_html(rep, e, ts)}{_stability_html(rep, e, ts)}
 <h2>Method</h2><p class=muted>Quality samples every {m["sample_s"]} s (4 pings to 1.1.1.1 plus 1 to the router); outages confirmed with 8.8.8.8 and an HTTPS check.
 Outages shorter than {m["outage_min_s"]} s count toward availability but not toward the outage count or MTTR. QoS class: latency ≤ {m["qos_rtt_ms"]} ms,
 jitter ≤ {m["qos_jitter_ms"]} ms, no loss. Score: {e(m["weights"])}, weighted by KPI importance; grades {e(m["grades"])}. “SLA met” requires every KPI tagged SLA to be met.
 Time NetCheck wasn't running is left out rather than counted as up or down; monitoring coverage shows how much of the week was watched.</p>
 <p class=muted style="margin-top:24px;font-size:11px">NetCheck weekly audit · {wk} · generated {ts(rep["generated"])} on this PC from NetCheck's own measurements.</p>
 </main></body></html>"""
+
+
+def _traffic_html(rep: dict, e, ts) -> str:
+    t = rep.get("traffic")
+    if not t:
+        return ""
+    d30 = t.get("daily30") or []
+    mx = max([d["bytes"] or 0 for d in d30] + [1])
+    bars = "".join(f'<div class=hb title="{d["day"]}: {_fb(d["bytes"] or 0)}"><i style="height:{(100 * (d["bytes"] or 0) / mx):.0f}%;'
+                   f'{"" if d["in_week"] else "opacity:.35"}"></i><span>{d["day"][8:] if d["in_week"] else ""}</span></div>' for d in d30)
+
+    def change(r):
+        if not r.get("prev"):
+            return ""
+        arrow = "▲" if r["bytes"] >= r["prev"] else "▼"
+        return f"{arrow} {abs(r['bytes'] / r['prev'] - 1) * 100:.0f}%"
+
+    def table(rows, head):
+        if not rows:
+            return ""
+        body = "".join(f'<tr><td>{e(str(r["label"]))}</td><td class=num>{_fb(r["bytes"] or 0)}</td>'
+                       f'<td class=num>{r["share"] * 100:.0f}%</td><td class=num>{change(r)}</td></tr>' for r in rows)
+        return f'<table><thead><tr><th>{head}</th><th class=num>Data</th><th class=num>Share</th><th class=num>vs last week</th></tr></thead><tbody>{body}</tbody></table>'
+    plan = (rep.get("info") or {}).get("plan")
+    line = f'This week {_fb(t["week_bytes"] or 0)}' + (f' · last week {_fb(t["prev_week_bytes"])}' if t.get("prev_week_bytes") else "") +         (f' · 4-week average {_fb(t["avg4_bytes"])}' if t.get("avg4_bytes") else "")
+    plan_html = (f'<p>Data plan: {_fb(plan["used"])} of {plan["quota_gb"]:g} GB used since {plan["period_start"]}; projected '
+                 f'{plan["projected_pct"]:.0f}% by {plan["period_end"]}.</p>') if plan else ""
+    new = ", ".join(f'{e(n["service"])} ({e(str(n["label"]))})' for n in (t.get("new_services") or [])[:10])
+    return (f'<h2>Traffic this week (30-day view)</h2><p>{line}</p><div class=hours>{bars}</div>{plan_html}'
+            f'<div class=wrap>{table(t.get("top_devices"), "Top devices")}</div><div class=wrap style="margin-top:10px">{table(t.get("top_services"), "Top apps and services")}</div>'
+            + (f'<p class=muted>New this week: {new}.</p>' if new else ""))
+
+
+def _stability_html(rep: dict, e, ts) -> str:
+    s = rep.get("stability")
+    if not s:
+        return ""
+    lbl = {"pc_crash": "PC froze or crashed", "pc_off": "PC off", "pc_sleep": "PC asleep", "netcheck_stopped": "NetCheck closed",
+           "netcheck_crash": "NetCheck stopped unexpectedly", "not_running": "NetCheck not running", "unknown": "unknown"}
+    gaps = " · ".join(f"{lbl.get(k, k)} {_dur(v)}" for k, v in sorted((s.get("gap_seconds") or {}).items(), key=lambda kv: -kv[1])) or "none"
+    rr = "<br>".join(f'{ts(r["ts"])}: {e(r["detail"])}' for r in s.get("router_restarts") or []) or ("none" if s.get("tracked_from") else "not tracked yet")
+    pc = "<br>".join(f'{ts(c["ts"])}: {e(c.get("why") or "")}' for c in s.get("pc_crashes") or []) or "never"
+    return (f'<h2>Stability</h2><table><tbody><tr><td>Router restarts</td><td>{rr}</td></tr><tr><td>This PC froze or crashed</td><td>{pc}</td></tr>'
+            f'<tr><td>NetCheck crashes</td><td>{s.get("netcheck_crashes") if s.get("tracked_from") else "not tracked yet"}</td></tr>'
+            f'<tr><td>Time not recorded</td><td>{gaps}</td></tr><tr><td>Failed router reads</td><td>{s.get("failed_reads") if s.get("failed_reads") is not None else "–"}</td></tr>'
+            f'</tbody></table>')
 
 
 def _browser() -> str | None:

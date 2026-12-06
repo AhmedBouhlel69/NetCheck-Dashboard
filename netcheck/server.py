@@ -22,7 +22,7 @@ import sys
 from fastapi import Request
 from fastapi.responses import JSONResponse, Response
 
-from . import appctl, conn, optimize, radio, scanner
+from . import appctl, conn, optimize, radio, scanner, views
 from .audit import KPIS as AUDIT_KPIS, GROUPS as AUDIT_GROUPS, Audit, to_csv_rows as audit_csv, to_html as audit_html, to_pdf as audit_pdf
 from .behavior import Behavior
 from .control import Control, valid_mac
@@ -57,6 +57,7 @@ stability = Stability(qhist)
 stability.install_crash_hooks()   # uncaught errors in any thread and hard crashes -> data/crash.log
 stability.start_run()             # also works out how the previous run ended
 traffic = Traffic(behavior.db, behavior.lock)
+audit.stability = stability  # the audit's Stability section reads PC events and gaps through it
 SNAPSHOT_EVERY_S = 600
 ROLLUP_EVERY_S = 3600
 STARTED = time.time()
@@ -182,6 +183,14 @@ def _router_poll_once_locked():
         tracker._add("WAN", dd, du, now)
     if wan.get("rx_bytes") is not None:
         state["wan_prev"] = (now, wan["rx_bytes"], wan["tx_bytes"])
+    # per-band Wi-Fi throughput from each radio interface's counters (the driver doesn't say which device is on which band)
+    wifi, wprev = wan.get("wifi_ifaces") or {}, state.get("wifi_prev")
+    if wprev and wifi:
+        el = max(now - wprev[0], 0.001)
+        state["wifi_rate"] = {n: {"down_bps": max(0, v["down"] - wprev[1].get(n, v)["down"]) / el,
+                                  "up_bps": max(0, v["up"] - wprev[1].get(n, v)["up"]) / el} for n, v in wifi.items()}
+    if wifi:
+        state["wifi_prev"] = (now, {n: dict(v) for n, v in wifi.items()})
     # 2) per-device usage: only when the connection table was due
     if do_ct:
         info = router.last_ct
@@ -971,6 +980,40 @@ def router_health_full(days: int = 30):
     return {"series": list(buckets.values()), "now": {k: sysinfo.get(k) for k in ("uptime_s", "load", "mem_total", "mem_avail",
                                                                                "mem_used_pct", "swap_used", "model", "firmware")},
             "snapshot": stability.last_snapshot(), "boot_ts": float(qhist.get("router_boot_ts", 0) or 0) or None}
+
+
+_wireless_cache = {"at": 0.0, "v": None}
+
+
+def _wireless_config() -> dict | None:
+    """The router's Wi-Fi settings, re-read every 10 minutes. Only names, bands, widths and channels leave this
+    function (views.radios): the Wi-Fi passwords in the same config never reach the page."""
+    if time.time() - _wireless_cache["at"] > 600 and router.logged_in and router.expired_since is None:
+        v = router.try_call("uci", "get", {"config": "wireless"})
+        if v:
+            _wireless_cache.update(at=time.time(), v=v)
+    return _wireless_cache["v"]
+
+
+@app.get("/api/router/overview")
+def router_overview():
+    """Router page: health score with its reasons, radios, restarts, uptime and memory now."""
+    sysinfo = state.get("router_system") or {}
+    rows = qhist.health_full(time.time() - 7 * 86400)
+    reboots = [e for e in stability.events(time.time() - 30 * 86400) if e["source"] == "router" and e["kind"] == "reboot"]
+    snap = stability.last_snapshot()
+    wan = state.get("router_wan") or {}
+    return {"logged_in": router.logged_in, "health": views.health(sysinfo, rows, snap, reboots),
+            "radios": views.radios(_wireless_config(), wan.get("wifi_ifaces") or {}, state.get("wifi_rate") or {}),
+            "reboots": reboots, "boot_ts": float(qhist.get("router_boot_ts", 0) or 0) or None,
+            "system": {k: sysinfo.get(k) for k in ("model", "firmware", "uptime_s", "load", "mem_total", "mem_avail", "mem_used_pct", "swap_used")},
+            "storage": snap, "at": time.time()}
+
+
+@app.get("/api/traffic/live")
+def traffic_live():
+    """Top devices by download speed now, and the apps with the most devices connected right now."""
+    return views.live_tops(devices().get("devices", []), behavior.live, _device_names())
 
 
 @app.get("/api/stability")

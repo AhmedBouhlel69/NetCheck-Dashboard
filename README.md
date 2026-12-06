@@ -34,7 +34,9 @@ The dashboard is split into pages, listed in the sidebar (a tab strip on phones)
 - **Overview**: what needs attention (outage in progress, router not logged in), then one card per page with its headline numbers. Click a card to open its page.
 - **Connection**: connection check, speed test and the router (login, data counters, link details).
 - **Mobile signal**: the 5G NSA link and placement mode.
+- **Router**: the router's health score (with the reason for each factor), its radios (band, Wi-Fi standard, channel width, live traffic per band), 30-day memory / load / response charts and every restart with its cause.
 - **Devices**: every device on the Wi-Fi, its data use, what it talks to, and control over its internet.
+- **Traffic**: where the traffic goes. Top devices by speed and top apps by number of devices right now; a flow from categories to apps to devices; day-by-day bars by category; tables by category, device and app with the change vs the period before; apps a device used for the first time. Today, 7 or 30 days.
 - **Reliability**: uptime, outage log, speed-test history, router responsiveness and alerts.
 - **Audit**: a weekly audit of the router and the link: 20 KPIs against SLA and QoS targets, a score and grade, findings, actions, and a printable report.
 - **Insights**: usage forecast, latency patterns and the ML models. The data plan is set here.
@@ -120,6 +122,7 @@ A report card for each week (Monday to Sunday, ISO week such as `2026-W49`), bui
   - Router & Wi-Fi: Wi-Fi hop p95 ≤ 10 ms, router response p95 ≤ 2 s, failed router reads ≤ 2%, connection-table peak ≤ 70%.
   - Mobile radio: 5G leg attached ≥ 80%, 4G and 5G median SINR ≥ 5 dB, 5G drops ≤ 5 a day.
   - Monitoring coverage ≥ 90% (not scored: it says how much of the week was watched).
+- **Traffic & stability sections** (weeks from 6 Dec on): data this week vs last week and the 4-week average (only fully recorded weeks), a 30-day daily chart, top devices and apps, new apps, usage spikes, data-plan projection; router restarts with their cause, PC crashes, NetCheck crashes, time not recorded and why. Two more scored KPIs: *Unexpected router restarts* (target 0) and *Data plan on track* (projected use ≤ the plan; only when a plan is set).
 - **Also in the report**: comparison with the week before, day-by-day table, latency by hour of day, latency/loss with 5G attached vs 4G only, incident log, traffic and capacity, plain-language findings and recommended actions.
 - **PDF** (A4, `/api/audit/report.pdf?week=…`), made by printing the report with headless Microsoft Edge (Chrome as a fallback), so nothing extra to install. Also the report as a web page (`/api/audit/report.html?week=…`) and a **CSV** of the scorecard (`/api/audit/report.csv?week=…`).
 - **Frozen weeks.** Early on Monday NetCheck generates last week's audit, saves it in `audit_reports` and sends a notification (“The weekly router audit is ready”, can be turned off). A saved week stays as it was even after the raw radio and router rows (kept 30 days) are gone; **Recalculate** rebuilds it with the current targets from whatever raw data is left.
@@ -223,6 +226,7 @@ Checked on this network: an 8 MB test download was credited as 8.82 MB to this P
 - `netcheck/analyst/`, `netcheck/static/analyst.js`: the Analyst (understanding questions, reading the data, writing answers, Explain, briefings, the report) and its side panel
 - `netcheck/static/glossary.js`, `glossary.json`: plain-language explanations of every word, abbreviation and sign (shared with the Analyst), and the Help page
 - `netcheck/explain.py`, `netcheck/static/xai.js`: explanations (SHAP and exact decompositions) and how the page shows them
+- `netcheck/views.py`: router health score, radios and the live top devices / top apps; `netcheck/static/router.js`, `traffic.js`: the Router and Traffic pages
 - `netcheck/stability.py`: crash log, heartbeat, PC power events, router restarts, gap labels; `netcheck/traffic.py`: daily traffic rollup and categories
 - `netcheck/audit.py`, `netcheck/static/audit.js`: the weekly audit (KPIs, targets, scoring, findings, saved weeks, printable report and CSV) and its page
 - `netcheck/history.py`: 30-s quality samples, outage detector and log, uptime, speed-test history, router health, settings

@@ -438,6 +438,52 @@ form.login .full { grid-column: span 2; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 16px; }
 .tile { background: var(--surface-2); border: 1px solid color-mix(in srgb, var(--line) 65%, transparent); border-radius: 10px; padding: 12px 14px; display: grid; gap: 3px; }
 .tile .big { font-size: 22px; }
+/* ---- category colours (traffic): the validated reference palette, light/dark steps; slot order = stack order ---- */
+:root { --cat-1: #2a78d6; --cat-2: #eb6834; --cat-3: #1baf7a; --cat-4: #eda100; --cat-5: #e87ba4; --cat-6: #008300; --cat-7: #6250d6; --cat-o: #9a9a92; }
+@supports (color: light-dark(white, black)) {
+  :root { --cat-1: light-dark(#2a78d6, #3987e5); --cat-2: light-dark(#eb6834, #d95926); --cat-3: light-dark(#1baf7a, #199e70);
+    --cat-4: light-dark(#eda100, #c98500); --cat-5: light-dark(#e87ba4, #d55181); --cat-6: light-dark(#008300, #0ca30c);
+    --cat-7: light-dark(#6250d6, #9085e9); --cat-o: light-dark(#a3a29a, #6b6c66); }
+}
+/* ---- router page ---- */
+.rt-top { display: grid; grid-template-columns: minmax(200px, 260px) 1fr; gap: 20px; align-items: start; }
+@media (max-width: 800px) { .rt-top { grid-template-columns: 1fr; } }
+.rt-score { display: grid; gap: 6px; padding: 14px 16px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
+.rt-score .big { font-size: 34px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.rt-factors { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.rt-factors li { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 7px 4px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.rt-factors li:last-child { border-bottom: 0; }
+.rt-factors .val { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text); }
+.rt-factors .dot { transform: translateY(1px); }
+.rt-radios { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.rt-radio { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: grid; gap: 8px; background: var(--surface-2); }
+.rt-radio .hd { display: flex; align-items: center; gap: 10px; }
+.rt-radio .hd svg { width: 22px; height: 22px; fill: none; stroke: var(--text-2); stroke-width: 1.8; stroke-linecap: round; }
+.rt-radio .band { font-size: 17px; font-weight: 650; }
+.wpills { display: inline-flex; gap: 4px; }
+.wpills span { font-size: 11.5px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-variant-numeric: tabular-nums; }
+.wpills span.on { background: var(--text); color: var(--surface); border-color: var(--text); font-weight: 600; }
+.rt-net { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+/* ---- traffic page ---- */
+.tf-live { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+@media (max-width: 1000px) { .tf-live { grid-template-columns: 1fr; } }
+.tf-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 560px) { .tf-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tf-tile { display: grid; justify-items: center; gap: 4px; padding: 10px 6px; border-radius: 12px; text-align: center; min-width: 0; }
+.tf-tile:hover { background: var(--surface-2); }
+.tf-ic { position: relative; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-size: 22px; background: var(--surface-2); border: 1px solid var(--line); }
+.tf-ic.letter { font-size: 17px; font-weight: 700; color: var(--text); }
+.tf-ic .badge { position: absolute; right: -6px; bottom: -6px; width: 20px; height: 20px; border-radius: 6px; font-size: 10.5px; font-weight: 700;
+  display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line); color: var(--text); }
+.tf-tile .v { font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.tf-tile .n { font-size: 11.5px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tf-flow { overflow-x: auto; }
+.tf-flow svg { display: block; }
+.tf-flow .lbl { font-size: 12px; fill: var(--text); } .tf-flow .lbl2 { font-size: 11px; fill: var(--muted); }
+.tf-flow .link { fill: none; stroke-opacity: .28; transition: stroke-opacity .15s; } .tf-flow .link:hover, .tf-flow .link.hi { stroke-opacity: .6; }
+.tf-flow .node { cursor: default; }
+.chip-cat { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 7px; vertical-align: -1px; }
+.chg-up { color: var(--text-2); } .chg-down { color: var(--text-2); }
 /* ---- audit ---- */
 .aud-grade { font-size: 34px; font-weight: 700; line-height: 1; }
 .aud-grade.A, .aud-grade.B { color: var(--good); } .aud-grade.C, .aud-grade.D { color: var(--warning); } .aud-grade.F { color: var(--critical); }
@@ -900,7 +946,9 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
   <a href="#overview" data-mod="overview"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></span><span class="nl">Overview</span></a>
   <a href="#connection" data-mod="connection"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9M12 3c-2.5 2.6-3.8 5.6-3.8 9s1.3 6.4 3.8 9"/></svg></span><span class="nl">Connection</span><span class="nb" data-badge="connection" hidden></span></a>
   <a href="#mobile" data-mod="mobile"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-3M10 20v-7M15 20V9M20 20V4"/></svg></span><span class="nl">Mobile signal</span><span class="nb" data-badge="mobile" hidden></span></a>
+  <a href="#router" data-mod="router"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 16.5h.01M11 16.5h.01"/><path d="M8.5 9.5a5 5 0 0 1 7 0M6 7a8.5 8.5 0 0 1 12 0"/><path d="M12 13v-1"/></svg></span><span class="nl">Router</span><span class="nb" data-badge="router" hidden></span></a>
   <a href="#devices" data-mod="devices"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span><span class="nl">Devices</span><span class="nb" data-badge="devices" hidden></span></a>
+  <a href="#traffic" data-mod="traffic"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5c4 0 4 12 8 12h5"/><path d="M3 12h18"/><path d="M3 18h5c4 0 4-12 8-12h5"/></svg></span><span class="nl">Traffic</span></a>
   <a href="#reliability" data-mod="reliability"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></span><span class="nl">Reliability</span><span class="nb" data-badge="reliability" hidden></span></a>
   <a href="#audit" data-mod="audit"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><path d="M8 5H6.5A1.5 1.5 0 0 0 5 6.5v13A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 17.5 5H16"/><path d="M8.5 13l2.2 2.2L15.5 10.5"/></svg></span><span class="nl">Audit</span></a>
   <a href="#insights" data-mod="insights"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16"/><path d="M8 15l3.5-4 3 2.5L20 7"/></svg></span><span class="nl">Insights</span></a>
@@ -979,6 +1027,29 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
   </section>
 </div>
 
+<!-- ================= ROUTER ================= -->
+<div class="module" data-mod="router" hidden>
+  <div class="mod-head"><h2 class="mod-title">Router</h2><span class="sub">How the router itself is doing: health, memory, restarts and its Wi-Fi radios.</span>
+    <span class="sub" id="rtMeta" style="margin-left:auto"></span></div>
+  <section class="card span-12" id="rtCard">
+    <h2>Router health</h2>
+    <div id="rtHealth"><div class="skel-wrap" aria-hidden="true"><div class="skel lg"></div><div class="skel md"></div><div class="skel sm"></div></div></div>
+  </section>
+  <section class="card span-12" id="rtRadioCard">
+    <h2>Radios <span class="sub" id="rtRadioMeta" style="text-transform:none;letter-spacing:0"></span></h2>
+    <div id="rtRadios"></div>
+  </section>
+  <section class="card span-12" id="rtTrendCard">
+    <h2>Last 30 days <span class="right"><span class="legend"><span><i style="background:var(--critical)"></i>Restart</span></span></span></h2>
+    <div class="ins-grid">
+      <div class="panel"><h3>Free memory</h3><div class="chart" id="rtMem"></div></div>
+      <div class="panel"><h3>Load (1-minute average)</h3><div class="chart" id="rtLoad"></div></div>
+      <div class="panel"><h3>Response time (slowest read, 15 min)</h3><div class="chart" id="rtMs"></div></div>
+      <div class="panel"><h3>Restarts</h3><div id="rtReboots"></div></div>
+    </div>
+  </section>
+</div>
+
 <!-- ================= DEVICES ================= -->
 <div class="module" data-mod="devices" hidden>
   <div class="mod-head"><h2 class="mod-title" tabindex="-1">Devices</h2><span class="sub">Everything on your Wi-Fi, how much data each one uses, what it talks to, and control over its internet. Click a row for details, activity and controls.</span></div>
@@ -1022,6 +1093,36 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
     </table>
     </div>
     <p class="note" id="devNote"></p>
+  </section>
+</div>
+
+<!-- ================= TRAFFIC ================= -->
+<div class="module" data-mod="traffic" hidden>
+  <div class="mod-head"><h2 class="mod-title">Traffic</h2><span class="sub">Where your internet traffic goes: which apps, which devices, and how it changes day to day.</span></div>
+  <section class="card span-12" id="tfLiveCard">
+    <h2>Right now <span class="sub" style="text-transform:none;letter-spacing:0">updates every 10 s</span></h2>
+    <div class="tf-live">
+      <div class="panel"><h3>Top devices <span class="sub">download speed now</span></h3><div class="tf-tiles" id="tfTopDev"></div></div>
+      <div class="panel"><h3>Top apps <span class="sub">devices connected to each</span></h3><div class="tf-tiles" id="tfTopApps"></div></div>
+    </div>
+  </section>
+  <section class="card span-12" id="tfCard">
+    <h2>Where it goes <span class="sub" id="tfMeta" style="text-transform:none;letter-spacing:0"></span>
+      <span class="right"><span class="filter-pills" role="group" aria-label="Period" id="tfRange">
+        <button type="button" class="fpill" data-days="1" aria-pressed="false">Today</button>
+        <button type="button" class="fpill" data-days="7" aria-pressed="false">7 days</button>
+        <button type="button" class="fpill" data-days="30" aria-pressed="true">30 days</button></span></span></h2>
+    <div class="tiles" id="tfTiles"></div>
+    <div class="panel tf-flow-panel"><h3>From categories to apps to devices <span class="sub">width = data</span><span id="tfLegend" style="margin-left:auto"></span></h3>
+      <div id="tfFlow" class="tf-flow"></div></div>
+    <div class="ins-grid" style="margin-top:16px">
+      <div class="panel wide"><h3>Day by day <span class="sub">by category</span></h3><div class="chart" id="tfDaily"></div></div>
+      <div class="panel"><h3>By category</h3><div id="tfCats"></div></div>
+      <div class="panel"><h3>By device</h3><div id="tfDevs"></div></div>
+      <div class="panel wide"><h3>By app or service</h3><div id="tfSvcs"></div></div>
+      <div class="panel wide"><h3>New this period <span class="sub">apps a device talked to for the first time</span></h3><div id="tfNew"></div></div>
+    </div>
+    <p class="note" id="tfNote"></p>
   </section>
 </div>
 
@@ -1785,6 +1886,8 @@ $("#btnOpt").onclick = () => { optMsg = {}; runOpt(); };
 <script src="/static/insights.js"></script>
 <script src="/static/reliability.js"></script>
 <script src="/static/audit.js"></script>
+<script src="/static/router.js"></script>
+<script src="/static/traffic.js"></script>
 <script src="/static/mobile.js"></script>
 <script src="/static/qr.js"></script>
 <script src="/static/app.js"></script>
