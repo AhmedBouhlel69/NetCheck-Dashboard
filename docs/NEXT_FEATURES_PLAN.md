@@ -205,7 +205,8 @@ New table `stability_events (ts, source, kind, detail)`. Sources: netcheck, pc, 
 - **Grouped navigation** (`static/nav.js`): Home, Internet (Connection, Mobile signal, Reliability, Optimize), Devices, Traffic, Router, Reports (Audit, Insights), Help, Settings. Old addresses still work; group badges show their most urgent page.
 - **Phone:** a bottom tab bar with four groups and a *More* sheet; the Analyst button sits above it.
 - **Design pass:** rounder cards, line-drawn device icons (`NC.deviceIcon`) instead of emoji on Home, Devices and Traffic. Light and dark both use the same tokens.
-- **Not done:** the separate phone-view page (`/m`) still has its old layout, and brand icons wait for the icon-set OK.
+- **Brand icons (added after your OK):** 67 logos from Simple Icons 16.40.0 (CC0) in `static/brand-icons.js`, used on Home and Traffic, with brand badges on device tiles. They're path data only, validated on import. Microsoft, Xbox, Amazon/AWS and LinkedIn stay letter tiles (not in the set).
+- **Not done:** the separate phone-view page (`/m`) still has its old layout.
 
 **Process:** an interactive mockup of the new home page and navigation comes first (published as a private page for you to review). Then a short round of your feedback, then the build, page by page.
 

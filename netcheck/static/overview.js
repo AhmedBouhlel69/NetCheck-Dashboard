@@ -73,7 +73,7 @@ function tops() {
     : `<p class="sub">${H.router_logged_in ? "Nothing is downloading right now." : "Log in to the router to see per-device speeds."}</p>`;
   $("#hmApps").innerHTML = T.apps.length ? `<div class="hm-appgrid">${T.apps.slice(0, 8).map(a => { const c = CAT_SLOT[svcCat[a.service]];
       return `<div class="tf-tile" data-tip="${esc(`<b>${esc(svcName(a.service))}</b><br>${esc(a.device_names.join(", "))}`)}">
-        <div class="tf-ic letter" aria-hidden="true" style="${c ? `background:color-mix(in srgb, var(--cat-${c}) 22%, var(--surface-2))` : ""}">${esc(letter(a.service))}</div>
+        ${NC.brandIcon(a.service) || `<div class="tf-ic letter" aria-hidden="true" style="${c ? `background:color-mix(in srgb, var(--cat-${c}) 22%, var(--surface-2))` : ""}">${esc(letter(a.service))}</div>`}
         <div class="v">${plural(a.devices, "device")}</div><div class="n">${esc(svcName(a.service))}</div></div>`; }).join("")}</div>`
     : `<p class="sub">No named app has open connections right now.</p>`;
 }

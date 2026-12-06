@@ -287,8 +287,47 @@ function deviceIcon(type) {
   return `<svg viewBox="0 0 24 24" aria-hidden="true">${DEV_PATHS[DEV_KIND[type] || "unknown"]}</svg>`;
 }
 
+// ---------- brand tiles for apps and services (logos in brand-icons.js; a letter tile when there's none) ----------
+const SERVICE_SLUG = {"YouTube": "youtube", "Google (incl. YouTube)": "google", "WhatsApp": "whatsapp", "Instagram": "instagram",
+  "Meta (Facebook, Instagram, WhatsApp)": "meta", "Netflix": "netflix", "TikTok": "tiktok", "Snapchat": "snapchat", "X (Twitter)": "x",
+  "Spotify": "spotify", "Discord": "discord", "Telegram": "telegram", "Steam": "steam", "PlayStation": "playstation",
+  "Epic Games": "epicgames", "Riot Games": "riotgames", "iCloud Private Relay": "icloud", "Apple": "apple", "Xiaomi": "xiaomi",
+  "Samsung": "samsung", "Huawei / Honor": "huawei", "Akamai (CDN, many apps)": "akamai", "Fastly (CDN, many apps)": "fastly",
+  "Cloudflare": "cloudflare"};
+const DOMAIN_SLUG = {"github.com": "github", "githubusercontent.com": "github", "githubassets.com": "github", "reddit.com": "reddit",
+  "redd.it": "reddit", "redditmedia.com": "reddit", "twitch.tv": "twitch", "ttvnw.net": "twitch", "jtvnw.net": "twitch",
+  "wikipedia.org": "wikipedia", "wikimedia.org": "wikipedia", "zoom.us": "zoom", "adguard-dns.com": "adguard", "adguard.com": "adguard",
+  "quad9.net": "quad9", "bunnyinfra.net": "bunnydotnet", "b-cdn.net": "bunnydotnet", "bunny.net": "bunnydotnet",
+  "nordvpn.com": "nordvpn", "expressvpn.com": "expressvpn", "protonvpn.net": "protonvpn", "proton.me": "protonvpn",
+  "surfshark.com": "surfshark", "mullvad.net": "mullvad", "pinterest.com": "pinterest", "pinimg.com": "pinterest",
+  "tumblr.com": "tumblr", "signal.org": "signal", "messenger.com": "messenger", "viber.com": "viber", "line.me": "line",
+  "line-scdn.net": "line", "wechat.com": "wechat", "weixin.qq.com": "wechat", "duolingo.com": "duolingo", "deezer.com": "deezer",
+  "dzcdn.net": "deezer", "soundcloud.com": "soundcloud", "sndcdn.com": "soundcloud", "hbomax.com": "hbo", "max.com": "hbo",
+  "dropbox.com": "dropbox", "dropboxapi.com": "dropbox", "notion.so": "notion", "anthropic.com": "anthropic", "claude.ai": "claude",
+  "paypal.com": "paypal", "paypalobjects.com": "paypal", "shopee.com": "shopee", "aliexpress.com": "aliexpress", "alicdn.com": "aliexpress",
+  "ubuntu.com": "ubuntu", "canonical.com": "ubuntu", "debian.org": "debian", "mozilla.org": "firefox", "mozilla.net": "firefox",
+  "mozilla.com": "firefox", "firefox.com": "firefox", "brave.com": "brave", "opera.com": "opera", "android.com": "android",
+  "gmail.com": "gmail", "youtube.com": "youtube", "googlevideo.com": "youtube", "instagram.com": "instagram",
+  "facebook.com": "facebook", "fbcdn.net": "meta", "whatsapp.net": "whatsapp", "netflix.com": "netflix", "spotify.com": "spotify",
+  "tiktok.com": "tiktok", "snapchat.com": "snapchat", "discord.com": "discord", "telegram.org": "telegram", "steampowered.com": "steam",
+  "apple.com": "apple", "icloud.com": "icloud", "samsung.com": "samsung", "xiaomi.com": "xiaomi", "cloudflare.com": "cloudflare"};
+function brandSlug(service) {
+  const s = String(service || "");
+  if (SERVICE_SLUG[s]) return SERVICE_SLUG[s];
+  const host = s.toLowerCase();
+  for (const [dom, slug] of Object.entries(DOMAIN_SLUG)) if (host === dom || host.endsWith("." + dom)) return slug;
+  return null;
+}
+function brandIcon(service, cls = "tf-ic") {
+  const b = (window.NC_BRAND_ICONS || {})[brandSlug(service)];
+  if (!b) return null;
+  const [r, g, bl] = [0, 2, 4].map(i => parseInt(b.c.slice(i, i + 2), 16) / 255);
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * bl, glyph = lum > 0.6 ? "#111" : "#fff";
+  return `<div class="${cls} brand" style="background:#${b.c};color:${glyph}" title="${escH(b.t)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${b.d}"/></svg></div>`;
+}
+
 window.NC = {
-  deviceIcon,
+  deviceIcon, brandIcon,
   data,
   publish(key, value) { data[key] = value; for (const f of subs) { try { f(key, value); } catch (e) { console.error(e); } } },
   on(f) { subs.push(f); },

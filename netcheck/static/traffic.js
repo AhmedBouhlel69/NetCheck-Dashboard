@@ -22,12 +22,12 @@ function renderLive() {
   if (!L) return;
   const devIcon = d => NC.deviceIcon(d.type);
   $("#tfTopDev").innerHTML = L.devices.length ? L.devices.map(d => `<div class="tf-tile" data-tip="${esc(`<b>${esc(d.name)}</b><br>↓ ${esc(fmtRate(d.down_bps))} · ↑ ${esc(fmtRate(d.up_bps))}${d.top_service ? `<br>Busiest app: ${esc(svcName(d.top_service))}` : ""}`)}">
-      <div class="tf-ic" aria-hidden="true">${devIcon(d)}${d.top_service ? `<span class="badge">${esc(letter(d.top_service))}</span>` : ""}</div>
+      <div class="tf-ic" aria-hidden="true">${devIcon(d)}${d.top_service ? (NC.brandIcon(d.top_service, "badge") || `<span class="badge">${esc(letter(d.top_service))}</span>`) : ""}</div>
       <div class="v">${esc(fmtRate(d.down_bps))}</div><div class="n">${esc(d.name)}</div></div>`).join("")
     : `<p class="sub" style="grid-column:1/-1">Nothing is downloading right now${typeof liveState !== "undefined" && !liveState.router?.logged_in ? " (log in to the router to see per-device speeds)" : ""}.</p>`;
   $("#tfTopApps").innerHTML = L.apps.length ? L.apps.map(a => { const c = svcCat[a.service];
       return `<div class="tf-tile" data-tip="${esc(`<b>${esc(svcName(a.service))}</b><br>${a.devices} device${a.devices === 1 ? "" : "s"}: ${esc(a.device_names.join(", "))}<br>${a.conns} open connection${a.conns === 1 ? "" : "s"}`)}">
-        <div class="tf-ic letter" aria-hidden="true" style="${c ? `background:color-mix(in srgb, ${catColor(c)} 22%, var(--surface-2))` : ""}">${esc(letter(a.service))}</div>
+        ${NC.brandIcon(a.service) || `<div class="tf-ic letter" aria-hidden="true" style="${c ? `background:color-mix(in srgb, ${catColor(c)} 22%, var(--surface-2))` : ""}">${esc(letter(a.service))}</div>`}
         <div class="v">${a.devices} device${a.devices === 1 ? "" : "s"}</div><div class="n">${esc(svcName(a.service))}</div></div>`; }).join("")
     : `<p class="sub" style="grid-column:1/-1">No named app has open connections right now.</p>`;
 }

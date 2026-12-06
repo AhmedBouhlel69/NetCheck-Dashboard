@@ -245,6 +245,7 @@ Checked on this network: an 8 MB test download was credited as 8.82 MB to this P
 - `netcheck/history.py`: 30-s quality samples, outage detector and log, uptime, speed-test history, router health, settings
 - `netcheck/lan.py`, `netcheck/appctl.py`, `netcheck_service.pyw`: phone view (PIN, rules, listener), start at logon (Windows scheduled task or systemd user service), quit, background launcher
 - `NetCheck.bat` (Windows) and `netcheck.sh` (Linux): start NetCheck and open the page; `requirements.txt`: the Python packages
+- `netcheck/static/brand-icons.js`: logos for 67 apps and services (Google, YouTube, Meta, WhatsApp, Apple, Cloudflare, GitHub, Steam…) from [Simple Icons](https://simpleicons.org) 16.40.0, CC0. Only each logo's outline path, name and colour are kept, and they're drawn locally, so nothing is fetched while NetCheck runs. Microsoft, Xbox, Amazon/AWS and LinkedIn aren't in that set (removed at those companies' request) and show a letter tile. Brand names and logos belong to their owners and only show which service a device talks to.
 - `netcheck/static/qr.js`: QR code encoder for the phone view address (no library)
 - `netcheck/static/phone.html`, `pin.html`: phone page and PIN page
 - `netcheck/wifiscan.py`: parses this PC's Wi-Fi scan and scores channels (2.4 GHz overlap, 5 GHz 80 MHz blocks, DFS)
