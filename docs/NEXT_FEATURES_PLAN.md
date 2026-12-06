@@ -158,6 +158,13 @@ New table `stability_events (ts, source, kind, detail)`. Sources: netcheck, pc, 
 
 ## Phase 3: DNS blocking of 80k+ ad/malware domains
 
+**Status: done and switched on 2026-12-06** (`netcheck/dnsblock.py`, `/api/dnsblock`, card on the Router page).
+- **What the router turned out to have:** adblock 4.1 (`adblock.sources.gz`, whitelist/blacklist file names). Its catalogue, runtime status and allowlist under `/etc/adblock` can't be read or written by `admin`. UCI writes to `adblock`, `luci.setInitAction` (adblock and cron restarts) and the root crontab are allowed. `file.exec` isn't supported.
+- **Before:** every test ad domain resolved. **After:** 5/5 test ad domains return NXDOMAIN, 4/4 normal sites resolve. The list is 10.1 MB, about 337,000 domains (estimated from its size).
+- **Router impact:** free memory 296 → 217 MB of 627. Load (8.3) and lookup times unchanged.
+- **Daily refresh:** a tagged line in the router's crontab (it was empty before). The edit refuses to write if the crontab couldn't be read, so other jobs can't be lost.
+- **Left out on purpose:** *Force router DNS* is off by default, and there's no adult-content list until you answer question 2. Per-query stats aren't possible (no `logread`). There's no allowlist (the file isn't writable); pausing covers broken sites.
+
 **Approach:** turn on the router's own **adblock** package. It's already installed, enabled and empty. Blocking then works for every device, even while the PC is off. That rules out running a DNS server on the PC, which only works while the PC is on.
 
 1. **Check first (read-only):**

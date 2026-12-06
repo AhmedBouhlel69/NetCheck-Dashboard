@@ -80,7 +80,69 @@ function renderTrends() {
     : `<p class="sub">No restarts recorded in the last 30 days. Restarts are detected from the router's uptime, read every minute.</p>`;
 }
 
+// ---------- ad & malware blocking (the router's adblock package, set up by NetCheck: dnsblock.py) ----------
+let DB = null, dnsBusy = false;
+const fmtN = n => n >= 1e6 ? `${(n / 1e6).toFixed(1)} million` : n >= 1000 ? `${Math.round(n / 1000).toLocaleString()},000` : String(n);
+function renderDns() {
+  const el = $("#rtDns"); if (!el) return;
+  if (!DB) return;
+  if (!DB.installed) { el.innerHTML = `<p class="sub">The router doesn't have the adblock package, so it can't block domains.</p>`; return; }
+  const on = DB.enabled && DB.sources.length, paused = DB.paused_until, C = DB.check, L = DB.list || {};
+  const preset = DB.preset || "standard";
+  const state = paused ? ["warning", `Paused until ${new Date(paused * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}`]
+    : on ? (C && !C.working ? ["warning", "On, but the test didn't pass"] : ["good", "On"]) : ["", "Off"];
+  $("#rtDnsMeta").textContent = on && L.updated ? `lists updated ${ago(L.updated)}${DB.cron ? " · refreshed daily at 04:30" : ""}` : "";
+  const tests = C ? `<div class="dns-tests">${C.samples.map(s => `<span class="tag" data-tip="${esc(`${esc(s.name)}: ${s.rcode === 3 ? "blocked (no such domain)" : s.addrs.length ? esc(s.addrs[0]) : "no answer"}${s.ms != null ? ` · ${s.ms} ms` : ""}`)}">
+      ${s.ok ? "✓" : "✗"} ${esc(s.name)} ${s.expect === "blocked" ? "blocked" : "works"}</span>`).join("")}</div>
+      <p class="sub" style="margin:6px 0 0">Tested ${esc(ago(C.at))} by asking the router's DNS from this PC: ${C.blocked}/${C.of} ad domains blocked, ${C.resolving}/${C.of_ok} normal sites working.</p>` : "";
+  el.innerHTML = `<div class="dns-state"><span class="dot ${state[0]}"></span><span class="big">${esc(state[1])}</span>
+      ${on && L.domains_est ? `<span class="sub" data-tip="Estimated from the size of the router's list file (${esc(fmtB(L.bytes))}); the router doesn't let NetCheck count the lines.">about ${esc(fmtN(Math.round(L.domains_est / 1000) * 1000))} domains blocked</span>` : ""}
+      ${on ? `<span class="sub">${esc((DB.presets[preset] || {}).label || "")}</span>` : ""}</div>
+    ${tests}
+    <div class="dns-actions">
+      <label class="sub">Lists <select id="dnsPreset">${Object.entries(DB.presets).map(([k, p]) => `<option value="${esc(k)}" ${k === preset ? "selected" : ""}>${esc(p.label)}</option>`).join("")}</select></label>
+      <label class="sub" data-tip="Sends DNS lookups from devices that use another server (for example 8.8.8.8) to the router, so they're filtered too. It doesn't catch encrypted DNS."><input type="checkbox" id="dnsForce" ${DB.forcedns ? "checked" : ""}> Force router DNS</label>
+      ${on || paused ? `<button type="button" id="dnsApply">Apply</button>
+        ${paused ? `<button type="button" class="primary" id="dnsResume">Resume now</button>` : `<button type="button" id="dnsPause30">Pause 30 min</button><button type="button" id="dnsPause120">Pause 2 h</button>`}
+        <button type="button" id="dnsRefresh">Update lists now</button>
+        <button type="button" class="danger" id="dnsOff">Turn off</button>`
+      : `<button type="button" class="primary" id="dnsOn">Turn on</button>`}
+    </div>
+    <p class="sub" style="margin:8px 0 0">${esc((DB.presets[$("#dnsPreset")?.value || preset] || {}).about || "")}</p>
+    <p class="note">Works for every device that uses the router for DNS, even while this PC is off. Devices with encrypted DNS
+      (Android Private DNS, Chrome or iPhone secure DNS, iCloud Private Relay) get around it. If a site or app breaks, pause blocking:
+      this router doesn't let NetCheck edit the allowlist.</p>`;
+  const send = async (body, msg, confirmOpts) => {
+    if (dnsBusy) return;
+    if (confirmOpts && !(await NC.confirm(confirmOpts))) return;
+    dnsBusy = true; el.querySelectorAll("button, select, input").forEach(b => b.disabled = true);
+    try { const r = await api("/api/dnsblock", {method: "POST", body: JSON.stringify(body)}); NC.toast(r.note || msg, {tone: "info"});
+      setTimeout(() => loadDns(true), body.action === "on" || body.action === "refresh" ? 70000 : 8000); }
+    catch (e) { NC.toast("The router didn't accept the change: " + e.message, {tone: "error"}); }
+    dnsBusy = false; loadDns(false);
+  };
+  const preset_ = () => $("#dnsPreset").value, force = () => $("#dnsForce").checked;
+  $("#dnsPreset").onchange = () => renderDns();
+  if ($("#dnsOn")) $("#dnsOn").onclick = () => send({action: "on", preset: preset_(), forcedns: force()}, "Blocking is starting", {
+    title: "Turn on ad & malware blocking?", sub: "Every device on your Wi-Fi",
+    body: "The router downloads the block lists (about a minute) and then refuses to look up ad, tracker and malware domains for every device. Some sites or apps may break; you can pause or turn it off here at any time.",
+    okLabel: "Turn on"});
+  if ($("#dnsApply")) $("#dnsApply").onclick = () => send({action: "on", preset: preset_(), forcedns: force()}, "Settings applied");
+  if ($("#dnsOff")) $("#dnsOff").onclick = () => send({action: "off"}, "Blocking is off", {title: "Turn off ad & malware blocking?",
+    body: "Every device can reach ad, tracker and malware domains again. The daily list update is removed too.", okLabel: "Turn off", tone: "danger"});
+  if ($("#dnsPause30")) $("#dnsPause30").onclick = () => send({action: "pause", minutes: 30}, "Paused for 30 minutes");
+  if ($("#dnsPause120")) $("#dnsPause120").onclick = () => send({action: "pause", minutes: 120}, "Paused for 2 hours");
+  if ($("#dnsResume")) $("#dnsResume").onclick = () => send({action: "on", preset: preset_(), forcedns: force()}, "Blocking is back on");
+  if ($("#dnsRefresh")) $("#dnsRefresh").onclick = () => send({action: "refresh"}, "Updating the lists");
+}
+async function loadDns(check) {
+  try { DB = await api(`/api/dnsblock${check ? "?check=1" : ""}`); renderDns(); }
+  catch (e) { $("#rtDns").innerHTML = `<p class="sub">${esc(e.message)}</p>`; }
+}
+$("#rtDnsTest").onclick = async e => { e.target.disabled = true; await loadDns(true); e.target.disabled = false; };
+
 async function load() {
+  if (!DB) loadDns(true);
   try { O = await api("/api/router/overview"); renderHealth(); renderRadios(); } catch (e) { $("#rtHealth").innerHTML = `<p class="err">Couldn't read the router: ${esc(e.message)}</p>`; }
   try { F = await api("/api/router/health/full?days=30"); renderTrends(); } catch {}
   clearTimeout(load.t);

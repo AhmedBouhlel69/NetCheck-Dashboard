@@ -31,6 +31,7 @@ from .history import History
 from .ml import Insights
 from .notify import Notifier, fmt_dur
 from .stability import Stability
+from .dnsblock import DnsBlock
 from .traffic import Traffic
 from .identify import classify, is_random_mac, norm_mac, vendor_for
 from .router import CREDS_ENCRYPTED, Router, RouterTimeout, UbusError, forget_credentials, load_credentials, save_credentials
@@ -58,6 +59,7 @@ stability.install_crash_hooks()   # uncaught errors in any thread and hard crash
 stability.start_run()             # also works out how the previous run ended
 traffic = Traffic(behavior.db, behavior.lock)
 audit.stability = stability  # the audit's Stability section reads PC events and gaps through it
+dnsblock = DnsBlock(router, qhist)
 SNAPSHOT_EVERY_S = 600
 ROLLUP_EVERY_S = 3600
 STARTED = time.time()
@@ -388,6 +390,13 @@ def stability_loop():
             stability.beat()
         except Exception as e:
             print("heartbeat error:", e)
+        if router.logged_in and router.expired_since is None:
+            try:
+                if dnsblock.resume_if_due():
+                    notifier.send("outage", "Ad blocking is back on", "The pause you set on the Router page has ended.",
+                                  key=f"dnsblock-resume-{int(now // 60)}")
+            except Exception as e:
+                print("dns blocking resume error:", e)
         if now - last_snap >= SNAPSHOT_EVERY_S and router.logged_in and router.expired_since is None:
             last_snap = now
             try:
@@ -1014,6 +1023,53 @@ def router_overview():
 def traffic_live():
     """Top devices by download speed now, and the apps with the most devices connected right now."""
     return views.live_tops(devices().get("devices", []), behavior.live, _device_names())
+
+
+@app.get("/api/dnsblock")
+def dnsblock_status(check: bool = False):
+    """The router's ad / malware DNS blocking: settings, list size and (with check=1) a live test from this PC."""
+    if not router.logged_in:
+        raise HTTPException(409, "Log in to the router first (Connection page).")
+    gw = scanner.local_network().get("gateway")
+    return dnsblock.status(gw, check=check)
+
+
+class DnsBlockReq(BaseModel):
+    action: str                    # "on" | "off" | "pause" | "refresh"
+    preset: str = "standard"
+    forcedns: bool | None = None
+    minutes: int = 30
+    daily_refresh: bool | None = None
+
+
+@app.post("/api/dnsblock")
+async def dnsblock_set(req: DnsBlockReq):
+    """Change the router's DNS blocking. Every device on the Wi-Fi is affected; each change is applied with the
+    router's rollback safety net and can be undone the same way."""
+    if not router.logged_in or router.expired_since is not None:
+        raise HTTPException(409, "Log in to the router first (Connection page).")
+    try:
+        if req.action == "on":
+            res = await asyncio.to_thread(dnsblock.set_blocking, True, req.preset, req.forcedns)
+            if req.daily_refresh is not False:
+                res["daily_refresh"] = await asyncio.to_thread(dnsblock.set_daily_refresh, True)
+        elif req.action == "off":
+            res = await asyncio.to_thread(dnsblock.set_blocking, False, req.preset, req.forcedns)
+            qhist.put("dnsblock_pause_until", "")
+            res["daily_refresh"] = await asyncio.to_thread(dnsblock.set_daily_refresh, False)
+        elif req.action == "pause":
+            res = await asyncio.to_thread(dnsblock.pause, req.minutes)
+        elif req.action == "refresh":
+            await asyncio.to_thread(dnsblock._restart)
+            res = {"ok": True, "note": "The router is downloading the lists again."}
+        else:
+            raise HTTPException(400, "Unknown action")
+    except (ValueError, RuntimeError) as e:
+        raise HTTPException(400, str(e))
+    except (UbusError, RouterTimeout) as e:
+        raise HTTPException(502, f"The router refused the change: {e}")
+    print(f"dns blocking: {req.action} ({req.preset})")
+    return res
 
 
 @app.get("/api/stability")

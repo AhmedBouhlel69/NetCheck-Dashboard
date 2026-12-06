@@ -102,6 +102,14 @@ SINR is the number to optimize: below 0 dB, interference is as strong as the sig
 - **Automatic recovery (off by default).** Restarts the router after 5–30 minutes of "Internet down" while the router still answers. Once per outage, at most every 2 hours, and logged and notified.
 - **Router session recovery.** If the router forgets NetCheck's login, NetCheck logs in again by itself, with a backoff. It stops if the router rejects the saved password. If the router is unreachable at startup, it keeps retrying in the background.
 
+## Ad & malware blocking (Router page)
+The router blocks ad, tracker and malware domains for every device, even while this PC is off. It uses the router's own adblock package, which was installed but had no lists. NetCheck sets it up and checks it:
+- **Lists:** *Ads, trackers and malware* (AdGuard DNS filter, AdAway, Disconnect, Peter Lowe, URLhaus, Phishing Army), about 337,000 domains. *Strict* adds StevenBlack, OISD basic and tracking lists. They're refreshed daily at 04:30 by one tagged line in the router's crontab.
+- **How it's applied:** a UCI change with the router's rollback safety net, then a restart of adblock. Downloading takes about a minute.
+- **How it's checked:** NetCheck asks the router's DNS from this PC for known ad domains (they should come back blocked) and normal sites (they should resolve). *Test now* repeats it.
+- **Controls:** on/off, choice of lists, *Force router DNS* (catches devices that use another plain DNS server), pause for 30 min or 2 h (resumed automatically, also after NetCheck was off), update lists now.
+- **Limits on this router:** `admin` can't edit adblock's allowlist file, so a broken site means pausing rather than allowlisting it. Encrypted DNS (Android Private DNS, Chrome/iPhone secure DNS, iCloud Private Relay) gets around any router-level blocking. With the list loaded the router has about 80 MB less free memory (217 of 627 MB free); its load and lookup times didn't change.
+
 ## Stability (why things stop)
 A gap in the history can mean four different things. NetCheck now tells them apart (Reliability page → *Stability*, `/api/stability`):
 - **NetCheck itself.** Uncaught errors in any thread and hard crashes are written to `data/crash.log`. A heartbeat every minute plus a clean-shutdown marker (Quit, Restart, Ctrl+C) show whether the last run crashed, was killed, or went down with the PC.
@@ -226,6 +234,7 @@ Checked on this network: an 8 MB test download was credited as 8.82 MB to this P
 - `netcheck/analyst/`, `netcheck/static/analyst.js`: the Analyst (understanding questions, reading the data, writing answers, Explain, briefings, the report) and its side panel
 - `netcheck/static/glossary.js`, `glossary.json`: plain-language explanations of every word, abbreviation and sign (shared with the Analyst), and the Help page
 - `netcheck/explain.py`, `netcheck/static/xai.js`: explanations (SHAP and exact decompositions) and how the page shows them
+- `netcheck/dnsblock.py`: ad & malware DNS blocking through the router's adblock package (settings, pause, daily refresh, live DNS test)
 - `netcheck/views.py`: router health score, radios and the live top devices / top apps; `netcheck/static/router.js`, `traffic.js`: the Router and Traffic pages
 - `netcheck/stability.py`: crash log, heartbeat, PC power events, router restarts, gap labels; `netcheck/traffic.py`: daily traffic rollup and categories
 - `netcheck/audit.py`, `netcheck/static/audit.js`: the weekly audit (KPIs, targets, scoring, findings, saved weeks, printable report and CSV) and its page

@@ -61,3 +61,6 @@ Revised 2026-11-27 after checking live data and what the router's `admin` accoun
 
 ## Next features, phase 1 (done 2026-12-06)
 Stability tracking (NetCheck crashes, PC sleep/shutdown/crashes from the event log, router restarts from uptime, every gap labelled), router memory/swap/uptime history, and a 400-day daily traffic rollup with categories. The plan for phases 2–4 is in `docs/NEXT_FEATURES_PLAN.md`.
+
+## Next features, phases 2–3 (done 2026-12-06)
+Router page (health score, radios, 30-day charts, restarts), Traffic page (live top devices and apps, flow, daily bars), traffic and stability in the weekly audit; ad & malware blocking on the router (about 337,000 domains, daily refresh, pause). Phase 4 (UI/UX rework) is next; see `docs/NEXT_FEATURES_PLAN.md`.
