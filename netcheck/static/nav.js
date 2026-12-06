@@ -262,16 +262,41 @@ function bar(down, up, max) {
   return `<div class="bar-track">${pct ? `<div class="bar-fill" style="width:${pct.toFixed(1)}%">${d ? `<span class="d" style="flex:${d}"></span>` : ""}${u ? `<span class="u" style="flex:${u}"></span>` : ""}</div>` : ""}</div>`;
 }
 
+// ---------- device icons: simple line drawings by device type (identify.py's types) ----------
+const DEV_PATHS = {
+  laptop: '<rect x="4" y="5" width="16" height="11" rx="1.6"/><path d="M2 19h20"/>',
+  phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
+  tablet: '<rect x="4.5" y="3" width="15" height="18" rx="2.2"/><path d="M11 18h2"/>',
+  watch: '<rect x="7" y="7" width="10" height="10" rx="2.5"/><path d="M9 7l.6-4h4.8l.6 4M9 17l.6 4h4.8l.6-4"/>',
+  tv: '<rect x="2.5" y="4.5" width="19" height="12" rx="1.6"/><path d="M8 20h8M12 16.5V20"/>',
+  printer: '<path d="M7 8V3.5h10V8"/><rect x="3.5" y="8" width="17" height="8" rx="1.6"/><path d="M7 13.5h10V20.5H7z"/>',
+  camera: '<path d="M4 8h3l1.6-2.5h6.8L17 8h3v11H4z"/><circle cx="12" cy="13.2" r="3.4"/>',
+  bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
+  game: '<path d="M7 9h10a4 4 0 0 1 3.9 4.9l-.8 3.3a2 2 0 0 1-3.4.9L14.5 16h-5l-2.2 2.1a2 2 0 0 1-3.4-.9l-.8-3.3A4 4 0 0 1 7 9z"/><path d="M8 11.5v3M6.5 13h3M15.5 12.5h.01M17.5 14h.01"/>',
+  speaker: '<rect x="6" y="2.5" width="12" height="19" rx="3"/><circle cx="12" cy="14" r="3.4"/><path d="M12 6.5h.01"/>',
+  router: '<rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 16.5h.01M11 16.5h.01"/><path d="M8.5 9.5a5 5 0 0 1 7 0M6 7a8.5 8.5 0 0 1 12 0"/>',
+  server: '<rect x="4" y="3.5" width="16" height="7" rx="1.5"/><rect x="4" y="13.5" width="16" height="7" rx="1.5"/><path d="M8 7h.01M8 17h.01"/>',
+  unknown: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.6a2.6 2.6 0 1 1 3.6 2.4c-.7.3-1.1.9-1.1 1.6v.4M12 17.3v.2"/>',
+};
+const DEV_KIND = {"This PC": "laptop", "Computer": "laptop", "Computer (Windows)": "laptop", "Mac": "laptop", "Linux / server": "server",
+  "iPhone": "phone", "iPhone / iPad": "phone", "Phone / tablet": "phone", "Android device": "phone", "Apple device": "phone",
+  "Phone / laptop (private MAC)": "phone", "iPad": "tablet", "Smartwatch": "watch", "TV / media": "tv", "TV / Chromecast": "tv",
+  "Printer": "printer", "Camera": "camera", "Smart-home / IoT": "bulb", "Game console": "game", "Amazon device": "speaker",
+  "Router": "router", "Network gear": "router"};
+function deviceIcon(type) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true">${DEV_PATHS[DEV_KIND[type] || "unknown"]}</svg>`;
+}
+
 window.NC = {
+  deviceIcon,
   data,
   publish(key, value) { data[key] = value; for (const f of subs) { try { f(key, value); } catch (e) { console.error(e); } } },
   on(f) { subs.push(f); },
   // text: short label ("3", "live"); level: good | warning | serious | critical | accent; no text + level = a dot
+  // badges are kept per page (module); the sidebar shows each group's most urgent one, the tabs show each page's
   badge(mod, text, level, tip) {
-    const el = document.querySelector(`[data-badge="${mod}"]`); if (!el) return;
-    el.textContent = text || ""; el.title = tip || "";
-    el.className = "nb" + (level ? " " + level : "") + (!text && level ? " dot-only" : "");
-    el.hidden = !text && !level;
+    badgeState[mod] = {text: text || "", level: level || "", tip: tip || ""};
+    paintBadges();
   },
   toast: showToast,
   confirm: opts => openModal("confirm", opts),
@@ -284,8 +309,58 @@ window.NC = {
   bar,
 };
 
+// ---------- groups: the sidebar shows groups; a group with several pages gets tabs ----------
+const GROUPS = [
+  {id: "home", label: "Home", mods: ["overview"]},
+  {id: "internet", label: "Internet", sub: "How the connection is doing, the mobile signal behind it, its history, and what to tune.",
+   mods: ["connection", "mobile", "reliability", "optimize"]},
+  {id: "devices", label: "Devices", mods: ["devices"]},
+  {id: "traffic", label: "Traffic", mods: ["traffic"]},
+  {id: "router", label: "Router", mods: ["router"]},
+  {id: "reports", label: "Reports", sub: "The weekly audit against SLA and quality targets, and what the models learned from your history.",
+   mods: ["audit", "insights"]},
+  {id: "help", label: "Help", mods: ["help"]},
+  {id: "settings", label: "Settings", mods: ["settings"]},
+];
+const TAB = {connection: "Connection", mobile: "Mobile signal", reliability: "Reliability", optimize: "Optimize", audit: "Audit", insights: "Insights"};
+const groupOf = m => GROUPS.find(g => g.mods.includes(m)) || GROUPS[0];
+const badgeState = {};
+const RANK = {critical: 4, serious: 3, warning: 2, accent: 1, good: 0, "": 0};
+const lastTab = {};
+try { Object.assign(lastTab, JSON.parse(sessionStorage.getItem("nc_last_tab") || "{}")); } catch {}
+function paintOne(el, st) {
+  if (!el) return;
+  st = st || {text: "", level: "", tip: ""};
+  el.textContent = st.text; el.title = st.tip;
+  el.className = "nb" + (st.level ? " " + st.level : "") + (!st.text && st.level ? " dot-only" : "");
+  el.hidden = !st.text && !st.level;
+}
+function topOf(mods) {
+  const list = mods.map(m => badgeState[m]).filter(b => b && (b.text || b.level));
+  return list.sort((a, b) => (RANK[b.level] || 0) - (RANK[a.level] || 0))[0];
+}
+function paintBadges() {
+  for (const g of GROUPS) paintOne(document.querySelector(`[data-gbadge="${g.id}"]`), topOf(g.mods));
+  // phone: "More" carries the most urgent badge of the groups folded into it
+  const moreMods = [...document.querySelectorAll("#modnav a[data-more]")].flatMap(a => (GROUPS.find(g => g.id === a.dataset.group) || {mods: []}).mods);
+  const mb = topOf(moreMods);
+  paintOne(document.querySelector('[data-gbadge="more"]'), mb && mb.level ? {text: "", level: mb.level, tip: mb.tip} : null);
+  document.querySelectorAll("#grpTabs [data-badge]").forEach(el => paintOne(el, badgeState[el.dataset.badge]));
+}
 // the label doubles as a tooltip when the sidebar shrinks to icons
 document.querySelectorAll("#modnav a").forEach(a => a.title = a.querySelector(".nl")?.textContent || "");
+
+// phone width: four groups in a bottom bar, the rest in a "More" sheet
+const moreBtn = document.getElementById("navMore"), moreSheet = document.getElementById("navMoreSheet");
+if (moreBtn && moreSheet) {
+  moreSheet.innerHTML = [...document.querySelectorAll("#modnav a[data-more]")].map(a =>
+    `<a href="${a.getAttribute("href")}" data-group="${a.dataset.group}">${a.querySelector(".ni").outerHTML}<span>${escH(a.querySelector(".nl").textContent)}</span></a>`).join("");
+  const setOpen = open => { moreSheet.hidden = !open; moreBtn.setAttribute("aria-expanded", String(open)); };
+  moreBtn.addEventListener("click", () => setOpen(moreSheet.hidden));
+  moreSheet.addEventListener("click", e => { if (e.target.closest("a")) setOpen(false); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !moreSheet.hidden) { setOpen(false); moreBtn.focus(); } });
+  document.addEventListener("click", e => { if (!moreSheet.hidden && !e.target.closest("#navMore, #navMoreSheet")) setOpen(false); });
+}
 // make every module heading programmatically focusable for view transition accessibility routing
 document.querySelectorAll(".module .mod-title").forEach(h => { if (!h.hasAttribute("tabindex")) h.tabIndex = -1; });
 
@@ -324,22 +399,41 @@ function show() {
   const first = current === null; current = name;
   const apply = () => {
     mods.forEach(m => m.hidden = m.dataset.mod !== name);
-    let label = "";
-    document.querySelectorAll("#modnav a").forEach(a => {
-      if (a.dataset.mod === name) { a.setAttribute("aria-current", "page"); label = a.querySelector(".nl")?.textContent || ""; }
-      else a.removeAttribute("aria-current");
+    const g = groupOf(name), grouped = g.mods.length > 1;
+    lastTab[g.id] = name;
+    try { sessionStorage.setItem("nc_last_tab", JSON.stringify(lastTab)); } catch {}
+    document.querySelectorAll("#modnav a[data-group], #navMoreSheet a[data-group]").forEach(a => {
+      const gg = GROUPS.find(x => x.id === a.dataset.group);
+      if (gg) a.setAttribute("href", "#" + (lastTab[gg.id] || gg.mods[0]));  // a group opens on the tab you used last
+      if (a.dataset.group === g.id) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
+    moreBtn?.classList.toggle("is-current", !!document.querySelector(`#modnav a[data-more][data-group="${g.id}"]`));
+    const head = document.getElementById("grpHead");
+    if (head) {
+      head.hidden = !grouped;
+      document.body.toggleAttribute("data-grouped", grouped);
+      if (grouped) {
+        document.getElementById("grpTitle").textContent = g.label;
+        document.getElementById("grpSub").textContent = g.sub || "";
+        const tabs = document.getElementById("grpTabs");
+        tabs.setAttribute("aria-label", `${g.label} sections`);
+        tabs.innerHTML = g.mods.map(m => `<a href="#${m}"${m === name ? ' aria-current="page"' : ""}>${escH(TAB[m] || m)}<span class="nb" data-badge="${m}" hidden></span></a>`).join("");
+        paintBadges();
+      }
+    }
+    const label = grouped ? `${TAB[name] || name} · ${g.label}` : g.label;
     baseTitle = name === "overview" ? "NetCheck" : `${label} · NetCheck`;
     applyStatus();
     if (!first) window.scrollTo(0, 0);
-    const strip = document.querySelector("#modnav"), link = strip?.querySelector(`a[data-mod="${name}"]`);
+    const strip = document.querySelector("#modnav"), link = strip?.querySelector(`a[data-group="${g.id}"]`);
     if (link && strip.scrollWidth > strip.clientWidth)  // phone width: keep the active tab visible in the strip
       strip.scrollLeft += link.getBoundingClientRect().left - strip.getBoundingClientRect().left - (strip.clientWidth - link.offsetWidth) / 2;
     window.dispatchEvent(new CustomEvent("nc:show", {detail: name}));
   };
   const focusHeading = () => {
     if (first) return;
-    const h = document.querySelector(`.module[data-mod="${name}"] .mod-title`);
+    const h = document.body.hasAttribute("data-grouped") ? document.getElementById("grpTitle")
+      : document.querySelector(`.module[data-mod="${name}"] .mod-title`);
     if (h) h.focus({preventScroll: true});
   };
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;

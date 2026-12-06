@@ -64,3 +64,6 @@ Stability tracking (NetCheck crashes, PC sleep/shutdown/crashes from the event l
 
 ## Next features, phases 2–3 (done 2026-12-06)
 Router page (health score, radios, 30-day charts, restarts), Traffic page (live top devices and apps, flow, daily bars), traffic and stability in the weekly audit; ad & malware blocking on the router (about 337,000 domains, daily refresh, pause). Phase 4 (UI/UX rework) is next; see `docs/NEXT_FEATURES_PLAN.md`.
+
+## Next features, phase 4 (done 2026-12-06)
+New home page (status sentence, health ring, attention, live tops, summary cards, quick actions), navigation grouped into Home / Internet / Devices / Traffic / Router / Reports with tabs, a phone bottom bar, and line-drawn device icons. Left: the `/m` phone-view page's layout and brand app icons.

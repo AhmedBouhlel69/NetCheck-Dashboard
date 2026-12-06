@@ -20,7 +20,7 @@ try { days = +(localStorage.getItem("nc_tf_days") || 30) || 30; } catch {}
 // ---------- right now ----------
 function renderLive() {
   if (!L) return;
-  const devIcon = d => (window.ICONS || {})[d.type] || (typeof ICONS !== "undefined" && ICONS[d.type]) || "📶";
+  const devIcon = d => NC.deviceIcon(d.type);
   $("#tfTopDev").innerHTML = L.devices.length ? L.devices.map(d => `<div class="tf-tile" data-tip="${esc(`<b>${esc(d.name)}</b><br>↓ ${esc(fmtRate(d.down_bps))} · ↑ ${esc(fmtRate(d.up_bps))}${d.top_service ? `<br>Busiest app: ${esc(svcName(d.top_service))}` : ""}`)}">
       <div class="tf-ic" aria-hidden="true">${devIcon(d)}${d.top_service ? `<span class="badge">${esc(letter(d.top_service))}</span>` : ""}</div>
       <div class="v">${esc(fmtRate(d.down_bps))}</div><div class="n">${esc(d.name)}</div></div>`).join("")

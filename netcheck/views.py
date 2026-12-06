@@ -137,3 +137,53 @@ def live_tops(devices: list[dict], live: dict, names: dict, limit: int = 8) -> d
     return {"devices": devs[:limit],
             "apps": [{"service": a["service"], "devices": len(a["macs"]), "conns": a["conns"], "bytes": a["bytes"],
                       "device_names": sorted(names.get(m) or m for m in a["macs"])[:6]} for a in top_apps]}
+
+
+# ---------------- the home page's status sentence and health parts ----------------
+def home_status(q: dict | None, incident: dict | None, radio: dict | None, router_level: str | None) -> dict:
+    """One plain sentence about the internet right now, plus Internet / Wi-Fi / mobile signal / router parts."""
+    rtt, jit, loss, gw = (q or {}).get("rtt"), (q or {}).get("jitter"), (q or {}).get("loss"), (q or {}).get("rtt_gw")
+    wifi_ok = gw is not None and gw <= 10
+    where = ("The router and Wi-Fi are fine: the trouble is on the mobile network." if wifi_ok else
+             f"The Wi-Fi hop to the router is slow too ({gw:.0f} ms): try moving closer to the router." if gw is not None else "")
+    if incident and incident.get("kind") == "down":
+        since = time.strftime("%H:%M", time.localtime(incident["start"]))
+        st = {"level": "critical", "tag": "Internet down", "title": f"No internet since {since}",
+              "text": "The router answers, but the mobile network doesn't. NetCheck checks every 10 seconds and tells you when it's back."}
+    elif incident and incident.get("kind") == "wifi":
+        st = {"level": "critical", "tag": "Not connected", "title": "This PC can't reach the router",
+              "text": "Neither the router nor the internet answers this PC, so the Wi-Fi link or the router itself is the problem."}
+    elif q is None:
+        st = {"level": "", "tag": "Starting", "title": "Waiting for the first measurement",
+              "text": "NetCheck pings the internet every 30 seconds; the first result appears in a moment."}
+    elif (incident and incident.get("kind") == "degraded") or (loss or 0) >= 10 or (rtt or 0) >= 300:
+        st = {"level": "serious", "tag": "Very slow", "title": "The internet is very slow right now",
+              "text": f"{rtt:.0f} ms replies with {loss:.0f}% of pings lost, so pages stall and calls drop. {where}".strip() if rtt is not None
+              else f"Most pings get no reply. {where}".strip()}
+    elif (jit or 0) > 30 or (rtt or 0) > 120 or (loss or 0) > 0:
+        if (jit or 0) > 30:
+            title, tag = "Internet works, but it's jumpy right now", "Working, but jumpy"
+            what = f"Pages load, but replies vary a lot ({jit:.0f} ms of jitter), so calls and games may stutter."
+        elif (loss or 0) > 0:
+            title, tag = "Internet works, but drops some packets", "Working, some loss"
+            what = f"{loss:.0f}% of pings were lost in the last check, so video and calls may glitch."
+        else:
+            title, tag = "Internet works, but replies are slow", "Working, but slow"
+            what = f"Replies take {rtt:.0f} ms, so pages start loading a little late."
+        st = {"level": "warning", "tag": tag, "title": title, "text": f"{what} {where}".strip()}
+    else:
+        st = {"level": "good", "tag": "All good", "title": "Your internet is working well",
+              "text": "Fast replies, steady timing and nothing lost in the last check." + (" The Wi-Fi hop to the router is quick too." if wifi_ok else "")}
+    st.update(ping=rtt, jitter=jit, loss=loss, wifi_ms=gw, at=(q or {}).get("at"))
+    inet = {"good": "good", "warning": "fair", "serious": "poor", "critical": "poor"}.get(st["level"])
+    wifi = None if gw is None else "good" if gw <= 10 else "fair" if gw <= 30 else "poor"
+    grades = [((radio or {}).get(leg) or {}).get("grades", {}).get("sinr") for leg in ("lte", "nr")] if radio else []
+    grades = [g for g in grades if g]
+    sig = None if not grades else "poor" if "poor" in grades else "fair" if "fair" in grades else "good"
+    parts = [{"key": "internet", "label": "Internet", "level": inet},
+             {"key": "wifi", "label": "Wi-Fi", "level": wifi},
+             {"key": "signal", "label": "Mobile signal", "level": sig},
+             {"key": "router", "label": "Router", "level": router_level}]
+    known = [p["level"] for p in parts if p["level"]]
+    score = round(statistics.mean(LEVEL_SCORE[x] for x in known)) if known else None
+    return {"status": st, "parts": parts, "score": score}

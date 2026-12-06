@@ -196,6 +196,28 @@ main { padding: 20px 24px 92px 12px; min-width: 0; view-transition-name: nc-main
   .nb.dot-only { top: 5px; right: 5px; margin: 0; }
   main { padding-left: 8px; }
 }
+@media (max-width: 700px) {  /* phone: a bottom tab bar with four groups and "More" (nav.js) */
+  .modnav, .modnav.modnav { position: fixed; top: auto; bottom: 0; left: 0; right: 0; height: auto; z-index: 30;
+    display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    overflow: visible; -webkit-mask-image: none !important; mask-image: none !important;
+    border-top: 1px solid var(--line); border-bottom: 0 !important; background: color-mix(in srgb, var(--surface) 96%, transparent); }
+  .modnav a[data-more], .modnav .sep { display: none !important; }
+  .modnav a, .nav-more-btn { position: relative; flex-direction: column; gap: 3px; padding: 6px 2px !important; min-block-size: 50px; font-size: 11px !important;
+    justify-content: center; align-items: center; border-radius: 10px; box-shadow: none !important; background: none !important; }
+  .modnav .nav-more-btn { display: flex; border: 0; color: var(--text-2); font: inherit; cursor: pointer; }
+  .modnav a[aria-current="page"], .nav-more-btn.is-current { color: var(--text); }
+  .modnav a[aria-current="page"] .ni, .nav-more-btn.is-current .ni { color: var(--accent); }
+  .modnav .nl { position: static !important; width: auto !important; height: auto !important; clip-path: none !important; }
+  .modnav .nb { position: absolute; top: 2px; right: calc(50% - 20px); margin: 0; font-size: 10px; line-height: 15px; min-width: 15px; padding: 0 4px; }
+  .modnav .nb.dot-only { top: 6px; right: calc(50% - 14px); }
+  .nav-more-sheet:not([hidden]) { display: grid; position: fixed; right: 10px; bottom: calc(70px + env(safe-area-inset-bottom)); z-index: 31; min-width: 200px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 6px; box-shadow: var(--shadow-hover); }
+  .nav-more-sheet a { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px; color: var(--text); text-decoration: none; min-block-size: 44px; }
+  .nav-more-sheet a[aria-current="page"] { background: var(--surface-2); font-weight: 600; }
+  main { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
+  .grp-title { font-size: 19px; }
+  .an-fab.an-fab { bottom: calc(76px + env(safe-area-inset-bottom)); right: 12px; }  /* above the bottom bar, not on "More" */
+}
 @media (max-width: 900px) {
   header { position: static; padding: 10px 14px; gap: 8px 10px; }
   .hdr-status { font-size: 11.5px; padding: 3px 8px; }
@@ -217,8 +239,23 @@ main { padding: 20px 24px 92px 12px; min-width: 0; view-transition-name: nc-main
   main { padding: 14px 14px 88px; }
   .mod-title { font-size: 19px; }
 }
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; min-width: 0;
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; min-width: 0;
   box-shadow: var(--shadow-card); }
+/* ---- groups: header + tabs for a group with several pages (nav.js) ---- */
+.grp-head { display: grid; gap: 12px; margin: 0 0 18px; }
+.grp-head[hidden] { display: none; }
+.grp-titles { display: flex; align-items: baseline; gap: 4px 14px; flex-wrap: wrap; }
+.grp-title { font-size: 22px; font-weight: 700; letter-spacing: -.02em; margin: 0; border-radius: 4px; }
+.grp-title:focus:not(:focus-visible) { outline: none; }
+.grp-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.grp-tabs::-webkit-scrollbar { display: none; }
+.grp-tabs a { display: inline-flex; align-items: center; gap: 7px; padding: 10px 14px; color: var(--text-2); text-decoration: none; font-weight: 500;
+  border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; min-block-size: 40px; box-sizing: border-box; }
+.grp-tabs a:hover { color: var(--text); }
+.grp-tabs a[aria-current="page"] { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
+.grp-tabs .nb { margin-left: 0; }
+body[data-grouped] .module .mod-head .mod-title { display: none; }  /* the tab already names the page */
+.nav-more-btn, .nav-more-sheet { display: none; }
 .span-4 { grid-column: span 4; } .span-5 { grid-column: span 5; } .span-6 { grid-column: span 6; }
 .span-7 { grid-column: span 7; } .span-12 { grid-column: span 12; }
 @media (max-width: 1250px) { .span-4 { grid-column: span 6; } }
@@ -394,6 +431,8 @@ tr.details > td { background: var(--surface-2); padding: 14px 16px; border-botto
 .name { font-weight: 600; display: flex; align-items: center; gap: 9px; }
 .name .ico { width: 28px; height: 28px; border-radius: 8px; background: var(--surface-2); border: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
   display: grid; place-items: center; font-size: 14px; flex: none; }
+.name .ico svg { width: 16px; height: 16px; fill: none; stroke: var(--text-2); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tf-ic svg { width: 22px; height: 22px; fill: none; stroke: var(--text-2); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .sub { color: var(--muted); font-size: 12px; font-weight: 400; }
 .tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--text-2);
   border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); margin-right: 4px; font-weight: 500; vertical-align: 1px; }
@@ -489,6 +528,55 @@ form.login .full { grid-column: span 2; }
 .tf-flow .node { cursor: default; }
 .chip-cat { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 7px; vertical-align: -1px; }
 .chg-up { color: var(--text-2); } .chg-down { color: var(--text-2); }
+/* ---- home ---- */
+.hm-hero { display: flex; gap: 28px; align-items: center; flex-wrap: wrap; padding: 24px 28px; }
+.hm-hero .txt { flex: 1 1 420px; min-width: 0; display: grid; gap: 10px; }
+.hm-tag { display: flex; align-items: center; gap: 9px; font-size: 12px; color: var(--text-2); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+.hm-tag .dot { width: 11px; height: 11px; }
+.hm-title { margin: 0; font-size: 32px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; }
+.hm-text { margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.5; max-width: 60ch; }
+.hm-nums { display: flex; gap: 26px; flex-wrap: wrap; margin-top: 4px; }
+.hm-nums div { display: grid; } .hm-nums .k { font-size: 12px; color: var(--muted); } .hm-nums .v { font-size: 21px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.hm-ring { display: flex; gap: 20px; align-items: center; flex: none; }
+.hm-ring svg { width: 140px; height: 140px; }
+.hm-ring .trk { stroke: var(--surface-2); } .hm-ring .val { transition: stroke-dasharray .6s ease; }
+.hm-ring text { fill: var(--text); font-family: inherit; }
+.hm-parts { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; }
+.hm-parts li { display: flex; align-items: center; gap: 8px; } .hm-parts .n { min-width: 96px; } .hm-parts .w { color: var(--muted); }
+.hm-attn { display: grid; gap: 8px; } .hm-attn:empty { display: none; }
+.hm-banner { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); }
+.hm-banner.critical { background: color-mix(in srgb, var(--critical) 9%, var(--surface)); border-color: color-mix(in srgb, var(--critical) 35%, var(--line)); }
+.hm-banner.warning { background: color-mix(in srgb, var(--warning) 9%, var(--surface)); border-color: color-mix(in srgb, var(--warning) 35%, var(--line)); }
+.hm-banner .t { flex: 1; min-width: 0; line-height: 1.45; } .hm-banner .t .sub { color: var(--text-2); }
+.hm-today { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 760px) { .hm-today { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.hm-stat { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: grid; gap: 3px; box-shadow: var(--shadow-card); }
+.hm-stat .k { font-size: 12px; color: var(--muted); } .hm-stat .v { font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; } .hm-stat .s { font-size: 12px; color: var(--muted); }
+.hm-devrow { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
+.hm-devrow .nm { flex: 1; min-width: 0; display: grid; } .hm-devrow .nm b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.hm-devrow .nm span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-devrow .sp { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.dev-ic { width: 38px; height: 38px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); display: grid; place-items: center; flex: none; }
+.dev-ic svg { width: 19px; height: 19px; fill: none; stroke: var(--text-2); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.hm-appgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.hm-radio { display: grid; gap: 6px; padding: 4px 0 10px; } .hm-radio + .hm-radio { border-top: 1px solid var(--line); padding-top: 12px; }
+.hm-radio .b { display: flex; align-items: baseline; gap: 8px; } .hm-radio .b b { font-size: 17px; }
+.hm-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 1150px) { .hm-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .hm-cards { grid-template-columns: 1fr; } .hm-title { font-size: 25px; } .hm-ring svg { width: 110px; height: 110px; } }
+.hm-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: grid; gap: 6px; align-content: start;
+  text-decoration: none; color: var(--text); box-shadow: var(--shadow-card); transition: border-color .14s ease, transform .14s ease; }
+.hm-card:hover { border-color: var(--line-2); transform: translateY(-1px); }
+.hm-card .k { font-size: 12px; color: var(--muted); } .hm-card .big { font-size: 32px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.hm-card .s { font-size: 12.5px; color: var(--text-2); line-height: 1.4; }
+.span-3 { grid-column: span 3; }
+@media (max-width: 1250px) { .hm-dev, .hm-apps { grid-column: span 6; } .hm-radios { grid-column: span 12; } }
+@media (max-width: 760px) { .hm-dev, .hm-apps, .hm-radios { grid-column: span 12; } }
+.hm-radios #hmRadios { display: grid; gap: 4px; }
+@media (max-width: 1250px) and (min-width: 761px) { .hm-radios #hmRadios { grid-template-columns: 1fr 1fr; column-gap: 24px; }
+  .hm-radio + .hm-radio { border-top: 0; padding-top: 4px; } }
+.hm-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.hm-actions .sub { margin-right: 4px; }
 /* ---- audit ---- */
 .aud-grade { font-size: 34px; font-weight: 700; line-height: 1; }
 .aud-grade.A, .aud-grade.B { color: var(--good); } .aud-grade.C, .aud-grade.D { color: var(--warning); } .aud-grade.F { color: var(--critical); }
@@ -948,35 +1036,40 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
 
 <div class="shell">
 <nav class="modnav" id="modnav" aria-label="Dashboard sections">
-  <a href="#overview" data-mod="overview"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></span><span class="nl">Overview</span></a>
-  <a href="#connection" data-mod="connection"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9M12 3c-2.5 2.6-3.8 5.6-3.8 9s1.3 6.4 3.8 9"/></svg></span><span class="nl">Connection</span><span class="nb" data-badge="connection" hidden></span></a>
-  <a href="#mobile" data-mod="mobile"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-3M10 20v-7M15 20V9M20 20V4"/></svg></span><span class="nl">Mobile signal</span><span class="nb" data-badge="mobile" hidden></span></a>
-  <a href="#router" data-mod="router"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 16.5h.01M11 16.5h.01"/><path d="M8.5 9.5a5 5 0 0 1 7 0M6 7a8.5 8.5 0 0 1 12 0"/><path d="M12 13v-1"/></svg></span><span class="nl">Router</span><span class="nb" data-badge="router" hidden></span></a>
-  <a href="#devices" data-mod="devices"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span><span class="nl">Devices</span><span class="nb" data-badge="devices" hidden></span></a>
-  <a href="#traffic" data-mod="traffic"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5c4 0 4 12 8 12h5"/><path d="M3 12h18"/><path d="M3 18h5c4 0 4-12 8-12h5"/></svg></span><span class="nl">Traffic</span></a>
-  <a href="#reliability" data-mod="reliability"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></span><span class="nl">Reliability</span><span class="nb" data-badge="reliability" hidden></span></a>
-  <a href="#audit" data-mod="audit"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><path d="M8 5H6.5A1.5 1.5 0 0 0 5 6.5v13A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 17.5 5H16"/><path d="M8.5 13l2.2 2.2L15.5 10.5"/></svg></span><span class="nl">Audit</span></a>
-  <a href="#insights" data-mod="insights"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16"/><path d="M8 15l3.5-4 3 2.5L20 7"/></svg></span><span class="nl">Insights</span></a>
-  <a href="#optimize" data-mod="optimize"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg></span><span class="nl">Optimize</span><span class="nb" data-badge="optimize" hidden></span></a>
+  <a href="#overview" data-group="home"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-5h4v5"/></svg></span><span class="nl">Home</span><span class="nb" data-gbadge="home" hidden></span></a>
+  <a href="#connection" data-group="internet"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9M12 3c-2.5 2.6-3.8 5.6-3.8 9s1.3 6.4 3.8 9"/></svg></span><span class="nl">Internet</span><span class="nb" data-gbadge="internet" hidden></span></a>
+  <a href="#devices" data-group="devices"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span><span class="nl">Devices</span><span class="nb" data-gbadge="devices" hidden></span></a>
+  <a href="#traffic" data-group="traffic"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5c4 0 4 12 8 12h5"/><path d="M3 12h18"/><path d="M3 18h5c4 0 4-12 8-12h5"/></svg></span><span class="nl">Traffic</span><span class="nb" data-gbadge="traffic" hidden></span></a>
+  <a href="#router" data-group="router" data-more><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 16.5h.01M11 16.5h.01"/><path d="M8.5 9.5a5 5 0 0 1 7 0M6 7a8.5 8.5 0 0 1 12 0"/><path d="M12 13v-1"/></svg></span><span class="nl">Router</span><span class="nb" data-gbadge="router" hidden></span></a>
+  <a href="#audit" data-group="reports" data-more><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><path d="M8 5H6.5A1.5 1.5 0 0 0 5 6.5v13A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 17.5 5H16"/><path d="M8.5 13l2.2 2.2L15.5 10.5"/></svg></span><span class="nl">Reports</span><span class="nb" data-gbadge="reports" hidden></span></a>
   <span class="sep"></span>
-  <a href="#help" data-mod="help"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.6a2.6 2.6 0 1 1 3.6 2.4c-.7.3-1.1.9-1.1 1.6v.4M12 17.3v.2"/></svg></span><span class="nl">Help</span></a>
-  <a href="#settings" data-mod="settings"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg></span><span class="nl">Settings</span><span class="nb" data-badge="settings" hidden></span></a>
+  <a href="#help" data-group="help" data-more><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.6a2.6 2.6 0 1 1 3.6 2.4c-.7.3-1.1.9-1.1 1.6v.4M12 17.3v.2"/></svg></span><span class="nl">Help</span><span class="nb" data-gbadge="help" hidden></span></a>
+  <a href="#settings" data-group="settings" data-more><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg></span><span class="nl">Settings</span><span class="nb" data-gbadge="settings" hidden></span></a>
+  <button type="button" class="nav-more-btn" id="navMore" aria-haspopup="true" aria-expanded="false" aria-controls="navMoreSheet"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></span><span class="nl">More</span><span class="nb" data-gbadge="more" hidden></span></button>
 </nav>
+<div class="nav-more-sheet" id="navMoreSheet" hidden></div>
 
 <main id="mainContent">
+<div class="grp-head" id="grpHead" hidden>
+  <div class="grp-titles"><h2 class="grp-title" id="grpTitle" tabindex="-1"></h2><span class="sub" id="grpSub"></span></div>
+  <nav class="grp-tabs" id="grpTabs" aria-label="Sections of this page"></nav>
+</div>
 <!-- ================= OVERVIEW ================= -->
 <div class="module" data-mod="overview" id="modOverview">
-  <div class="mod-head"><h2 class="mod-title" tabindex="-1">Overview</h2><span class="sub">Everything at a glance. Click a card to open its page.
-      New to this? <a href="#help">Help</a> explains the words and colours.</span>
+  <div class="mod-head"><h2 class="mod-title" tabindex="-1">Home</h2><span class="sub" id="ovDate"></span>
     <span class="sub" id="ovMeta" style="margin-left:auto"></span></div>
-  <div id="ovBanner" hidden></div>
-  <section class="card span-4 ov" data-go="connection" tabindex="0"><h2>Internet <span class="right"><a class="go" href="#connection">Connection →</a></span></h2><div id="ovNet"><div class="skel-wrap" aria-hidden="true"><div class="skel lg"></div><div class="skel md"></div><div class="skel sm"></div></div></div></section>
-  <section class="card span-4 ov" data-go="mobile" tabindex="0"><h2>Mobile signal <span class="right"><a class="go" href="#mobile">Signal →</a></span></h2><div id="ovSig"><div class="skel-wrap" aria-hidden="true"><div class="skel lg"></div><div class="skel md"></div><div class="skel sm"></div></div></div></section>
-  <section class="card span-4 ov" data-go="reliability" tabindex="0"><h2>Uptime <span class="right"><a class="go" href="#reliability">Reliability →</a></span></h2><div id="ovUp"><div class="skel-wrap" aria-hidden="true"><div class="skel lg"></div><div class="skel md"></div><div class="skel sm"></div></div></div></section>
-  <section class="card span-4 ov" data-go="insights" tabindex="0"><h2>Data use <span class="right"><a class="go" href="#insights">Insights →</a></span></h2><div id="ovData"><div class="skel-wrap" aria-hidden="true"><div class="skel lg"></div><div class="skel md"></div><div class="skel sm"></div></div></div></section>
-  <section class="card span-4 ov" data-go="devices" tabindex="0"><h2>Devices <span class="right"><a class="go" href="#devices">Devices →</a></span></h2><div id="ovDev"><div class="skel-wrap" aria-hidden="true"><div class="skel lg"></div><div class="skel md"></div><div class="skel sm"></div></div></div></section>
-  <section class="card span-4 ov" data-go="optimize" tabindex="0"><h2>Optimize <span class="right"><a class="go" href="#optimize">Optimize →</a></span></h2><div id="ovOpt"><div class="skel-wrap" aria-hidden="true"><div class="skel lg"></div><div class="skel md"></div><div class="skel sm"></div></div></div></section>
-  <section class="card span-12 ov" data-go="reliability" tabindex="0"><h2>Recent alerts <span class="right"><a class="go" href="#reliability">All alerts →</a></span></h2><div id="ovAlerts"><div class="skel-wrap" aria-hidden="true"><div class="skel md"></div><div class="skel sm"></div></div></div></section>
+  <section class="card span-12 hm-hero" id="hmHero" aria-label="Status"><div class="skel-wrap" aria-hidden="true"><div class="skel lg"></div><div class="skel md"></div><div class="skel sm"></div></div></section>
+  <div class="span-12 hm-attn" id="hmAttn" aria-label="Needs attention"></div>
+  <section class="span-12 hm-today" id="hmToday" aria-label="Today"></section>
+  <section class="card span-4 hm-dev" aria-label="Top devices"><h2>Top devices <span class="sub" style="text-transform:none;letter-spacing:0">download speed now</span></h2><div id="hmDev"></div></section>
+  <section class="card span-5 hm-apps" aria-label="Top apps"><h2>Top apps <span class="sub" style="text-transform:none;letter-spacing:0">devices connected to each</span></h2><div id="hmApps"></div></section>
+  <section class="card span-3 hm-radios" aria-label="Wi-Fi radios"><h2>Wi-Fi radios</h2><div id="hmRadios"></div></section>
+  <div class="span-12 hm-cards" id="hmCards" aria-label="Summary"></div>
+  <div class="span-12 hm-actions" aria-label="Quick actions"><span class="sub">Quick actions</span>
+    <button type="button" class="primary" data-hm="speed">Run a speed test</button>
+    <button type="button" data-hm="pause-dev">Pause a device</button>
+    <button type="button" data-hm="pause-ads" id="hmPauseAds">Pause ad blocking</button>
+    <button type="button" data-hm="analyst">Ask the Analyst</button></div>
 </div>
 
 <!-- ================= CONNECTION ================= -->
@@ -1661,7 +1754,7 @@ function renderDevices() {
     const tip = `<b>${esc(name)}</b> today<br>↓ ${fmtB(tdD)} download<br>↑ ${fmtB(tdU)} upload`;
     const isOpen = openMac === d.mac;
     const row = `<tr class="dev ${d.online ? "" : "offline"} ${isOpen ? "is-open" : ""}" data-mac="${esc(d.mac)}" data-online="${d.online ? 1 : 0}" data-ip="${esc(d.ip || "")}">
-      <td data-value="${esc(name)}"><div class="name"><span class="ico" aria-hidden="true">${ICONS[d.type] ?? "❔"}</span><div>${esc(name)}
+      <td data-value="${esc(name)}"><div class="name"><span class="ico" aria-hidden="true">${NC.deviceIcon(d.type)}</span><div>${esc(name)}
         ${d.is_self ? '<span class="tag">you</span>' : ""}${d.online ? "" : '<span class="tag">offline</span>'}${window.DC ? DC.tags(d) : ""}
         <div class="sub">${esc(d.vendor || (d.random_mac ? "private (randomized) MAC" : "unknown maker"))}</div></div></div></td>
       <td ${d.type_why ? `data-tip="${esc(`<b>${esc(d.type)}</b><br>Because ${esc(d.type_why)}.`)}"` : ""}>${esc(d.type)}</td>

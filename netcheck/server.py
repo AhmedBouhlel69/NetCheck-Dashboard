@@ -383,13 +383,19 @@ def check_behavior():
 
 def stability_loop():
     """Heartbeat every minute; router processes and storage every 10 minutes; daily traffic rollup every hour."""
-    last_snap = last_roll = 0.0
+    last_snap = last_roll = last_stab = 0.0
     while True:
         now = time.time()
         try:
             stability.beat()
         except Exception as e:
             print("heartbeat error:", e)
+        if now - last_stab >= 240:  # keep the home page's stability summary warm (reading the event log takes seconds)
+            last_stab = now
+            try:
+                _home_cache["stability"] = (time.time(), stability.summary(30))
+            except Exception as e:
+                print("stability summary error:", e)
         if router.logged_in and router.expired_since is None:
             try:
                 if dnsblock.resume_if_due():
@@ -1070,6 +1076,113 @@ async def dnsblock_set(req: DnsBlockReq):
         raise HTTPException(502, f"The router refused the change: {e}")
     print(f"dns blocking: {req.action} ({req.preset})")
     return res
+
+
+_home_cache: dict = {}
+
+
+def _cached(key: str, ttl: float, fn):
+    """A slow piece of the home page (event log, router calls, the audit file) re-read at most every `ttl` seconds."""
+    hit = _home_cache.get(key)
+    if hit and time.time() - hit[0] < ttl:
+        return hit[1]
+    try:
+        v = fn()
+    except Exception as e:
+        print(f"home: {key} failed: {e}")
+        v = hit[1] if hit else None
+    _home_cache[key] = (time.time(), v)
+    return v
+
+
+def _home_audit() -> dict | None:
+    w = next((w for w in audit.weeks() if w["saved"] and w["score"] is not None), None)
+    if not w:
+        return None
+    rep = audit._saved(w["week"]) or {}
+    misses = [k["label"] for k in rep.get("kpis", []) if k.get("sla") and k.get("status") in ("fail", "warn")]
+    return {"week": w["week"], "grade": w["grade"], "score": w["score"], "sla_met": w["sla_met"], "misses": misses}
+
+
+def _home_dns() -> dict | None:
+    if not router.logged_in:
+        return None
+    st = dnsblock.status(scanner.local_network().get("gateway"), check=False)
+    return {"enabled": bool(st["enabled"] and st["sources"]), "domains_est": (st.get("list") or {}).get("domains_est"),
+            "paused_until": st.get("paused_until"), "working": (st.get("check") or {}).get("working")}
+
+
+def _week_loss() -> float | None:
+    rows = qhist.quality(time.time() - 7 * 86400)
+    loss = [r[4] for r in rows if r[4] is not None]
+    return sum(loss) / len(loss) if len(loss) >= 60 else None
+
+
+@app.get("/api/home")
+def home():
+    """Everything the home page shows, in one request (the slow parts are cached server-side)."""
+    now = time.time()
+    q = qhist.quality(now - 180)
+    last = q[-1] if q else None
+    sample = {"at": last[0], "rtt_gw": last[1], "rtt": last[2], "jitter": last[3], "loss": last[4]} if last else None
+    sysinfo = state.get("router_system") or {}
+    rhealth = _cached("router_health", 60, lambda: views.health(
+        sysinfo, qhist.health_full(now - 7 * 86400), stability.last_snapshot(),
+        [e for e in stability.events(now - 30 * 86400) if e["source"] == "router" and e["kind"] == "reboot"]))
+    cur = qhist.current_incident()
+    hs = views.home_status(sample, cur, state.get("radio"), (rhealth or {}).get("level") if router.logged_in else None)
+    stab = _cached("stability", 300, lambda: stability.summary(30)) or {}
+    dns = _cached("dns", 600, _home_dns)
+    targets = audit.targets()
+    wloss = _cached("week_loss", 300, _week_loss)
+    mo = (insights._cache or {}).get("month") or {}
+    attention = []
+    if cur:
+        attention.append({"level": "critical", "title": cur["label"], "text": f"For {fmt_dur(now - cur['start'])} so far.", "href": "#reliability", "action": "Outage log"})
+    if not router.logged_in:
+        attention.append({"level": "warning", "title": "Not logged in to the router",
+                          "text": "Per-device data, the 4G/5G signal and router health are paused until NetCheck logs in.", "href": "#connection", "action": "Log in"})
+    crashes = [c for c in stab.get("pc_crashes") or [] if c["ts"] >= now - 7 * 86400]
+    if crashes:
+        attention.append({"level": "critical", "title": f"This PC froze or crashed {len(crashes)} time{'s' if len(crashes) != 1 else ''} this week.",
+                          "text": "It isn't the router: it's why NetCheck stops recording.", "href": "#reliability", "action": "See why"})
+    own = [e for e in stab.get("events") or [] if e["source"] == "router" and e["kind"] == "reboot"
+           and (e["data"].get("cause") or "").startswith("unexpected") and e["ts"] >= now - 7 * 86400]
+    if own:
+        attention.append({"level": "warning", "title": f"The router restarted on its own {len(own)} time{'s' if len(own) != 1 else ''} this week.",
+                          "text": own[0]["detail"], "href": "#router", "action": "Router"})
+    if wloss is not None and wloss > targets["loss"]["target"]:
+        wifi_ok = sample and sample["rtt_gw"] is not None and sample["rtt_gw"] <= 10
+        attention.append({"level": "warning", "title": f"Packet loss is {wloss:.1f}% this week",
+                          "text": f"(target {targets['loss']['target']:g}%)." + (" The Wi-Fi hop is fine, so the loss is on the mobile side." if wifi_ok else ""),
+                          "href": "#audit", "action": "Audit"})
+    if mo.get("quota_gb") and mo.get("projected") and mo["projected"] > mo["quota_gb"] * 1e9:
+        attention.append({"level": "warning", "title": "The data plan won't last the month at this pace",
+                          "text": f"Projected {mo['projected'] / 1e9:.0f} GB of {mo['quota_gb']:g} GB by {mo.get('period_end')}.", "href": "#insights", "action": "Insights"})
+    if dns and dns.get("enabled") and dns.get("working") is False:
+        attention.append({"level": "warning", "title": "Ad blocking is on, but the last test didn't pass", "text": "Open the Router page to test it again.",
+                          "href": "#router", "action": "Router"})
+    rank = {"critical": 0, "serious": 1, "warning": 2}
+    attention.sort(key=lambda a: rank.get(a["level"], 3))
+    devs = devices().get("devices", [])
+    wan_today = tracker.totals().get("WAN") or {}
+    if now - _uptime_cache["at"] > 60:
+        _uptime_cache.update(at=now, v=qhist.uptime().get("24h"))
+    alert = (notifier.recent(1) or [None])[0]
+    wan = state.get("router_wan") or {}
+    return _clean({
+        "at": now, **hs, "attention": attention[:3], "wan_rate": state["wan_rate"], "router_logged_in": router.logged_in,
+        "today": {"down": wan_today.get("today_down"), "up": wan_today.get("today_up"),
+                  "devices_online": sum(1 for d in devs if d.get("online")), "devices_known": len(devs),
+                  "uptime": _uptime_cache["v"], "dns": dns},
+        "tops": views.live_tops(devs, behavior.live, _device_names(), limit=8),
+        "radios": views.radios(_wireless_config(), wan.get("wifi_ifaces") or {}, state.get("wifi_rate") or {}) if router.logged_in else [],
+        "cards": {"audit": _cached("audit", 600, _home_audit),
+                  "router": {"score": (rhealth or {}).get("score"), "level": (rhealth or {}).get("level"), "uptime_s": sysinfo.get("uptime_s"),
+                             "mem_avail": sysinfo.get("mem_avail")} if router.logged_in else None,
+                  "plan": {k: mo.get(k) for k in ("used", "quota_gb", "quota_left", "quota_date", "period_start", "period_end", "projected")} if mo else None,
+                  "alert": alert},
+    })
 
 
 @app.get("/api/stability")

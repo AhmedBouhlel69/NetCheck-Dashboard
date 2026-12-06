@@ -200,6 +200,13 @@ New table `stability_events (ts, source, kind, detail)`. Sources: netcheck, pc, 
 
 ## Phase 4: Front page and UI/UX rework
 
+**Status: done 2026-12-06** (mockup approved: https://claude.ai/artifact/TSDyLaRpTjj7nfdEwz9pAw).
+- **New home page** (`static/overview.js`, `/api/home` in `server.py`, status logic in `views.home_status`): status sentence, health ring, needs attention, today, top devices / apps, radios, summary cards, quick actions. The first load reads the event log (about 5 s); the background loop keeps that warm, so later loads take milliseconds.
+- **Grouped navigation** (`static/nav.js`): Home, Internet (Connection, Mobile signal, Reliability, Optimize), Devices, Traffic, Router, Reports (Audit, Insights), Help, Settings. Old addresses still work; group badges show their most urgent page.
+- **Phone:** a bottom tab bar with four groups and a *More* sheet; the Analyst button sits above it.
+- **Design pass:** rounder cards, line-drawn device icons (`NC.deviceIcon`) instead of emoji on Home, Devices and Traffic. Light and dark both use the same tokens.
+- **Not done:** the separate phone-view page (`/m`) still has its old layout, and brand icons wait for the icon-set OK.
+
 **Process:** an interactive mockup of the new home page and navigation comes first (published as a private page for you to review). Then a short round of your feedback, then the build, page by page.
 
 **Home page ("is everything OK, and what's happening?"):**

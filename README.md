@@ -30,19 +30,23 @@ Needs `ping` (iputils) and `ip` (iproute2); desktop notifications need `notify-s
 - **Audit PDF** uses Chrome, Chromium or Edge if one is installed.
 
 ## Pages
-The dashboard is split into pages, listed in the sidebar (a tab strip on phones). Each page has its own address, so the browser's back button and bookmarks work (for example http://127.0.0.1:8765/#devices).
-- **Overview**: what needs attention (outage in progress, router not logged in), then one card per page with its headline numbers. Click a card to open its page.
-- **Connection**: connection check, speed test and the router (login, data counters, link details).
-- **Mobile signal**: the 5G NSA link and placement mode.
-- **Router**: the router's health score (with the reason for each factor), its radios (band, Wi-Fi standard, channel width, live traffic per band), 30-day memory / load / response charts and every restart with its cause.
+The sidebar has six groups plus Settings and Help (on a phone: a bottom bar with Home, Internet, Devices, Traffic and *More*). Every page keeps its own address, so the back button and bookmarks work (for example http://127.0.0.1:8765/#reliability), and a group opens on the tab you used last.
+- **Home**: the status in one plain sentence ("Internet works, but it's jumpy right now") with ping, jitter, loss and the Wi-Fi hop, and a health ring made of four parts (Internet, Wi-Fi, mobile signal, router). Below it:
+  - what needs attention (an outage, PC crashes this week, packet loss above the audit target, unexpected router restarts, a data plan that won't last)
+  - today's data, devices online, 24-h uptime and ad blocking
+  - top devices and top apps right now, and the Wi-Fi radios
+  - last week's audit grade, router health, the billing period and the latest alert
+  - quick actions
+  It loads from one request (`/api/home`); the slow parts are cached on the server.
+- **Internet** (tabs): **Connection** (check, speed test, router login), **Mobile signal** (the 5G NSA link, placement mode), **Reliability** (uptime, outages, speed tests, stability, alerts), **Optimize** (analyze and one-click fixes).
 - **Devices**: every device on the Wi-Fi, its data use, what it talks to, and control over its internet.
 - **Traffic**: where the traffic goes. Top devices by speed and top apps by number of devices right now; a flow from categories to apps to devices; day-by-day bars by category; tables by category, device and app with the change vs the period before; apps a device used for the first time. Today, 7 or 30 days.
-- **Reliability**: uptime, outage log, speed-test history, router responsiveness and alerts.
-- **Audit**: a weekly audit of the router and the link: 20 KPIs against SLA and QoS targets, a score and grade, findings, actions, and a printable report.
-- **Insights**: usage forecast, latency patterns and the ML models. The data plan is set here.
-- **Optimize**: analyze and one-click fixes.
-- **Settings**: start with Windows, phone view, Windows notifications and automatic recovery.
-- **Help**: a short guide to reading NetCheck, what every colour, badge, tag and chart mark means, and a searchable glossary of every word and abbreviation in plain language.
+- **Router**: the router's health score (with the reason for each factor), ad & malware blocking, its radios (band, Wi-Fi standard, channel width, live traffic per band), 30-day memory / load / response charts and every restart with its cause.
+- **Reports** (tabs): **Audit** (the weekly SLA / QoS report, PDF) and **Insights** (usage forecast, latency patterns, the ML models; the data plan is set here).
+- **Settings**: start with Windows, phone view (with a QR code), notifications, appearance.
+- **Help**: a short guide, what every colour, badge and sign means, and a searchable glossary.
+
+Badges show what needs a look. Each sidebar group shows the most urgent badge of its pages, and the tabs show each page's own: an outage on Reliability, a poor signal on Mobile signal, things to improve on Optimize, router health, devices online.
 
 The browser tab shows trouble even when it's in the background: the icon gets a red dot and the title starts with “Internet down” (amber for a bad connection or a router restart, grey when NetCheck itself stopped answering). Clicking a Windows notification opens the page it's about. **Reboot router** is the round power button at the top right (shown while NetCheck is logged in to the router); while the router restarts, a ring fills around it and the top bar counts down. **Restart NetCheck** and **Quit** are under Settings.
 

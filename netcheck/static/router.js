@@ -30,8 +30,7 @@ function renderHealth() {
     </div>`;
   $("#rtMeta").textContent = O.storage?.ts ? `storage checked ${ago(O.storage.ts)}` : "";
   NC.publish("router_health", O);
-  const b = document.querySelector('[data-badge="router"]');
-  if (b) { b.hidden = !(H.level === "fair" || H.level === "poor"); b.className = `nb dot-only ${H.level === "poor" ? "serious" : "warning"}`; b.textContent = ""; }
+  NC.badge("router", "", H.level === "poor" ? "serious" : H.level === "fair" ? "warning" : "", H.level && H.level !== "good" ? `Router health: ${H.level}` : "");
 }
 
 function renderRadios() {
