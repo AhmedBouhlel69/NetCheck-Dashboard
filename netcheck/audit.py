@@ -766,7 +766,7 @@ def to_html(rep: dict, pdf: bool = False) -> str:
         f'<td class=num>{fmt(d["latency_p50"], "ms")}</td><td class=num>{fmt(d["jitter"], "ms")}</td><td class=num>{fmt(d["loss"], "%")}</td>'
         f'<td class=num>{fmt(d["qos_compliance"], "%")}</td><td class=num>{d["outages"]}</td><td class=num>{d["degraded_min"]:.0f} min</td>'
         f'<td class=num>{_fb(d["data_bytes"])}</td></tr>' for d in rep["daily"])
-    kind = {"down": "Internet down", "wifi": "PC lost the router", "degraded": "Bad connection"}
+    kind = {"down": "Internet down", "wifi": "Wi-Fi link lost", "degraded": "Bad connection"}
     incs = "".join(
         f'<tr><td>{ts(i["start"])}</td><td>{kind.get(i["kind"], i["kind"])}{" (ongoing)" if i["ongoing"] else ""}</td>'
         f'<td class=num>{_dur(i["duration_s"])}</td><td class=num>{"no reply" if (i["worst_rtt"] or 0) >= 2000 else fmt(i["worst_rtt"], "ms")}</td>'

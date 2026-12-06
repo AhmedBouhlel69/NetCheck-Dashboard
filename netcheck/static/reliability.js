@@ -6,10 +6,10 @@ const when = ts => { const d = new Date(ts * 1000), same = d.toDateString() === 
   return (same ? "today " : d.toLocaleDateString(undefined, {weekday: "short", day: "numeric", month: "short"}) + " ") +
     d.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}); };
 const durTxt = s => s == null ? "–" : s < 90 ? `${Math.round(s)} s` : fmtDur(s);
-const KIND = {down: ["critical", "Internet down"], wifi: ["serious", "PC lost the router"], degraded: ["warning", "Bad connection"]};
+const KIND = {down: ["critical", "Internet down"], wifi: ["serious", "Wi-Fi link lost"], degraded: ["warning", "Bad connection"]};
 // why an incident got its kind: the detector's rules (history.py sample/_track)
 const KIND_WHY = {down: "Why “Internet down”: the router answered, but 1.1.1.1, 8.8.8.8 and an HTTPS check all failed.",
-  wifi: "Why “PC lost the router”: neither the router nor the internet answered this PC, so the Wi-Fi link (or the router itself) was the problem, not the mobile network.",
+  wifi: "Why “Wi-Fi link lost”: neither the router nor the internet answered the device NetCheck runs on, so the Wi-Fi link (or the router itself) was the problem, not the mobile network.",
   degraded: "Why “Bad connection”: 3 samples in a row (about 90 s) had 50% or more packet loss or latency of 400 ms or more."};
 const CAT_DOT = {outage: "critical", degraded: "warning", quota: "warning", new_device: "", usage_spike: "serious", behavior: "serious", device_watch: "good", audit: ""};
 let R = null, H = null, notifyMsg = "";
@@ -153,7 +153,7 @@ async function load() {
     R = await api("/api/reliability"); render(); NC.publish("reliability", R);
     const c = R.current;
     NC.setStatus("incident", !c ? null : c.kind === "degraded" ? {level: "warning", text: "Bad connection"}
-      : {level: "critical", text: c.kind === "wifi" ? "PC lost the router" : "Internet down"});
+      : {level: "critical", text: c.kind === "wifi" ? "Wi-Fi link lost" : "Internet down"});
   } catch (e) { $("#relMeta").textContent = "couldn't load: " + e.message; }
   try { H = await api("/api/router/health"); renderHealth(); } catch {}
   clearTimeout(load.t); load.t = setTimeout(load, R && R.current ? 10000 : 30000);

@@ -12,7 +12,9 @@ const radioTxt = r => !r ? "" : r.endc ? "5G paired" : "4G only";
 
 let tests = [], last = null, scaleMax = 50, running = false, watching = false, busy = false;
 let trace = [], live = {phase: "idle", rate: 0};
-let prev = null, poll = null, t0run = null, doneDown = null;
+let prev = null, poll = null, t0run = null, doneDown = null, said = "";
+// the live number changes every 300 ms, so screen readers are told only when the phase changes and when the result is in
+const announce = t => { const el = $("#stStatus"); if (el && t !== said) { said = t; el.textContent = t; } };
 
 const root = $("#stHero");
 if (!root) return;
@@ -73,6 +75,7 @@ function paintResult() {
   const H = tests.filter(t => t.at !== r.at);  // the other tests
   const md = med(H.map(t => t.down_mbps)), mu = med(H.map(t => t.up_mbps)), mp = med(H.map(t => t.ping_ms ?? t.rtt));
   setArc("stArcD", d); setArc("stArcU", u);
+  $("#stGauge").setAttribute("aria-label", `Speed test dial: download ${f1(d)} and upload ${f1(u)} megabits per second`);
   setNotch("stMedD", R_DOWN, md); setNotch("stMedU", R_UP, mu);
   if (!running) setCenter("Download", f1(d), "Mb/s");
   $("#stWhen").textContent = `${when(r.at)} · used ${fmtB(r.download.bytes + r.upload.bytes)}`;
@@ -115,7 +118,7 @@ function onProgress(p) {
   if (ph === "idle") return false;
   live.phase = ph;
   if (t0run == null) t0run = now;
-  if (!prev || prev.ph !== ph) prev = {ph, hist: []};
+  if (!prev || prev.ph !== ph) { prev = {ph, hist: []}; announce(`Measuring ${ph === "ping" ? "latency" : ph}`); }
   prev.hist.push([now, p.bytes]);
   while (prev.hist.length > 2 && now - prev.hist[0][0] > 1.2) prev.hist.shift();
   const [t0, b0] = prev.hist[0], dt = now - t0;
@@ -150,6 +153,7 @@ async function finish(res) {
   root.classList.remove("is-running", "is-ping"); setBtn(false);
   if (res) last = res;
   await loadTests(); fitScale(); paintResult(); paintTrace();
+  if (last) { const p = last.ping || {}; announce(`Speed test finished. Download ${f1(last.download.mbps)}, upload ${f1(last.upload.mbps)} megabits per second${p.ms != null ? `, ping ${ms0(p.ms)} milliseconds` : ""}.`); }
 }
 async function run() {
   if (running || busy) return;
@@ -167,7 +171,7 @@ async function run() {
 }
 // a test started elsewhere (the scheduled one, another browser) shows up here too
 async function watch() {
-  if (running || $('.module[data-mod="connection"]').hidden) return;
+  if (running || document.hidden || $('.module[data-mod="connection"]').hidden) return;  // nothing to watch for a page nobody is looking at
   try {
     const p = await api("/api/speedtest/progress");
     if (p.phase !== "idle" && !poll) { busy = true; trace = []; prev = null; t0run = null; doneDown = null; setBtn(true); startPolling(); }
@@ -199,7 +203,7 @@ function paintHistory() {
       pts.map(t => `<circle cx="${x(t.at).toFixed(1)}" cy="${y(t[key]).toFixed(1)}" r="4.5" fill="${t.radio && !t.radio.endc ? "var(--surface)" : col}" stroke="${col}" stroke-width="2"/>`).join(""); };
   const medl = (key, col, label) => { const m = med(T.map(t => t[key])); return m == null ? "" : `<line x1="${pl}" x2="${W - pr}" y1="${y(m)}" y2="${y(m)}" stroke="${col}" stroke-dasharray="4 4" opacity=".6"/><text class="axis" x="${W - pr}" y="${y(m) - 4}" text-anchor="end" fill="${col}">${label} median ${f1(m)}</text>`; };
   const hits = T.map(t => `<circle cx="${x(t.at).toFixed(1)}" cy="${Math.min(y(t.down_mbps), y(t.up_mbps)).toFixed(1)}" r="14" fill="transparent" data-tip="${esc(tipFor(t))}"/>`).join("");
-  el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Download and upload speed of each test in the last 30 days">${grid}${days}${medl("down_mbps", "var(--down)", "↓")}${medl("up_mbps", "var(--up)", "↑")}${series("up_mbps", "var(--up)")}${series("down_mbps", "var(--down)")}${hits}</svg>
+  el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Download and upload speed of each test in the last 30 days. The same figures are in the recent tests table below.">${grid}${days}${medl("down_mbps", "var(--down)", "↓")}${medl("up_mbps", "var(--up)", "↑")}${series("up_mbps", "var(--up)")}${series("down_mbps", "var(--down)")}${hits}</svg>
     <div class="legend"><span><i style="background:var(--down)"></i>Download</span><span><i style="background:var(--up)"></i>Upload</span><span class="sub">Mb/s · filled dot = 5G attached, hollow = 4G only</span></div>`;
 }
 function tipFor(t) {

@@ -30,9 +30,9 @@ Needs `ping` (iputils) and `ip` (iproute2); desktop notifications need `notify-s
 - **Audit PDF** uses Chrome, Chromium or Edge if one is installed.
 
 ## Pages
-The sidebar has six groups plus Settings and Help (on a phone: a bottom bar with Home, Internet, Devices, Traffic and *More*). Every page keeps its own address, so the back button and bookmarks work (for example http://127.0.0.1:8765/#reliability), and a group opens on the tab you used last. Busy pages are split into tabs with their own addresses (for example `#insights/lag`, `#traffic/breakdown`, `#reliability/speed`): Internet, Devices, Traffic, Router, Reports, Help and Settings each show one focused set of cards at a time.
+The sidebar has eight groups: Home, Internet, Devices, Traffic, Router, Reports, Help and Settings (on a phone: a bottom bar with Home, Internet, Devices, Traffic and *More*). On wide windows the open group's pages are listed under it in the sidebar. Every page keeps its own address, so the back button and bookmarks work (for example http://127.0.0.1:8765/#reliability), and a group opens on the tab you used last. Busy pages are split into tabs with their own addresses (for example `#insights/lag`, `#traffic/breakdown`, `#reliability/stability`): Internet, Devices, Traffic, Router, Reports, Help and Settings each show one focused set of cards at a time.
 - **Home**: the status in one plain sentence ("Internet works, but it's jumpy right now") with ping, jitter, loss and the Wi-Fi hop, and a health ring made of four parts (Internet, Wi-Fi, mobile signal, router). Below it:
-  - what needs attention (an outage, PC crashes this week, packet loss above the audit target, unexpected router restarts, a data plan that won't last)
+  - what needs attention (an outage, packet loss above the audit target, unexpected router restarts, a data plan that won't last)
   - today's data, devices online, 24-h uptime and ad blocking
   - top devices and top apps right now, and the Wi-Fi radios
   - last week's audit grade, router health, the billing period and the latest alert
@@ -42,9 +42,9 @@ The sidebar has six groups plus Settings and Help (on a phone: a bottom bar with
 - **Devices**: every device on the Wi-Fi, its data use, what it talks to, and control over its internet.
 - **Traffic**: where the traffic goes. Top devices by speed and top apps by number of devices right now; a flow from categories to apps to devices; day-by-day bars by category; tables by category, device and app with the change vs the period before; apps a device used for the first time. Today, 7 or 30 days.
 - **Router**: the router's health score (with the reason for each factor), ad & malware blocking, its radios (band, Wi-Fi standard, channel width, live traffic per band), 30-day memory / load / response charts and every restart with its cause.
-- **Reports** (tabs): **Audit** (the weekly SLA / QoS report, PDF) and **Insights** (usage forecast, latency patterns, the ML models; the data plan is set here).
-- **Settings**: start with Windows, phone view (with a QR code), notifications, appearance.
-- **Help**: a short guide, what every colour, badge and sign means, and a searchable glossary.
+- **Reports** (tabs): **Audit** (the weekly report card and its PDF, split into Audit, Scorecard, Latency & incidents, Traffic & stability and Week by week) and **Insights** (Forecast, Lag & latency, Usage patterns, Devices & models; the data plan is set on Forecast).
+- **Settings** (tabs): NetCheck app (start with Windows, phone view with a QR code, restart and quit), Notifications and Appearance.
+- **Help** (tabs): Guide (a map of every page), Colours & signs, and Words: a searchable glossary.
 
 Badges show what needs a look. Each sidebar group shows the most urgent badge of its pages, and the tabs show each page's own: an outage on Reliability, a poor signal on Mobile signal, things to improve on Optimize, router health, devices online.
 
@@ -97,9 +97,9 @@ Your line is 5G NSA: a 4G anchor (band 20, 800 MHz) plus a 5G leg (n3, 1810 MHz)
 SINR is the number to optimize: below 0 dB, interference is as strong as the signal, so the tower uses slow modulation and resends data.
 
 ## Reliability & alerts
-- **Outage log.** "Internet down" is recorded only when 1.1.1.1, 8.8.8.8 and an HTTPS check all fail while the router still answers. "PC lost the router" and "bad connection" (90 s+ of ≥50% loss or >400 ms) are logged separately. During an outage NetCheck samples every ~10 s, so start and end times are accurate.
+- **Outage log.** "Internet down" is recorded only when 1.1.1.1, 8.8.8.8 and an HTTPS check all fail while the router still answers. "Wi-Fi link lost" and "bad connection" (90 s+ of ≥50% loss or >400 ms) are logged separately. During an outage NetCheck samples every ~10 s, so start and end times are accurate.
 - **Uptime %** over 24 h, 7 days and 30 days. Time NetCheck wasn't running, and time this PC was off the Wi-Fi, don't count.
-- **Speed test history.** Every test is saved. Optional scheduled small tests, off by default, with the monthly data cost shown. They're skipped during outages and once the data plan is 90% used.
+- **Speed tests.** Every test is saved on the Speed test page, with its ping, jitter and lag under load, and the history and comparison beside it. Optional scheduled small tests, off by default, with the monthly data cost shown. They're skipped during outages and once the data plan is 90% used.
 - **CSV exports** of outages and speed tests, ready to send to your ISP.
 - **Desktop notifications** (Windows toasts, or `notify-send` on Linux) for: internet down and back up, data plan at 80/95/100%, a new device on the Wi-Fi, a device using far more than usual, the weekly audit, and optionally long stretches of bad connection. Each type can be turned on or off. Every alert is also listed in the page.
 - **Router responsiveness chart.** The connection-table read is the expensive call, so NetCheck slows it down (up to every 60 s) when the router answers slowly and speeds back up when it recovers. The cheap whole-network counters stay on every 5 s.
@@ -115,7 +115,7 @@ The router blocks ad, tracker and malware domains for every device, even while t
 - **Limits on this router:** `admin` can't edit adblock's allowlist file, so a broken site means pausing rather than allowlisting it. Encrypted DNS (Android Private DNS, Chrome/iPhone secure DNS, iCloud Private Relay) gets around any router-level blocking. With the list loaded the router has about 80 MB less free memory (217 of 627 MB free); its load and lookup times didn't change.
 
 ## Stability (why things stop)
-A gap in the history can mean four different things. NetCheck now tells them apart (Reliability page → *Stability*, `/api/stability`):
+A gap in the history can mean four different things, and NetCheck labels each one (`/api/stability`). The Stability tab (Internet → Stability) shows router restarts and NetCheck's own crashes; the PC-side events below are recorded but are no longer shown on the dashboard or in the audit page:
 - **NetCheck itself.** Uncaught errors in any thread and hard crashes are written to `data/crash.log`. A heartbeat every minute plus a clean-shutdown marker (Quit, Restart, Ctrl+C) show whether the last run crashed, was killed, or went down with the PC.
 - **The PC.** Sleep, resume, shutdown, boot and unexpected shutdowns, with the blue-screen code if there was one. These come from the Windows System event log (journalctl on Linux) and need no admin rights.
 - **The router.** Its uptime is read every minute; a restart is labelled *requested* (Reboot button or automatic recovery), *on its own after strain* (low memory, high load, failed reads just before), or *on its own with no warning*.
@@ -134,7 +134,8 @@ A report card for each week (Monday to Sunday, ISO week such as `2026-W49`), bui
   - Router & Wi-Fi: Wi-Fi hop p95 ≤ 10 ms, router response p95 ≤ 2 s, failed router reads ≤ 2%, connection-table peak ≤ 70%.
   - Mobile radio: 5G leg attached ≥ 80%, 4G and 5G median SINR ≥ 5 dB, 5G drops ≤ 5 a day.
   - Monitoring coverage ≥ 90% (not scored: it says how much of the week was watched).
-- **Traffic & stability sections** (weeks from 6 Dec on): data this week vs last week and the 4-week average (only fully recorded weeks), a 30-day daily chart, top devices and apps, new apps, usage spikes, data-plan projection; router restarts with their cause, PC crashes, NetCheck crashes, time not recorded and why. Two more scored KPIs: *Unexpected router restarts* (target 0) and *Data plan on track* (projected use ≤ the plan; only when a plan is set).
+- **Traffic & stability sections** (weeks from 6 Dec on): data this week vs last week and the 4-week average (only fully recorded weeks), a 30-day daily chart, top devices and apps, new apps, usage spikes, data-plan projection; router restarts with their cause, NetCheck crashes, time not recorded and why (PC events are recorded but hidden from the page). Two more scored KPIs: *Unexpected router restarts* (target 0) and *Data plan on track* (projected use ≤ the plan; only when a plan is set).
+- **On the Audit page** the report is split into tabs: Audit (score, findings, actions), Scorecard (every KPI and the day-by-day table), Latency & incidents, Traffic & stability, and Week by week, which charts every saved week's score.
 - **Also in the report**: comparison with the week before, day-by-day table, latency by hour of day, latency/loss with 5G attached vs 4G only, incident log, traffic and capacity, plain-language findings and recommended actions.
 - **PDF** (A4, `/api/audit/report.pdf?week=…`), made by printing the report with headless Microsoft Edge (Chrome as a fallback), so nothing extra to install. Also the report as a web page (`/api/audit/report.html?week=…`) and a **CSV** of the scorecard (`/api/audit/report.csv?week=…`).
 - **Frozen weeks.** Early on Monday NetCheck generates last week's audit, saves it in `audit_reports` and sends a notification (“The weekly router audit is ready”, can be turned off). A saved week stays as it was even after the raw radio and router rows (kept 30 days) are gone; **Recalculate** rebuilds it with the current targets from whatever raw data is left.
@@ -252,9 +253,10 @@ Checked on this network: an 8 MB test download was credited as 8.82 MB to this P
 - `netcheck/radio.py`: 4G/5G radio readings (parser, band math, grades), link events, radio-state vs. latency analysis
 - `netcheck/notify.py`: desktop notifications (Windows: WinRT through Windows PowerShell, nothing to install; Linux: `notify-send`) and the alert log
 - `netcheck/scanner.py`, `conn.py`, `identify.py`, `dnsmini.py`: discovery and connection tests; `scanner.py` also holds the Windows/Linux differences (ping, network adapter, ARP table, Wi-Fi link)
-- `netcheck/static/index.html`: the dashboard (Connection, Devices and Optimize pages, shared helpers)
+- `netcheck/static/index.html`: the dashboard shell (header, sidebar and tabs), shared helpers, and the Connection, Devices and Optimize pages
 - `netcheck/static/nav.js`, `overview.js`: page navigation, sidebar badges and the Overview page
 - `netcheck/static/mobile.js`, `reliability.js`, `insights.js`, `app.js`: the Mobile signal, Reliability, Insights and Settings pages
+- `netcheck/static/speedtest.js`: the Speed test page (the live dial, results, lag under load, history); `netcheck/static/fill.js`: the stat strips and charts on the other pages
 
 External services used: ipinfo.io (public IP), api.macvendors.com (only the first 3 bytes of a MAC), speed.cloudflare.com (speed test, only when you click it).
 

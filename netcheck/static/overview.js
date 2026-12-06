@@ -89,13 +89,13 @@ function radios() {
 
 function cards() {
   const C = H.cards || {}, A = C.audit, R = C.router, P = C.plan, AL = C.alert;
-  const gradeCol = g => g === "A" || g === "B" ? "var(--good-text)" : g === "C" || g === "D" ? "var(--warning-text)" : "var(--critical)";
+  const gradeCol = g => g === "A" || g === "B" ? "var(--good-text)" : g === "C" || g === "D" ? "var(--warning-text)" : "var(--critical-text)";
   const card = (href, k, big, s, tip) => `<a class="hm-card" href="${href}"${tip ? ` data-tip="${esc(tip)}"` : ""}><span class="k">${k}</span>${big}<span class="s">${s}</span></a>`;
   $("#hmCards").innerHTML =
     (A ? card("#audit", "Last week's audit", `<div style="display:flex;gap:10px;align-items:baseline"><span class="big" style="color:${gradeCol(A.grade)}">${esc(A.grade)}</span><b>${Math.round(A.score)}/100</b></div>`,
         A.sla_met ? "SLA met" : `SLA not met${A.misses?.length ? ": " + esc([...new Set(A.misses.map(m => m.split(",")[0].replace(/ \(.*\)$/, "").toLowerCase()))].slice(0, 2).join(" and ")) : ""}`)
        : card("#audit", "Weekly audit", `<span class="big">–</span>`, "The first audit is saved after a full week")) +
-    (R ? card("#router", "Router health", `<div style="display:flex;gap:10px;align-items:baseline"><span class="big">${R.score ?? "–"}</span><b style="color:${R.level === "good" ? "var(--good-text)" : R.level === "fair" ? "var(--warning-text)" : "var(--critical)"}">${R.level ? R.level[0].toUpperCase() + R.level.slice(1) : ""}</b></div>`,
+    (R ? card("#router", "Router health", `<div style="display:flex;gap:10px;align-items:baseline"><span class="big">${R.score ?? "–"}</span><b style="color:${R.level === "good" ? "var(--good-text)" : R.level === "fair" ? "var(--warning-text)" : "var(--critical-text)"}">${R.level ? R.level[0].toUpperCase() + R.level.slice(1) : ""}</b></div>`,
         `Up ${R.uptime_s != null ? esc(fmtDur(R.uptime_s)) : "–"}${R.mem_avail ? ` · ${Math.round(R.mem_avail / 2 ** 20)} MB memory free` : ""}`)
        : card("#connection", "Router health", `<span class="big">–</span>`, "Log in to the router")) +
     (P ? card("#insights", "This billing period", `<div style="display:flex;gap:8px;align-items:baseline"><span class="big">${esc(fmtB(P.used).split(" ")[0])}</span><b>${esc(fmtB(P.used).split(" ")[1] || "")}</b></div>`,

@@ -26,7 +26,7 @@ CATEGORIES = {  # id: (label, on by default)
 }
 # when each kind of alert fires (shown next to its toggle); keep in sync with history.py and server.py
 RULES = {
-    "outage": "When “Internet down” or “PC lost the router” lasts 60 s, and again when it's over. Internet down means "
+    "outage": "When “Internet down” or “Wi-Fi link lost” lasts 60 s, and again when it's over. Internet down means "
               "1.1.1.1, 8.8.8.8 and an HTTPS check all failed while the router answered.",
     "quota": "When the data NetCheck measured since your billing day passes 80%, 95% and 100% of the plan set on Insights. "
              "Checked every 5 minutes.",

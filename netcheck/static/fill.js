@@ -42,7 +42,9 @@ function chart(el, c) {
   const sw = iw / n;
   c.x.forEach((t, i) => { const tip = `<b>${c.xFmt(t)}</b>` + c.lines.map(l => l.v[i] == null ? "" : `<br>${l.name}: ${c.yFmt(l.v[i], true)}`).join("") + (c.bars ? `<br>${c.bars.name}: ${c.bars.fmt(c.bars.v[i])}` : "");
     s += `<rect x="${(X(t) - sw / 2).toFixed(1)}" y="${pt}" width="${sw.toFixed(1)}" height="${ih}" fill="transparent" data-tip="${esc(tip)}"/>`; });
-  el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.label)}">${s}</svg>`;
+  // the values are in the pointer tooltip, so the label carries the range for everyone else
+  const sum = c.lines.map(l => { const v = l.v.filter(x => x != null); return v.length ? `${l.name}: lowest ${c.yFmt(Math.min(...v), true)}, median ${c.yFmt(med(v), true)}, highest ${c.yFmt(Math.max(...v), true)}` : ""; }).filter(Boolean).join("; ");
+  el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.label + (sum ? ". " + sum : ""))}">${s}</svg>`;
 }
 const legend = items => items.map(([col, t]) => `<span><i style="background:${col}"></i>${t}</span>`).join("");
 
@@ -60,8 +62,15 @@ function connection() {
     tile("Availability", up ? (up.pct >= 99.95 && up.pct < 100 ? up.pct.toFixed(2) : up.pct.toFixed(1)) : f1(st.availability), up ? `${up.outages} outage${up.outages === 1 ? "" : "s"}, ${fmtDur(up.down_s)} down` : "", "", "%") +
     tile("Wi-Fi hop", f1(gw), "PC to router, median", "", "ms"));
   $("#cnLegend").innerHTML = `<span class="legend">${legend([["var(--accent)", "Internet ping"], ["var(--muted)", "Router (Wi-Fi hop)"], ["var(--critical)", "Packet loss"]])}</span>`;
+  const wasOpen = $("#cnChart details")?.open;
   chart($("#cnChart"), {x: S.map(p => parseT(p.t)), lines: [{v: S.map(p => p.rtt), color: "var(--accent)", name: "ping", fill: true}, {v: S.map(p => p.rtt_gw), color: "var(--muted)", name: "router"}],
     bars: {v: S.map(p => p.loss || 0), color: "var(--critical)", name: "loss", fmt: v => `${f1(v)}%`}, yFmt: v => `${f0(v)} ms`, xFmt: hhmm, gap: 20 * 60000, label: "Ping and packet loss over the last 24 hours", empty: "No latency samples yet."});
+  // the same data as a table, for keyboard and screen-reader users (the chart shows values on hover only)
+  const byH = new Map();
+  S.forEach(p => { const h = p.t.slice(0, 13); (byH.get(h) || byH.set(h, []).get(h)).push(p); });
+  if (byH.size) $("#cnChart").insertAdjacentHTML("beforeend", `<details class="why"><summary>Show as a table</summary><div class="table-wrap" tabindex="0" role="region" aria-label="Ping and loss by hour"><table><thead><tr><th>Hour</th><th class="num">Median ping</th><th class="num">Worst loss</th></tr></thead><tbody>${[...byH].reverse().map(([h, a]) =>
+    `<tr><td>${esc(h.slice(5).replace(" ", " · ") + ":00")}</td><td class="num">${f0(med(a.map(p => p.rtt)))} ms</td><td class="num">${f1(Math.max(...a.map(p => p.loss || 0)))}%</td></tr>`).join("")}</tbody></table></div></details>`);
+  if (wasOpen) $("#cnChart details").open = true;
   const M = I.month;
   if (M) {
     const quota = M.quota_gb ? M.quota_gb * 1e9 : null, today = D.live?.wan_usage ? (D.live.wan_usage.today_down || 0) + (D.live.wan_usage.today_up || 0) : null;
@@ -84,13 +93,13 @@ function onLive(L) {
   renderLive();
 }
 function liveChart(id, metaId) {
-  const el = $("#" + id); if (!el) return;
+  const el = $("#" + id); if (!el || !el.offsetParent) return;  // not drawn for a page that is not open: it redraws when it opens (NC.onWidth)
   const m = $("#" + metaId), last = buf.at(-1);
   if (m) m.textContent = last ? `now ↓ ${fmtRate(last.d)} · ↑ ${fmtRate(last.u)}` : "";
   chart(el, {x: buf.map(b => b.t), lines: [{v: buf.map(b => b.d), color: "var(--down)", name: "download", fill: true}, {v: buf.map(b => b.u), color: "var(--up)", name: "upload"}], h: 200,
     yFmt: (v, tip) => fmtRate(v), xFmt: t => `${pad2(new Date(t).getMinutes())}:${pad2(new Date(t).getSeconds())}`, ticks: 5, label: "Router internet traffic, live", empty: "Collecting the router's line rate… (a point every few seconds)"});
 }
-function renderLive() { liveChart("rlLive", "rlLiveMeta"); liveChart("trLive", "trLiveMeta"); trafficNow(); }
+function renderLive() { if (document.hidden) return; liveChart("rlLive", "rlLiveMeta"); liveChart("trLive", "trLiveMeta"); trafficNow(); }
 function trafficNow() {
   const L = D.live, w = L?.wan_rate, u = L?.wan_usage; if (!w) { put("trNow", ""); return; }
   const dev = (D.devices?.devices || []).filter(d => d.online).length, tot = u ? (u.today_down || 0) + (u.today_up || 0) : null;

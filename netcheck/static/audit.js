@@ -2,7 +2,7 @@
 // Uses helpers from index.html ($, esc, api, fmtB, fmtDur) and NC from nav.js. Data: /api/audit/* (netcheck/audit.py).
 (() => {
 const STATUS = {pass: "Met", warn: "Close", fail: "Missed", nodata: "No data"};
-const KIND = {down: ["critical", "Internet down"], wifi: ["serious", "PC lost the router"], degraded: ["warning", "Bad connection"]};
+const KIND = {down: ["critical", "Internet down"], wifi: ["serious", "Wi-Fi link lost"], degraded: ["warning", "Bad connection"]};
 let W = null, R = null, week = null, loaded = false;
 
 const fmt = (v, u) => {
