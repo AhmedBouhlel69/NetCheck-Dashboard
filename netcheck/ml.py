@@ -140,17 +140,18 @@ class Insights:
 
             fill = X[mask].mean()  # lags are missing where NetCheck wasn't running
 
-            def fit(q, Xt, yt):
+            def fit(q, Xt, yt, fill_v=fill):
                 return GradientBoostingRegressor(loss="quantile", alpha=q, n_estimators=150, learning_rate=0.06,
                                                  max_depth=3, min_samples_leaf=5, subsample=0.9,
-                                                 random_state=0).fit(Xt.fillna(fill), yt)
+                                                 random_state=0).fit(Xt.fillna(fill_v), yt)
             # backtest on the last 24 observed hours (one-step-ahead) -> honest accuracy figure
             if mask.sum() >= 96:
                 cut = X[mask].index[-24]
                 tr = mask & (X.index < cut)
                 te = mask & (X.index >= cut)
-                m = fit(0.5, X[tr], y[tr])
-                pred, act = np.expm1(m.predict(X[te].fillna(fill))), np.expm1(y[te])
+                fill_tr = X[tr].mean()
+                m = fit(0.5, X[tr], y[tr], fill_tr)
+                pred, act = np.expm1(m.predict(X[te].fillna(fill_tr))), np.expm1(y[te])
                 wape = float(np.abs(pred - act).sum() / max(act.sum(), 1))
                 model["accuracy"] = round(max(0.0, 1 - wape) * 100)
             models = {q: fit(q, X[mask], y[mask]) for q in (0.1, 0.5, 0.9)}
@@ -185,7 +186,9 @@ class Insights:
                 for q, mdl in models.items():
                     preds[q].append(float(np.expm1(mdl.predict(f)[0])))
                 known[t] = np.log1p(preds[0.5][-1])  # recursive: today's prediction feeds the next hour's lags
-            yhat, lo, hi = preds[0.5], preds[0.1], preds[0.9]
+            yhat = preds[0.5]
+            lo = [min(l, v) for l, v in zip(preds[0.1], yhat)]  # independent quantile models can cross on small data
+            hi = [max(h, v) for h, v in zip(preds[0.9], yhat)]
             method = "trained model"
             model["status"] = "active"
             try:
@@ -212,8 +215,8 @@ class Insights:
                    "measured": float(observed.mean()) if n else None, "weight": round(w, 3), "measured_hours": n}
             model["explain"] = "formula shown"
         hist = s[s.index >= cur_hour - timedelta(hours=47)]
-        remaining_today = sum(v for t, v in zip(future, yhat) if t.date() == now.date())
         cur_partial = float(s.get(cur_hour, 0.0))
+        remaining_today = sum((max(cur_partial, v) if t == cur_hour else v) for t, v in zip(future, yhat) if t.date() == now.date())
         out = {
             "method": method,
             "history": [{"t": t.strftime("%Y-%m-%d %H"), "v": float(v)} for t, v in hist.items()],
@@ -231,7 +234,7 @@ class Insights:
         bd = settings["billing_day"]
         start = now.replace(day=bd, hour=0, minute=0, second=0, microsecond=0)
         if now.day < bd:
-            start = (start - timedelta(days=1)).replace(day=bd)
+            start = (start.replace(day=1) - timedelta(days=1)).replace(day=bd)
         nm = (start.replace(day=28) + timedelta(days=4)).replace(day=bd)
         s = self._usage("WAN", start)
         used = float(s.sum())

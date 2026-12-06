@@ -1,6 +1,7 @@
 """MAC vendor lookup (cached) and device-type guessing."""
 import json
 import os
+import re
 import threading
 import time
 from pathlib import Path
@@ -21,6 +22,18 @@ except Exception:
 
 def norm_mac(mac: str) -> str:
     return mac.replace("-", ":").upper()
+
+
+_UNSAFE_NAME = re.compile(r"[\x00-\x1f\x7f<>`]+")
+
+
+def clean_name(name: str | None) -> str | None:
+    """Device names come from the devices themselves (mDNS, DHCP, NetBIOS) and can contain anything:
+    drop control characters and markup characters, squeeze spaces, and cap the length."""
+    if not name:
+        return None
+    s = " ".join(_UNSAFE_NAME.sub(" ", str(name)).split())[:63].strip()
+    return s or None
 
 
 def is_random_mac(mac: str) -> bool:

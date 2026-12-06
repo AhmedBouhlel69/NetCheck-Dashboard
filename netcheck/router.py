@@ -5,15 +5,15 @@ devices' data consumption can be read without intercepting their traffic.
 """
 import base64
 import ctypes
-import ctypes.wintypes as wt
 import json
+import os
 import threading
 import time
 
 import requests
 import urllib3
 
-from .identify import DATA_DIR
+from .identify import DATA_DIR, clean_name
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)  # router uses a self-signed cert
 NULL_SESSION = "0" * 32
@@ -51,8 +51,7 @@ class Router:
         self._password = None
         self.session = None
         self.lock = threading.Lock()
-        self.http = requests.Session()
-        self.http.verify = False
+        self._tls = threading.local()  # one requests.Session per thread (Session isn't thread-safe)
         self.last_error = None
         self.auth_failed = False      # router rejected the password: never retry with it
         self._login_fails = 0
@@ -61,6 +60,22 @@ class Router:
         self.relogins = 0
         self.last_relogin = None
         self.expired_since = None     # session found dead and not yet replaced
+        # LuCI web session (4G/5G signal) and wireless/conntrack state — per-instance
+        self._web: requests.Session | None = None
+        self._web_lock = threading.Lock()
+        self._web_next = 0.0
+        self._wifi_ifaces: list[str] | None = None
+        self._assoc_checked = 0.0
+        self._assoc_works = True
+        self.last_ct: dict = {}
+
+    def _http(self) -> requests.Session:
+        s = getattr(self._tls, "http", None)
+        if s is None:
+            s = requests.Session()
+            s.verify = False
+            self._tls.http = s
+        return s
 
     @property
     def logged_in(self) -> bool:
@@ -80,11 +95,12 @@ class Router:
 
     def _rpc(self, method: str, params: list, timeout: float = 10):
         body = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
+        http = self._http()
         try:
             try:
-                r = self.http.post(f"https://{self.host}/ubus", json=body, timeout=timeout)
+                r = http.post(f"https://{self.host}/ubus", json=body, timeout=timeout)
             except requests.exceptions.SSLError:
-                r = self.http.post(f"http://{self.host}/ubus", json=body, timeout=timeout)
+                r = http.post(f"http://{self.host}/ubus", json=body, timeout=timeout)
         except requests.exceptions.Timeout as e:
             raise RouterTimeout(f"router didn't answer within {timeout:.0f} s") from e
         d = r.json()
@@ -105,8 +121,12 @@ class Router:
 
     def login(self, host: str, username: str, password: str) -> dict:
         """Explicit login (form or saved credentials at startup)."""
+        host = host.strip().removeprefix("https://").removeprefix("http://").rstrip("/")
+        with self._web_lock:
+            self._web, self._web_next = None, 0.0
         self.host, self.username, self._password = host, username, password
         self.auth_failed, self._denied = False, set()
+        self._wifi_ifaces, self._assoc_checked, self._assoc_works = None, 0.0, True
         try:
             info = self._login_rpc(username, password)
         except WrongPassword:
@@ -121,24 +141,27 @@ class Router:
         return info
 
     # ---- LuCI web session: the vendor's status pages (4G/5G signal) live there, not in ubus ----
-    _web: requests.Session | None = None
-    _web_lock = threading.Lock()
-    _web_next = 0.0
-
     def _web_login(self):
         if time.time() < self._web_next:
             raise UbusError("Router web login is backing off")
         web = requests.Session()
         web.verify = False
+        scheme = "https"
         try:
-            r = web.post(f"https://{self.host}/cgi-bin/luci", allow_redirects=False, timeout=15,
-                         data={"luci_username": self.username, "luci_password": self._password})
+            try:
+                r = web.post(f"https://{self.host}/cgi-bin/luci", allow_redirects=False, timeout=15,
+                             data={"luci_username": self.username, "luci_password": self._password})
+            except requests.exceptions.SSLError:
+                scheme = "http"
+                r = web.post(f"http://{self.host}/cgi-bin/luci", allow_redirects=False, timeout=15,
+                             data={"luci_username": self.username, "luci_password": self._password})
         except requests.exceptions.Timeout as e:
             self._web_next = time.time() + 30
             raise RouterTimeout("router web page didn't answer") from e
         if r.status_code != 302 or "sysauth" not in web.cookies:
             self._web_next = time.time() + 60
             raise UbusError(f"Router web login failed (HTTP {r.status_code})")
+        web._nc_scheme = scheme
         self._web = web
 
     def web_get(self, path: str, params: dict | None = None, timeout: float = 10) -> dict:
@@ -150,28 +173,35 @@ class Router:
                 if self._web is None:
                     self._web_login()
                 web = self._web
-            try:
-                r = web.get(f"https://{self.host}/cgi-bin/luci/{path}", params=params, timeout=timeout, allow_redirects=False)
-            except requests.exceptions.Timeout as e:
-                raise RouterTimeout(f"{path}: router didn't answer within {timeout:.0f} s") from e
-            if r.status_code == 200:
+                scheme = getattr(web, "_nc_scheme", "https")
                 try:
-                    return r.json()
-                except ValueError:
-                    pass
-            if attempt == 0 and r.status_code in (200, 302, 401, 403):  # login page instead of JSON: session ended
-                with self._web_lock:
+                    r = web.get(f"{scheme}://{self.host}/cgi-bin/luci/{path}", params=params, timeout=timeout, allow_redirects=False)
+                except requests.exceptions.Timeout as e:
+                    raise RouterTimeout(f"{path}: router didn't answer within {timeout:.0f} s") from e
+                if r.status_code == 200:
+                    try:
+                        return r.json()
+                    except ValueError:
+                        pass
+                if attempt == 0 and r.status_code in (200, 302, 401, 403):  # login page instead of JSON: session ended
                     if self._web is web:
                         self._web = None
-                continue
-            raise UbusError(f"{path}: HTTP {r.status_code}")
+                    continue
+                raise UbusError(f"{path}: HTTP {r.status_code}")
         raise UbusError(f"{path}: router web session keeps expiring")
 
     def logout(self):
-        self.session = None
-        self._web = None
-        self._password = None
-        self.auth_failed, self.expired_since, self._login_fails, self._next_login_at = False, None, 0, 0.0
+        with self.lock:
+            self.session = None
+            self._password = None
+            self.auth_failed, self.expired_since, self._login_fails, self._next_login_at = False, None, 0, 0.0
+            self.last_error = None
+            self._denied = set()
+            self._wifi_ifaces, self._assoc_checked, self._assoc_works = None, 0.0, True
+            self.last_ct = {}
+        with self._web_lock:
+            self._web = None
+            self._web_next = 0.0
         forget_credentials()
 
     def _backoff(self):
@@ -190,6 +220,8 @@ class Router:
 
     def _relogin(self, dead_session):
         with self.lock:
+            if not self._password or not self.host:
+                raise SessionExpired("Logged out of the router")
             if self.session and self.session != dead_session:
                 return  # another thread already replaced it
             now = time.time()
@@ -258,10 +290,6 @@ class Router:
     def network_devices(self) -> dict:
         return self.try_call("luci-rpc", "getNetworkDevices") or {}
 
-    _wifi_ifaces: list[str] | None = None
-    _assoc_checked = 0.0
-    _assoc_works = True
-
     def wireless_clients(self, netdevs: dict) -> list[dict]:
         """Per-station stats. Many vendor drivers (e.g. MediaTek mtkwifi) return empty lists here."""
         if self._wifi_ifaces is None:
@@ -298,18 +326,16 @@ class Router:
         for l in d.get("dhcp_leases", []):
             mac = (l.get("macaddr") or "").upper()
             if mac:
-                res[mac] = {"hostname": l.get("hostname"), "ip": l.get("ipaddr"), "expires": l.get("expires")}
+                res[mac] = {"hostname": clean_name(l.get("hostname")), "ip": l.get("ipaddr"), "expires": l.get("expires")}
         hints = self.try_call("luci-rpc", "getHostHints") or {}
         for mac, h in hints.items():
             e = res.setdefault(mac.upper(), {})
-            e.setdefault("hostname", h.get("name"))
+            e.setdefault("hostname", clean_name(h.get("name")))
             if not e.get("hostname"):
-                e["hostname"] = h.get("name")
+                e["hostname"] = clean_name(h.get("name"))
             if not e.get("ip") and h.get("ipaddrs"):
                 e["ip"] = h["ipaddrs"][0]
         return res
-
-    last_ct: dict = {}
 
     def conntrack(self) -> list[dict] | None:
         """None when the call failed - callers must not treat that as 'no connections'.
@@ -360,10 +386,14 @@ class Router:
         b = self.try_call("system", "board") or {}
         i = self.try_call("system", "info") or {}
         mem = i.get("memory", {})
+        avail = mem.get("available")
+        if avail is None and mem.get("free") is not None:
+            avail = mem["free"] + (mem.get("buffered") or 0) + (mem.get("cached") or 0)
+        used_pct = round(100 * (1 - avail / mem["total"])) if mem.get("total") and avail is not None else None
         return {"model": b.get("model"), "hostname": b.get("hostname"),
                 "firmware": (b.get("release") or {}).get("description"), "uptime_s": i.get("uptime"),
                 "load": [round(x / 65536, 2) for x in i.get("load", [])],
-                "mem_used_pct": round(100 * (1 - mem["free"] / mem["total"])) if mem.get("total") else None}
+                "mem_used_pct": max(0, min(100, used_pct)) if used_pct is not None else None}
 
 
 def _wan6(dump: list[dict]) -> dict:
@@ -382,32 +412,57 @@ def _band(freq) -> str | None:
     return "2.4 GHz" if freq < 3000 else "5 GHz" if freq < 5900 else "6 GHz"
 
 
-# ---- optional "remember me": password encrypted with Windows DPAPI (only this Windows user can decrypt) ----
-class _BLOB(ctypes.Structure):
-    _fields_ = [("cbData", wt.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
+# ---- optional "remember me" ----
+# Windows: the password is encrypted with DPAPI, so only this Windows user can decrypt it.
+# Linux/macOS: there's no DPAPI; the file is readable by your user only (mode 600), like ~/.netrc or an SSH key.
+_crypt32 = getattr(getattr(ctypes, "windll", None), "crypt32", None)
+_kernel32 = getattr(getattr(ctypes, "windll", None), "kernel32", None)
+if _crypt32 and _kernel32:
+    import ctypes.wintypes as wt
+
+    class _BLOB(ctypes.Structure):
+        _fields_ = [("cbData", wt.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
+
+    _PBLOB = ctypes.POINTER(_BLOB)
+    _crypt32.CryptProtectData.argtypes = [_PBLOB, wt.LPCWSTR, _PBLOB, ctypes.c_void_p, ctypes.c_void_p, wt.DWORD, _PBLOB]
+    _crypt32.CryptProtectData.restype = wt.BOOL
+    _crypt32.CryptUnprotectData.argtypes = [_PBLOB, ctypes.c_void_p, _PBLOB, ctypes.c_void_p, ctypes.c_void_p, wt.DWORD, _PBLOB]
+    _crypt32.CryptUnprotectData.restype = wt.BOOL
+    _kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+    _kernel32.LocalFree.restype = ctypes.c_void_p
+CREDS_ENCRYPTED = bool(_crypt32 and _kernel32)
 
 
 def _dpapi(data: bytes, protect: bool) -> bytes:
     buf = ctypes.create_string_buffer(data, len(data))
     inp, out = _BLOB(len(data), ctypes.cast(buf, ctypes.POINTER(ctypes.c_char))), _BLOB()
-    fn = ctypes.windll.crypt32.CryptProtectData if protect else ctypes.windll.crypt32.CryptUnprotectData
+    fn = _crypt32.CryptProtectData if protect else _crypt32.CryptUnprotectData
     if not fn(ctypes.byref(inp), None, None, None, None, 0, ctypes.byref(out)):
         raise OSError("DPAPI failed")
     try:
         return ctypes.string_at(out.pbData, out.cbData)
     finally:
-        ctypes.windll.kernel32.LocalFree(out.pbData)
+        _kernel32.LocalFree(out.pbData)
 
 
 def save_credentials(host: str, username: str, password: str):
-    blob = base64.b64encode(_dpapi(password.encode(), True)).decode()
-    _CRED_FILE.write_text(json.dumps({"host": host, "username": username, "password": blob}), "utf-8")
+    if CREDS_ENCRYPTED:
+        body = {"host": host, "username": username, "password": base64.b64encode(_dpapi(password.encode(), True)).decode()}
+        _CRED_FILE.write_text(json.dumps(body), "utf-8")
+        return
+    body = {"host": host, "username": username, "protect": "file-600", "password": base64.b64encode(password.encode()).decode()}
+    _CRED_FILE.unlink(missing_ok=True)  # created fresh with owner-only permissions, never widened afterwards
+    fd = os.open(_CRED_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(json.dumps(body))
 
 
 def load_credentials() -> tuple[str, str, str] | None:
     try:
         d = json.loads(_CRED_FILE.read_text("utf-8"))
-        return d["host"], d["username"], _dpapi(base64.b64decode(d["password"]), False).decode()
+        raw = base64.b64decode(d["password"])
+        pw = raw.decode() if d.get("protect") == "file-600" else _dpapi(raw, False).decode()
+        return d["host"], d["username"], pw
     except Exception:
         return None
 

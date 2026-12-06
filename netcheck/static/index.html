@@ -3,43 +3,168 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>try{const s=localStorage.getItem("color-scheme");if(s==="light"||s==="dark")document.querySelector('meta[name="color-scheme"]').content=s;}catch{}</script>
 <title>NetCheck</title>
+<link rel="icon" id="favicon" href="data:,">
 <style>
 :root {
-  color-scheme: light;
-  --bg: #f4f4f2; --surface: #fcfcfb; --surface-2: #f0efec; --line: #e2e1dc;
-  --text: #0b0b0b; --text-2: #52514e; --muted: #85847f;
-  --down: #2a78d6; --up: #eb6834; --track: #e8e7e2;
-  --good: #0ca30c; --warning: #fab219; --serious: #ec835a; --critical: #d03b3b;
-  --accent: #2a78d6;
+  /* Light & dark raw palettes */
+  --bg-l: #f5f5f2; --bg-d: #101110;
+  --surface-l: #ffffff; --surface-d: #181918;
+  --surface-2-l: #f0efe9; --surface-2-d: #222321;
+  --surface-3-l: #e7e6df; --surface-3-d: #2b2c29;
+  --line-l: #e3e2dc; --line-d: #2c2d2a;
+  --line-2-l: #d2d0c8; --line-2-d: #3c3d38;
+  --text-l: #121211; --text-d: #f2f1ed;
+  --text-2-l: #52514c; --text-2-d: #b9b8af;
+  --muted-l: #75746e; --muted-d: #8b8a82;
+  --down-l: #2370d1; --down-d: #4c96f2;
+  --up-l: #df5d28; --up-d: #ef7746;
+  --track-l: #e6e5de; --track-d: #2b2c28;
+  --good-l: #158f34; --good-d: #2fc45a;
+  --warning-l: #d48c06; --warning-d: #f4b732;
+  --serious-l: #d95d32; --serious-d: #f0865c;
+  --critical-l: #cc3131; --critical-d: #ee5555;
+  --accent-l: #2370d1; --accent-d: #4c96f2;
+  --sb-thumb-l: #75736b; --sb-thumb-d: #797870;
+  --sb-track-l: #ecebe5; --sb-track-d: #1c1d1b;
+  --shadow-card-l: 0 1px 2px rgb(16 17 16 / .04), 0 4px 12px -4px rgb(16 17 16 / .05);
+  --shadow-card-d: 0 1px 0 inset rgb(255 255 255 / .03), 0 6px 20px -10px rgb(0 0 0 / .45);
+  --shadow-hover-l: 0 6px 20px -8px rgb(16 17 16 / .12), 0 2px 6px -2px rgb(16 17 16 / .05);
+  --shadow-hover-d: 0 1px 0 inset rgb(255 255 255 / .05), 0 12px 28px -10px rgb(0 0 0 / .6);
+
+  /* Fallback defaults for browsers without light-dark() */
+  --bg: var(--bg-l); --surface: var(--surface-l); --surface-2: var(--surface-2-l); --surface-3: var(--surface-3-l);
+  --line: var(--line-l); --line-2: var(--line-2-l);
+  --text: var(--text-l); --text-2: var(--text-2-l); --muted: var(--muted-l);
+  --down: var(--down-l); --up: var(--up-l); --track: var(--track-l);
+  --good: var(--good-l); --warning: var(--warning-l); --serious: var(--serious-l); --critical: var(--critical-l);
+  --accent: var(--accent-l);
+  --sb-thumb: var(--sb-thumb-l); --sb-track: var(--sb-track-l);
+  --shadow-card: var(--shadow-card-l); --shadow-hover: var(--shadow-hover-l);
+
+  color-scheme: light dark;
+  accent-color: var(--accent);
+  scrollbar-color: var(--sb-thumb) var(--sb-track);
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    color-scheme: dark;
-    --bg: #111110; --surface: #1a1a19; --surface-2: #232321; --line: #2f2f2c;
-    --text: #f0efec; --text-2: #c3c2b7; --muted: #8b8a83;
-    --down: #3987e5; --up: #d95926; --track: #2c2c29; --accent: #3987e5;
+    --bg: var(--bg-d); --surface: var(--surface-d); --surface-2: var(--surface-2-d); --surface-3: var(--surface-3-d);
+    --line: var(--line-d); --line-2: var(--line-2-d);
+    --text: var(--text-d); --text-2: var(--text-2-d); --muted: var(--muted-d);
+    --down: var(--down-d); --up: var(--up-d); --track: var(--track-d);
+    --good: var(--good-d); --warning: var(--warning-d); --serious: var(--serious-d); --critical: var(--critical-d);
+    --accent: var(--accent-d);
+    --sb-thumb: var(--sb-thumb-d); --sb-track: var(--sb-track-d);
+    --shadow-card: var(--shadow-card-d); --shadow-hover: var(--shadow-hover-d);
   }
 }
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+  --shadow-card: var(--shadow-card-d); --shadow-hover: var(--shadow-hover-d);
+}
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
+  --shadow-card: var(--shadow-card-l); --shadow-hover: var(--shadow-hover-l);
+}
+@supports (color: light-dark(white, black)) {
+  :root {
+    --bg: light-dark(var(--bg-l), var(--bg-d));
+    --surface: light-dark(var(--surface-l), var(--surface-d));
+    --surface-2: light-dark(var(--surface-2-l), var(--surface-2-d));
+    --surface-3: light-dark(var(--surface-3-l), var(--surface-3-d));
+    --line: light-dark(var(--line-l), var(--line-d));
+    --line-2: light-dark(var(--line-2-l), var(--line-2-d));
+    --text: light-dark(var(--text-l), var(--text-d));
+    --text-2: light-dark(var(--text-2-l), var(--text-2-d));
+    --muted: light-dark(var(--muted-l), var(--muted-d));
+    --down: light-dark(var(--down-l), var(--down-d));
+    --up: light-dark(var(--up-l), var(--up-d));
+    --track: light-dark(var(--track-l), var(--track-d));
+    --good: light-dark(var(--good-l), var(--good-d));
+    --warning: light-dark(var(--warning-l), var(--warning-d));
+    --serious: light-dark(var(--serious-l), var(--serious-d));
+    --critical: light-dark(var(--critical-l), var(--critical-d));
+    --accent: light-dark(var(--accent-l), var(--accent-d));
+    --sb-thumb: light-dark(var(--sb-thumb-l), var(--sb-thumb-d));
+    --sb-track: light-dark(var(--sb-track-l), var(--sb-track-d));
+  }
+}
+@supports not (color: light-dark(white, black)) {
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+    --bg: var(--bg-d); --surface: var(--surface-d); --surface-2: var(--surface-2-d); --surface-3: var(--surface-3-d);
+    --line: var(--line-d); --line-2: var(--line-2-d);
+    --text: var(--text-d); --text-2: var(--text-2-d); --muted: var(--muted-d);
+    --down: var(--down-d); --up: var(--up-d); --track: var(--track-d);
+    --good: var(--good-d); --warning: var(--warning-d); --serious: var(--serious-d); --critical: var(--critical-d);
+    --accent: var(--accent-d); --sb-thumb: var(--sb-thumb-d); --sb-track: var(--sb-track-d);
+  }
+  :root:has(> head > meta[name="color-scheme"][content="light"]) {
+    --bg: var(--bg-l); --surface: var(--surface-l); --surface-2: var(--surface-2-l); --surface-3: var(--surface-3-l);
+    --line: var(--line-l); --line-2: var(--line-2-l);
+    --text: var(--text-l); --text-2: var(--text-2-l); --muted: var(--muted-l);
+    --down: var(--down-l); --up: var(--up-l); --track: var(--track-l);
+    --good: var(--good-l); --warning: var(--warning-l); --serious: var(--serious-l); --critical: var(--critical-l);
+    --accent: var(--accent-l); --sb-thumb: var(--sb-thumb-l); --sb-track: var(--sb-track-l);
+  }
+}
+/* Scrollbar styling + legacy WebKit fallback */
+.modnav, .alerts, .dc-log, .table-wrap, .an-log { scrollbar-width: thin; scrollbar-color: var(--sb-thumb) var(--sb-track); }
+@supports not (scrollbar-color: auto) {
+  .modnav, .alerts, .dc-log, .table-wrap, .an-log { scrollbar-width: auto; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: var(--sb-track); }
+  ::-webkit-scrollbar-thumb { background: var(--sb-thumb); border-radius: 999px; border: 2px solid var(--sb-track); }
+}
+/* Accessible visually-hidden utility (skip links, live announcements) */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important; clip-path: inset(50%) !important; overflow: hidden !important;
+  width: 1px !important; height: 1px !important; margin: -1px !important; padding: 0 !important;
+  border: 0 !important; white-space: nowrap !important;
+}
+.skip-link { position: fixed; top: 8px; left: 8px; z-index: 60; padding: 8px 14px; border-radius: 8px;
+  background: var(--accent); color: #fff; font-weight: 600; text-decoration: none;
+  box-shadow: 0 8px 24px rgb(0 0 0 / .3); }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, "Segoe UI", sans-serif; }
-header { display: flex; align-items: center; gap: 16px; padding: 14px 24px; background: var(--surface);
-  border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; flex-wrap: wrap; }
-header h1 { font-size: 18px; margin: 0; font-weight: 650; letter-spacing: -.01em; }
-.livebar { display: flex; gap: 22px; margin-left: auto; flex-wrap: wrap; }
-.livebar .k { color: var(--muted); font-size: 12px; }
-.livebar .v { font-variant-numeric: tabular-nums; font-weight: 600; }
-a { color: var(--accent); }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.48 system-ui, "Segoe UI", -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+header { display: flex; align-items: center; gap: 12px 18px; padding: 11px 24px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(1.15); backdrop-filter: blur(12px) saturate(1.15);
+  border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 10; flex-wrap: wrap; }
+.brand { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; color: var(--text); flex: none; }
+.brand-mark { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: #fff;
+  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 62%, #6e5ce6));
+  box-shadow: 0 2px 8px -2px color-mix(in srgb, var(--accent) 55%, transparent); flex: none; }
+.brand-mark svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+header h1 { font-size: 16.5px; margin: 0; font-weight: 700; letter-spacing: -.018em; }
+.hdr-status { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px; border-radius: 999px;
+  background: var(--surface-2); border: 1px solid var(--line); color: var(--text-2); font-size: 12px; font-weight: 500;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hdr-status:empty { display: none; }
+.hdr-status .dot { width: 7px; height: 7px; }
+.livebar { display: flex; gap: 10px 18px; margin-left: auto; flex-wrap: wrap; align-items: center; }
+.live-item { display: grid; gap: 1px; }
+.livebar .k { color: var(--muted); font-size: 11.5px; display: inline-flex; align-items: center; gap: 3px; }
+.livebar .v { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 13px; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.rate-d { color: var(--down); font-weight: 700; margin-right: 1px; }
+.rate-u { color: var(--up); font-weight: 700; margin-right: 1px; }
+a { color: var(--accent); text-underline-offset: 2px; }
+:where(a:any-link, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
 /* ---- layout: sidebar of modules + one module page at a time ---- */
-.shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); max-width: 1520px; margin: 0 auto; }
+.shell { display: grid; grid-template-columns: 224px minmax(0, 1fr); max-width: 1520px; margin: 0 auto; }
 .modnav { position: sticky; top: var(--hdr-h, 58px); align-self: start; height: calc(100vh - var(--hdr-h, 58px));
-  display: flex; flex-direction: column; gap: 2px; padding: 20px 8px 20px 16px; overflow-y: auto; }
-.modnav a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; color: var(--text-2);
-  text-decoration: none; font-weight: 500; white-space: nowrap; }
+  display: flex; flex-direction: column; gap: 3px; padding: 18px 10px 20px 16px; overflow-y: auto; }
+.modnav a { display: flex; align-items: center; gap: 10px; padding: 8px 11px; border-radius: 9px; color: var(--text-2);
+  text-decoration: none; font-weight: 500; white-space: nowrap; min-block-size: 36px;
+  transition: background .14s ease, color .14s ease, box-shadow .14s ease; }
 .modnav a:hover { background: var(--surface-2); color: var(--text); }
-.modnav a[aria-current="page"] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); }
+.modnav a[aria-current="page"] { background: var(--surface); color: var(--text); font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--line), var(--shadow-card); }
 .modnav a[aria-current="page"] .ni { color: var(--accent); }
-.modnav a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .modnav .sep { flex: 1; min-height: 16px; }
 .ni { display: grid; place-items: center; flex: none; }
 .ni svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -52,11 +177,16 @@ a { color: var(--accent); }
 .nb.accent { background: var(--accent); color: #fff; text-transform: uppercase; letter-spacing: .04em; font-size: 10px; }
 .nb.dot-only { min-width: 0; width: 8px; height: 8px; padding: 0; margin-right: 4px; }
 .nb.dot-only.warning { background: var(--warning); } .nb.dot-only.serious { background: var(--serious); }
-main { padding: 20px 24px 60px 12px; min-width: 0; }
+main { padding: 20px 24px 92px 12px; min-width: 0; view-transition-name: nc-main; }
+::view-transition-old(nc-main), ::view-transition-new(nc-main) { animation-duration: .16s; animation-timing-function: ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
 .module { display: grid; gap: 18px; grid-template-columns: repeat(12, minmax(0, 1fr)); }
 .module[hidden] { display: none; }
-.mod-head { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 4px 14px; flex-wrap: wrap; margin-bottom: -4px; }
-.mod-title { font-size: 22px; font-weight: 650; letter-spacing: -.015em; margin: 0; }
+.mod-head { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 4px 14px; flex-wrap: wrap; margin-bottom: -2px; }
+.mod-title { font-size: 22px; font-weight: 700; letter-spacing: -.02em; margin: 0; border-radius: 4px; }
+.mod-title:focus:not(:focus-visible) { outline: none; }
 @media (min-width: 901px) and (max-width: 1200px) {  /* mid-size windows: icon rail, labels as tooltips */
   .shell { grid-template-columns: 64px minmax(0, 1fr); }
   .modnav { padding: 16px 8px; align-items: center; }
@@ -67,131 +197,281 @@ main { padding: 20px 24px 60px 12px; min-width: 0; }
   main { padding-left: 8px; }
 }
 @media (max-width: 900px) {
-  header { position: static; padding: 12px 16px; }
+  header { position: static; padding: 10px 14px; gap: 8px 10px; }
+  .hdr-status { font-size: 11.5px; padding: 3px 8px; }
+  .hdr-actions { margin-left: auto; }
+  .livebar { order: 3; width: 100%; margin-left: 0; padding-top: 8px; border-top: 1px solid var(--line);
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+  .hdr-actions { order: 2; margin-left: auto; border-left: 0 !important; padding-left: 0 !important; }
   .shell { grid-template-columns: minmax(0, 1fr); }
-  .modnav { top: 0; height: auto; flex-direction: row; gap: 4px; padding: 8px 12px; overflow-x: auto; z-index: 5;
-    background: var(--surface); border-bottom: 1px solid var(--line); scrollbar-width: none; }
+  .modnav { top: 0; height: auto; flex-direction: row; gap: 4px; padding: 8px 14px; overflow-x: auto; z-index: 9;
+    background: color-mix(in srgb, var(--surface) 95%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line); scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 28px), transparent); }
   .modnav::-webkit-scrollbar { display: none; }
   .modnav .sep { display: none; }
-  .modnav a { padding: 6px 10px; }
-  .modnav a[aria-current="page"] { background: var(--surface-2); box-shadow: none; }
+  .modnav a { padding: 6px 10px; min-block-size: 34px; font-size: 13px; flex: none; }
+  .modnav a[aria-current="page"] { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
   .nb { margin-left: 2px; }
-  main { padding: 16px 16px 60px; }
+  main { padding: 14px 14px 88px; }
   .mod-title { font-size: 19px; }
 }
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; min-width: 0; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; min-width: 0;
+  box-shadow: var(--shadow-card); }
 .span-4 { grid-column: span 4; } .span-5 { grid-column: span 5; } .span-6 { grid-column: span 6; }
 .span-7 { grid-column: span 7; } .span-12 { grid-column: span 12; }
 @media (max-width: 1250px) { .span-4 { grid-column: span 6; } }
 @media (max-width: 1150px) { .span-7, .span-5 { grid-column: span 12; } }
 @media (max-width: 760px) { .span-4, .span-6 { grid-column: span 12; } }
+/* ---- skeleton loaders ---- */
+.skel-wrap { display: grid; gap: 10px; padding: 2px 0; }
+.skel { height: 12px; border-radius: 6px; background: var(--surface-2); position: relative; overflow: hidden; }
+.skel.lg { height: 26px; width: 46%; }
+.skel.md { width: 78%; }
+.skel.sm { width: 54%; }
+@media (prefers-reduced-motion: no-preference) {
+  .skel::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--text) 7%, transparent), transparent);
+    animation: skel-shimmer 1.5s ease-in-out infinite; }
+}
+@keyframes skel-shimmer { to { transform: translateX(100%); } }
 /* ---- overview ---- */
-.ov { cursor: pointer; display: flex; flex-direction: column; transition: border-color .15s; }
-.ov:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
-.ov a.go { font-size: 12px; font-weight: 500; text-decoration: none; }
+.ov { cursor: pointer; display: flex; flex-direction: column;
+  transition: border-color .16s ease, box-shadow .18s ease, transform .18s ease; }
+.ov:hover, .ov:focus-visible { border-color: color-mix(in srgb, var(--accent) 48%, var(--line)); box-shadow: var(--shadow-hover); }
+@media (prefers-reduced-motion: no-preference) {
+  .ov:hover { transform: translateY(-1px); }
+}
+.ov a.go { font-size: 12px; font-weight: 550; text-decoration: none; display: inline-flex; align-items: center; gap: 3px; }
 .ov a.go:hover { text-decoration: underline; }
 .ov .verdict { margin-bottom: 12px; }
-.ov-nums { display: flex; gap: 10px 26px; flex-wrap: wrap; margin-bottom: 10px; }
-.ov-num { display: grid; gap: 1px; min-width: 0; }
-.ov-num .big small { font-size: 14px; font-weight: 500; color: var(--text-2); }
-.ov-num .big.mid { font-size: 18px; line-height: 39px; }
-.ov-foot { margin-top: auto; padding-top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px 10px; flex-wrap: wrap; }
-.ov-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 13px; padding: 3px 0; }
+.ov-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 10px 18px; margin-bottom: 10px; }
+.ov-num { display: grid; gap: 1px; min-width: 0; align-content: start; }
+.ov-num .big small { font-size: 13.5px; font-weight: 500; color: var(--text-2); }
+.ov-num .big.mid { font-size: 18px; line-height: 36px; }
+.ov-foot { margin-top: auto; padding-top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px 10px; flex-wrap: wrap;
+  border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent); }
+.ov-row { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(60px, 1fr) auto; gap: 10px; align-items: center; font-size: 13px; padding: 3px 0; }
 .ov-row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ov-row .bar { min-width: 4px; }
-.ov-row .num { text-align: right; font-variant-numeric: tabular-nums; }
-.qbar { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; margin: 2px 0 6px; }
-.qbar i { display: block; height: 100%; border-radius: 4px; }
+.ov-row .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.qbar { height: 8px; border-radius: 999px; background: var(--track); overflow: hidden; margin: 2px 0 6px; }
+.qbar i { display: block; height: 100%; border-radius: 999px; }
 #ovBanner { grid-column: 1 / -1; display: grid; gap: 10px; }
 #ovBanner[hidden] { display: none; }
 /* attention row on the Overview: a card with a status dot, a title + one line, and its action on the right */
 .banner { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 12px;
-  padding: 12px 16px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); }
+  padding: 12px 16px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-card); }
+.banner.warn { border-color: color-mix(in srgb, var(--warning) 45%, var(--line)); background: color-mix(in srgb, var(--warning) 6%, var(--surface)); }
+.banner.crit { border-color: color-mix(in srgb, var(--critical) 50%, var(--line)); background: color-mix(in srgb, var(--critical) 7%, var(--surface)); }
 .banner .dot { align-self: start; margin-top: 5px; }
-.banner .t { font-weight: 600; }
+.banner .t { font-weight: 650; }
 .banner .sub { margin-top: 1px; }
-a.btnlink.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-a.btnlink.primary:hover { filter: brightness(1.08); }
+a.btnlink.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 550; }
+a.btnlink.primary:hover { filter: brightness(1.07); }
 @media (max-width: 600px) {
   .banner { grid-template-columns: auto minmax(0, 1fr); }
   .banner .btnlink { grid-column: 2; justify-self: start; margin-top: 8px; }
 }
 ul.links { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 13px; }
 ul.links li { display: grid; gap: 1px; }
-.card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); margin: 0 0 12px;
-  display: flex; align-items: center; gap: 8px 10px; font-weight: 600; flex-wrap: wrap; }
-.card h2 .right { margin-left: auto; display: flex; gap: 8px; text-transform: none; letter-spacing: 0; flex-wrap: wrap; }
-button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface-2);
-  color: var(--text); cursor: pointer; }
-button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-button:disabled { opacity: .55; cursor: progress; }
-input, select { font: inherit; padding: 6px 9px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface);
-  color: var(--text); }
-.verdict { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; background: var(--surface-2);
-  margin-bottom: 14px; font-weight: 550; }
-.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--muted); }
-.dot.good { background: var(--good); } .dot.warning { background: var(--warning); }
-.dot.serious { background: var(--serious); } .dot.critical { background: var(--critical); }
+.card h2 { font-size: 12.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); margin: 0 0 13px;
+  display: flex; align-items: center; gap: 6px 10px; font-weight: 650; flex-wrap: wrap; }
+.card h2 .right { margin-left: auto; display: flex; gap: 8px; text-transform: none; letter-spacing: 0; flex-wrap: wrap; align-items: center; }
+button { font: inherit; padding: 6px 12px; min-block-size: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2);
+  color: var(--text); cursor: pointer; font-weight: 500;
+  transition: background .14s ease, border-color .14s ease, color .14s ease, filter .14s ease, transform .1s ease; }
+button:hover:not(:disabled) { background: var(--surface-3); border-color: var(--line-2); }
+button:active:not(:disabled) { transform: scale(.985); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 550; }
+button.primary:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); filter: brightness(1.08); }
+button:disabled { opacity: .55; cursor: not-allowed; }
+button.spin:disabled { cursor: progress; }
+input, select { font: inherit; padding: 6px 10px; min-block-size: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface);
+  color: var(--text); transition: border-color .14s ease, box-shadow .14s ease; }
+input:hover:not(:disabled), select:hover:not(:disabled) { border-color: var(--line-2); }
+input:focus, select:focus { border-color: var(--accent); }
+input[type="checkbox"], input[type="radio"] { min-block-size: 0; width: 16px; height: 16px; padding: 0; cursor: pointer; accent-color: var(--accent); }
+@supports not (accent-color: auto) {
+  input[type="checkbox"] { appearance: none; -webkit-appearance: none; background: var(--surface); border: 1.5px solid var(--line-2);
+    border-radius: 4px; display: inline-grid; place-items: center; }
+  input[type="checkbox"]:checked { background: var(--accent); border-color: var(--accent); }
+  input[type="checkbox"]:checked::after { content: "✓"; color: #fff; font-size: 11px; font-weight: 700; line-height: 1; }
+}
+@media (pointer: coarse) {
+  button, input:not([type="checkbox"]):not([type="radio"]), select, a.btnlink { min-block-size: 38px; }
+}
+.verdict { display: flex; align-items: center; gap: 10px; padding: 10px 13px; border-radius: 10px; background: var(--surface-2);
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); margin-bottom: 14px; font-weight: 550; }
+.dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--muted); }
+.dot.good { background: var(--good); box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 18%, transparent); }
+.dot.warning { background: var(--warning); box-shadow: 0 0 0 3px color-mix(in srgb, var(--warning) 20%, transparent); }
+.dot.serious { background: var(--serious); box-shadow: 0 0 0 3px color-mix(in srgb, var(--serious) 20%, transparent); }
+.dot.critical { background: var(--critical); box-shadow: 0 0 0 3px color-mix(in srgb, var(--critical) 22%, transparent); }
+/* ---- device control & activity (devctl.js) ---- */
+button.danger { border-color: color-mix(in srgb, var(--critical) 55%, var(--line)); color: var(--critical); }
+button.danger:hover { background: color-mix(in srgb, var(--critical) 10%, var(--surface-2)); }
+.tag.ctl-block { background: color-mix(in srgb, var(--critical) 18%, var(--surface-2)); color: var(--text); }
+.tag.ctl-warn { background: color-mix(in srgb, var(--warning) 28%, var(--surface-2)); color: var(--text); }
+.tag.ctl-new { background: color-mix(in srgb, var(--accent) 18%, var(--surface-2)); color: var(--text); }
+.dtabs { margin: 0 0 12px; }
+.dc-ctl .verdict, .dc-act .verdict { background: var(--surface); }
+.dc-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.dc-watch { display: flex; gap: 8px; align-items: center; font-size: 13px; margin-top: 14px; }
+.dc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.dc-list li { display: flex; gap: 8px; align-items: center; }
+.dc-list button { padding: 1px 8px; font-size: 12px; }
+.dc-log li { align-items: flex-start; }
+.dc-log { max-height: 260px; overflow-y: auto; }
+.dc-sched { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; font-size: 13px; }
+.dc-sched input[type=time] { padding: 3px 6px; }
+.dc-days { display: flex; flex-wrap: wrap; gap: 4px 10px; width: 100%; }
+.dc-days label { display: flex; gap: 4px; align-items: center; }
+.dc-flags { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; }
+.dc-flags li { display: flex; gap: 8px; align-items: flex-start; } .dc-flags .dot { margin-top: 5px; }
+.dc-tbl td, .dc-tbl th { padding: 5px 6px; }
+.dc-timeline svg { height: auto; }
+.dc-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.dc-stats .k { color: var(--muted); font-size: 12px; } .dc-stats .v { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+button.chip { padding: 1px 8px; font-size: 12px; margin: 4px 4px 0 0; border-radius: 999px; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 22px; }
 @media (max-width: 700px) { .grid2 { grid-template-columns: 1fr; } }
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; font-size: 13px; }
 .kv .k { color: var(--muted); }
 .kv .v { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 h3 { font-size: 12px; color: var(--text-2); margin: 0 0 6px; font-weight: 600; }
-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line);
-  white-space: nowrap; cursor: default; }
-th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
-th.sortable { cursor: pointer; } th.sortable:hover { color: var(--text); }
-td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+.table-wrap { overflow-x: auto; max-inline-size: 100%; border-radius: 8px; }
+th { text-align: left; color: var(--muted); font-weight: 550; font-size: 12px; padding: 8px 9px; border-bottom: 1px solid var(--line);
+  white-space: nowrap; cursor: default; background: var(--surface); }
+th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+th.nowrap, td.nowrap { white-space: nowrap; }
+th:has(.th-sort-btn) { padding: 0 4px; }
+.th-sort-wrap { display: inline-flex; align-items: center; gap: 3px; }
+th.num .th-sort-wrap { justify-content: flex-end; width: 100%; }
+.th-sort-btn { display: inline-flex; align-items: center; gap: 4px; padding: 7px 6px; min-block-size: 32px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--muted); font-size: 12px; font-weight: 550; cursor: pointer; }
+.th-sort-btn:hover { color: var(--text); background: var(--surface-2); }
+.th-sort-btn:active { transform: none; }
+.th-sort-btn .sort-ic { width: 13px; height: 13px; flex: none; fill: none; stroke: currentColor; stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round; opacity: .35; transition: transform .16s ease, opacity .16s ease; }
+th[aria-sort] .th-sort-btn { color: var(--text); font-weight: 650; }
+th[aria-sort] .th-sort-btn .sort-ic { opacity: 1; color: var(--accent); }
+th[aria-sort="ascending"] .th-sort-btn .sort-ic { transform: rotate(180deg); }
+td { padding: 9px; border-bottom: 1px solid color-mix(in srgb, var(--line) 80%, transparent); vertical-align: middle; }
+tbody tr:last-child td { border-bottom: 0; }
+tr.dev td { transition: background .12s ease; }
 tr.dev:hover td { background: var(--surface-2); cursor: pointer; }
+tr.dev.is-open td { background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
 tr.offline td { color: var(--muted); }
-.name { font-weight: 600; display: flex; align-items: center; gap: 8px; }
-.name .ico { width: 26px; height: 26px; border-radius: 6px; background: var(--surface-2); display: grid; place-items: center;
-  font-size: 14px; flex: none; }
+/* Sticky device column & full-viewport expanded drawer on narrow screens */
+#devTbl { min-inline-size: 740px; }
+#devTbl thead th:first-child { position: sticky; inset-inline-start: 0; z-index: 3; }
+#devTbl tr.dev td:first-child { position: sticky; inset-inline-start: 0; z-index: 2; background: var(--surface);
+  box-shadow: 6px 0 10px -8px rgb(0 0 0 / .28); }
+#devTbl tr.dev:hover td:first-child { background: var(--surface-2); }
+#devTbl tr.dev.is-open td:first-child { background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+tr.details > td { background: var(--surface-2); padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.dc-drawer { position: sticky; inset-inline-start: 0; max-inline-size: min(100%, calc(100vw - 56px)); }
+@media (min-width: 901px) { .dc-drawer { position: static; max-inline-size: none; } }
+/* Devices filter toolbar */
+.dev-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; padding-bottom: 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent); }
+.search-box { position: relative; flex: 1 1 200px; max-width: 300px; display: flex; align-items: center; }
+.search-box svg { position: absolute; left: 10px; width: 15px; height: 15px; color: var(--muted); pointer-events: none;
+  fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.search-box input { width: 100%; padding-left: 32px; padding-right: 10px; font-size: 13px; background: var(--surface-2); }
+.search-box input:focus { background: var(--surface); }
+.filter-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.fpill { padding: 4px 11px; min-block-size: 30px; font-size: 12px; border-radius: 999px; background: transparent;
+  border: 1px solid var(--line); color: var(--text-2); font-weight: 500; display: inline-flex; align-items: center; gap: 5px; }
+.fpill:hover { background: var(--surface-2); color: var(--text); }
+.fpill[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 14%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); color: var(--text); font-weight: 600; }
+.fpill .cnt { font-variant-numeric: tabular-nums; font-size: 11px; color: var(--muted); }
+.fpill[aria-pressed="true"] .cnt { color: var(--accent); }
+.dev-count { margin-left: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.name { font-weight: 600; display: flex; align-items: center; gap: 9px; }
+.name .ico { width: 28px; height: 28px; border-radius: 8px; background: var(--surface-2); border: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+  display: grid; place-items: center; font-size: 14px; flex: none; }
 .sub { color: var(--muted); font-size: 12px; font-weight: 400; }
-.tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--surface-2); color: var(--text-2);
-  margin-right: 4px; }
-.bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--track); min-width: 90px; gap: 2px; }
+.tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--text-2);
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); margin-right: 4px; font-weight: 500; vertical-align: 1px; }
+/* Proportional bar: track is always full width; inner fill scales accurately from 0% to 100% */
+.bar-track { flex: 1; height: 8px; border-radius: 999px; background: var(--track); overflow: hidden; min-width: 56px; }
+.bar-fill { display: flex; height: 100%; border-radius: 999px; overflow: hidden; gap: 1px; }
+.bar-fill .d { background: var(--down); display: block; height: 100%; }
+.bar-fill .u { background: var(--up); display: block; height: 100%; }
+.bar { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: var(--track); min-width: 48px; gap: 2px; }
 .bar span { display: block; height: 100%; }
-.bar .d { background: var(--down); border-radius: 4px 0 0 4px; } .bar .u { background: var(--up); border-radius: 0 4px 4px 0; }
+.bar .d { background: var(--down); border-radius: 999px 0 0 999px; } .bar .u { background: var(--up); border-radius: 0 999px 999px 0; }
+.dev-bar-cell { display: flex; align-items: center; gap: 9px; min-width: 148px; }
+.dev-bar-cell .num { min-width: 56px; text-align: right; }
 .legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-2); align-items: center; }
-.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
-.note { font-size: 12px; color: var(--text-2); background: var(--surface-2); border-radius: 8px; padding: 10px 12px; margin: 10px 0 0; }
-.note.warn { border-left: 3px solid var(--warning); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.note { font-size: 12.5px; color: var(--text-2); background: var(--surface-2); border-radius: 10px; padding: 10px 13px; margin: 10px 0 0; line-height: 1.5; }
+.note.warn { border-left: 3px solid var(--warning); background: color-mix(in srgb, var(--warning) 7%, var(--surface-2)); }
 .err { color: var(--critical); font-size: 13px; }
-form.login { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-form.login label { font-size: 12px; color: var(--muted); display: grid; gap: 3px; }
+form.login { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+form.login label { font-size: 12px; color: var(--muted); display: grid; gap: 4px; }
 form.login .full { grid-column: span 2; }
 .sig { font-variant-numeric: tabular-nums; }
-.details td { background: var(--surface-2); }
 .chart { position: relative; }
 .chart svg { display: block; width: 100%; height: 170px; overflow: visible; }
-.tip { position: fixed; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
-  padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.15); display: none; z-index: 40; white-space: nowrap; }  /* above the analyst window */
-.big { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.tip { position: fixed; pointer-events: none; background: var(--surface); border: 1px solid var(--line-2); border-radius: 8px;
+  padding: 7px 10px; font-size: 12px; box-shadow: 0 8px 24px rgb(0 0 0 / .24); display: none; z-index: 40; white-space: nowrap; }  /* above the analyst window */
+.big { font-size: 25px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; line-height: 1.15; }
 .stat { display: grid; gap: 2px; }
-.stats { display: flex; gap: 28px; flex-wrap: wrap; margin-bottom: 12px; }
+.stats { display: flex; gap: 24px; flex-wrap: wrap; margin-bottom: 12px; }
 .spin::after { content: ""; display: inline-block; width: 10px; height: 10px; border: 2px solid currentColor; border-right-color: transparent;
   border-radius: 50%; animation: s .8s linear infinite; margin-left: 6px; vertical-align: -1px; }
 .opt { border-top: 1px solid var(--line); }
-.opt-row { display: grid; grid-template-columns: 110px 1fr auto; gap: 14px; padding: 12px 4px; border-bottom: 1px solid var(--line); align-items: start; }
-.opt-row .st { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--text-2); padding-top: 2px; }
+.opt-row { display: grid; grid-template-columns: 112px 1fr auto; gap: 14px; padding: 13px 4px; border-bottom: 1px solid var(--line); align-items: start; }
+.opt-row .st { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--text-2); padding-top: 2px; white-space: nowrap; }
 .opt-row .t { font-weight: 600; }
 .opt-row ul { margin: 6px 0 0; padding-left: 18px; color: var(--text-2); font-size: 13px; }
 .opt-row ul li { margin: 2px 0; }
-.opt-row .act { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 170px; }
+.opt-row .act { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; min-width: 170px; }
 .opt-row .act .sub { text-align: right; max-width: 220px; }
-.ok-msg { color: var(--good); font-size: 12px; } 
+.ok-msg { color: var(--good); font-size: 12px; font-weight: 500; }
 @media (max-width: 700px) { .opt-row { grid-template-columns: 1fr; } .opt-row .act { align-items: flex-start; } }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 16px; }
-.tile { background: var(--surface-2); border-radius: 8px; padding: 10px 12px; display: grid; gap: 2px; }
+.tile { background: var(--surface-2); border: 1px solid color-mix(in srgb, var(--line) 65%, transparent); border-radius: 10px; padding: 12px 14px; display: grid; gap: 3px; }
 .tile .big { font-size: 22px; }
-.ins-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.ins-grid .panel { min-width: 0; border-top: 1px solid var(--line); padding-top: 12px; }
+/* ---- audit ---- */
+.aud-grade { font-size: 34px; font-weight: 700; line-height: 1; }
+.aud-grade.A, .aud-grade.B { color: var(--good); } .aud-grade.C, .aud-grade.D { color: var(--warning); } .aud-grade.F { color: var(--critical); }
+.st-pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; background: var(--surface-2); color: var(--text-2); }
+.st-pill.pass { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }
+.st-pill.warn { background: color-mix(in srgb, var(--warning) 20%, transparent); color: color-mix(in srgb, var(--warning) 75%, var(--text)); }
+.st-pill.fail { background: color-mix(in srgb, var(--critical) 15%, transparent); color: var(--critical); }
+.sla-tag { font-size: 10px; font-weight: 700; color: var(--accent); border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 6px; vertical-align: 1px; }
+#audKpi tr.grp th { background: var(--surface-2); color: var(--text); font-size: 12.5px; }
+#audKpi td .sub { display: block; font-size: 12px; margin-top: 2px; }
+.trend.better { color: var(--good); } .trend.worse { color: var(--critical); } .trend { font-size: 12px; white-space: nowrap; }
+.aud-find { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.aud-find li { padding: 8px 12px; border-radius: 8px; background: var(--surface-2); border-left: 3px solid var(--muted); font-size: 13px; line-height: 1.45; }
+.aud-find li.critical { border-color: var(--critical); } .aud-find li.warning { border-color: var(--warning); }
+.aud-find li.good { border-color: var(--good); } .aud-find li.info { border-color: var(--accent); }
+.aud-acts { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.5; display: grid; gap: 4px; }
+.aud-hours { display: flex; gap: 3px; align-items: flex-end; height: 120px; }
+.aud-hours div { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; }
+.aud-hours i { display: block; width: 100%; border-radius: 3px 3px 0 0; background: var(--down); }
+.aud-hours i.hot { background: var(--serious); }
+.aud-hours span { font-size: 9.5px; color: var(--muted); }
+.aud-tgt { display: grid; gap: 10px; margin-bottom: 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+.aud-tgt input { width: 84px; }
+.aud-tgt td, .aud-tgt th { background: transparent; }
+.jump-bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; }
+.jump-pill { display: inline-flex; align-items: center; padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 500;
+  color: var(--text-2); background: var(--surface-2); border: 1px solid var(--line); text-decoration: none; cursor: pointer; min-block-size: 28px;
+  transition: border-color .14s ease, color .14s ease, background .14s ease; }
+.jump-pill:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); color: var(--text); background: var(--surface-3); }
+.ins-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.ins-grid .panel { min-width: 0; border-top: 1px solid var(--line); padding-top: 14px; scroll-margin-top: calc(var(--hdr-h, 60px) + 16px); }
 .ins-grid .panel.wide { grid-column: span 2; }
 @media (max-width: 1100px) { .ins-grid { grid-template-columns: 1fr; } .ins-grid .panel.wide { grid-column: span 1; } }
-.panel h3 { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 13px; color: var(--text); }
+.panel h3 { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 13.5px; color: var(--text); margin: 0 0 10px; }
 .panel h3 .legend, .panel h3 .sub { font-weight: 400; }
 .chart svg .grid { stroke: var(--line); stroke-width: 1; }
 .chart svg .baseline { stroke: var(--muted); stroke-width: 1; }
@@ -208,44 +488,65 @@ form.login .full { grid-column: span 2; }
 .hm-c.na { background: repeating-linear-gradient(45deg, var(--surface-2) 0 3px, transparent 3px 6px); }
 .hm-scale { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
 .hm-scale i { width: 80px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, color-mix(in srgb, var(--down) 8%, var(--surface)), var(--down)); }
-.share-row { display: grid; grid-template-columns: 150px 1fr 110px; gap: 10px; align-items: center; padding: 5px 0; font-size: 13px; }
+.share-row { display: grid; grid-template-columns: minmax(90px, 145px) 1fr 110px; gap: 10px; align-items: center; padding: 5px 0; font-size: 13px; }
 .share-row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.share-row .num { text-align: right; font-variant-numeric: tabular-nums; }
-.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; margin-left: auto; }
-.seg button { border: 0; border-radius: 0; padding: 2px 10px; font-size: 12px; background: transparent; }
-.seg button.on { background: var(--surface-2); font-weight: 600; }
+.share-row .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.seg { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); margin-left: auto; }
+.seg button { border: 1px solid transparent; border-radius: 6px; padding: 4px 11px; min-block-size: 28px; font-size: 12px; background: transparent; color: var(--text-2); font-weight: 500; }
+.seg button:hover:not(.on) { color: var(--text); background: color-mix(in srgb, var(--surface) 60%, transparent); border-color: transparent; }
+.seg button.on { background: var(--surface); border-color: var(--line); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / .1); }
+.seg.dtabs { margin-left: 0; }
 .anoms { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; }
-.anoms li { display: flex; gap: 8px; align-items: flex-start; } .anoms .dot { margin-top: 5px; }
+.anoms li { display: flex; gap: 9px; align-items: flex-start; } .anoms .dot { margin-top: 5px; }
 #relCard .chart svg, #mobCard .chart svg { width: auto; height: auto; max-width: 100%; }
 .legs { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 12px; }
 @media (max-width: 800px) { .legs { grid-template-columns: 1fr; } }
-.leg { background: var(--surface-2); border-radius: 8px; padding: 12px 14px; }
+.leg { background: var(--surface-2); border: 1px solid color-mix(in srgb, var(--line) 65%, transparent); border-radius: 10px; padding: 13px 15px; }
 .leg-h { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .leg-big { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 8px; }
 .meter-row { display: grid; grid-template-columns: 46px 86px 1fr 64px; gap: 8px; align-items: center; font-size: 13px; padding: 2px 0; }
 .meter-row .num { text-align: right; font-variant-numeric: tabular-nums; }
-.meter { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
-.meter i { display: block; height: 100%; border-radius: 3px; }
+.meter { height: 6px; border-radius: 999px; background: var(--track); overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: 999px; }
 .g-excellent, .g-good { color: var(--good); } .g-fair { color: var(--warning); } .g-poor { color: var(--critical); }
-.chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
-.chip { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; padding: 3px 9px; border-radius: 999px;
-  background: var(--surface-2); color: var(--text-2); }
-.place { border: 1px solid var(--accent); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.chip { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; padding: 4px 10px; border-radius: 999px;
+  background: var(--surface-2); border: 1px solid color-mix(in srgb, var(--line) 75%, transparent); color: var(--text-2); }
+.place { border: 1px solid var(--accent); border-radius: 12px; padding: 14px 16px; margin-bottom: 16px;
+  background: color-mix(in srgb, var(--accent) 4%, var(--surface)); }
 .place .huge { font-size: 46px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; line-height: 1.05; }
 .place-legs { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 16px; align-items: start; }
 @media (max-width: 900px) { .place-legs { grid-template-columns: 1fr 1fr; } }
-a.btnlink { font-size: 13px; font-weight: 400; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line);
-  background: var(--surface-2); color: var(--text); text-decoration: none; white-space: nowrap; }
-a.btnlink:hover { border-color: var(--muted); }
-.spd-row { display: grid; grid-template-columns: 165px 1fr 70px 64px 56px; gap: 10px; align-items: center; padding: 5px 0;
-  font-size: 13px; border-bottom: 1px solid var(--line); }
-.spd-row .num { text-align: right; font-variant-numeric: tabular-nums; }
-.toggles { display: grid; gap: 6px; font-size: 13px; }
-.toggles label { display: flex; gap: 8px; align-items: center; }
-.alerts { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; max-height: 260px; overflow-y: auto; }
-.alerts li { display: flex; gap: 8px; align-items: flex-start; } .alerts .dot { margin-top: 5px; }
-form.plan { display: flex; gap: 6px; align-items: center; }
-form.plan input { width: 64px; padding: 3px 6px; }
+a.btnlink { display: inline-flex; align-items: center; gap: 6px; min-block-size: 32px; font-size: 13px; font-weight: 500; padding: 5px 12px; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--text); text-decoration: none; white-space: nowrap;
+  transition: background .14s ease, border-color .14s ease; }
+a.btnlink:hover { background: var(--surface-3); border-color: var(--line-2); }
+.spd-row { display: grid; grid-template-columns: minmax(120px, 160px) 1fr 86px 78px 58px; gap: 10px; align-items: center; padding: 6px 0;
+  font-size: 13px; border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent); }
+.spd-row:last-child { border-bottom: 0; }
+.spd-row .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 600px) { .spd-row { grid-template-columns: 1fr auto auto; } .spd-row .bar-track, .spd-row .spd-bytes { display: none; } }
+.toggles { display: grid; gap: 8px; font-size: 13px; }
+.toggles label { display: flex; gap: 9px; align-items: center; cursor: pointer; }
+.recover-box { margin-top: 16px; padding: 13px 14px; border-radius: 10px; background: var(--surface-2);
+  border: 1px solid color-mix(in srgb, var(--warning) 35%, var(--line)); }
+.recover-box h3 { color: var(--text); font-size: 13px; display: flex; align-items: center; gap: 7px; margin: 0 0 8px; }
+.alerts { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; font-size: 13px; max-height: 260px; overflow-y: auto; }
+.alerts li { display: flex; gap: 9px; align-items: flex-start; } .alerts .dot { margin-top: 5px; }
+form.plan { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+form.plan input { width: 70px; padding: 4px 8px; min-block-size: 30px; }
+.copy-row { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.lan-qr { display: flex; gap: 14px; align-items: center; margin: 0 0 12px; }
+.lan-qr svg { width: 148px; height: 148px; flex: none; border-radius: 10px; border: 1px solid var(--line); }
+.lan-qr .sub { margin: 0; max-width: 30ch; line-height: 1.5; }
+.btn-xs { padding: 3px 8px; min-block-size: 26px; font-size: 11.5px; border-radius: 6px; }
+.theme-seg { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); flex-wrap: wrap; }
+.theme-seg button { border: 1px solid transparent; border-radius: 7px; padding: 5px 12px; min-block-size: 32px; font-size: 13px; background: transparent;
+  color: var(--text-2); font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
+.theme-seg button svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.theme-seg button:hover:not([aria-pressed="true"]) { color: var(--text); background: color-mix(in srgb, var(--surface) 60%, transparent); border-color: transparent; }
+.theme-seg button[aria-pressed="true"] { background: var(--surface); border-color: var(--line); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / .1); }
+.theme-seg button[aria-pressed="true"] svg { color: var(--accent); }
 /* ---- explanations (XAI, see xai.js) ---- */
 details.why { margin: 8px 0 0; font-size: 13px; }
 details.why > summary { cursor: pointer; color: var(--accent); font-size: 12px; font-weight: 500; list-style: none;
@@ -258,6 +559,7 @@ details.why > summary:focus-visible { outline: 2px solid var(--accent); outline-
 .xtag { display: inline-block; font-size: 10px; letter-spacing: .05em; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
   border-radius: 4px; padding: 0 5px; font-weight: 600; line-height: 15px; text-transform: none; vertical-align: 1px; }
 .xline { font-size: 12px; color: var(--text-2); margin-top: 3px; }
+.xgroup { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .xbars { display: grid; gap: 5px; }
 .xbar-row { display: grid; grid-template-columns: minmax(0, 170px) 1fr 40px; gap: 8px; align-items: center; font-size: 12px; }
 .xbar-row .xl, .xwf .xl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -268,9 +570,9 @@ details.why > summary:focus-visible { outline: 2px solid var(--accent); outline-
 .xdiv i { position: absolute; top: 1px; height: 8px; border-radius: 3px; }
 .xwf .tot { font-weight: 650; border-top: 1px solid var(--line); padding-top: 6px; align-self: stretch; }
 .xup { color: var(--up); } .xdown { color: var(--down); }
-.xinfo { display: inline-grid; place-items: center; width: 13px; height: 13px; border-radius: 50%; border: 1px solid var(--muted);
-  color: var(--muted); font: italic 600 9px/1 Georgia, serif; margin-left: 4px; vertical-align: 1px; cursor: help; text-transform: none; letter-spacing: 0; }
-.xinfo:hover, .xinfo:focus-visible { color: var(--accent); border-color: var(--accent); outline: none; }
+.xinfo { display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--muted) 75%, transparent);
+  color: var(--muted); font: italic 600 9px/1 Georgia, serif; margin-left: 3px; vertical-align: 1px; cursor: help; text-transform: none; letter-spacing: 0; }
+.xinfo:hover, .xinfo:focus-visible { color: var(--accent); border-color: var(--accent); }
 .xms { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, .9fr) minmax(70px, 1fr) 58px; gap: 6px 10px; align-items: center; font-size: 12px; }
 .xms .sw, .legend .sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
 .xworse { color: var(--critical); } .xbetter { color: var(--good); }
@@ -279,20 +581,21 @@ details.why > summary:focus-visible { outline: 2px solid var(--accent); outline-
 .xfac-x { display: flex; gap: 2px; font-size: 10px; color: var(--muted); margin-top: 2px; } .xfac-x span { flex: 1; overflow: visible; white-space: nowrap; }
 .xadvice { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 12px; }
 .xadvice li::before { content: "→ "; color: var(--muted); }
-.toggles .rule { margin: -2px 0 4px 24px; font-size: 11px; }
+.toggles .rule { margin: -4px 0 4px 25px; font-size: 11.5px; }
 /* ---- NetCheck Analyst (analyst.js): a floating window with fluid motion; a bottom sheet on phones ---- */
-.an-fab { position: fixed; right: 20px; bottom: 20px; z-index: 29; display: flex; align-items: center; gap: 8px; padding: 11px 18px 11px 14px;
-  border-radius: 999px; background: var(--accent); border-color: transparent; color: #fff; font-weight: 600;
-  box-shadow: 0 10px 28px -6px color-mix(in srgb, var(--accent) 60%, transparent), 0 4px 12px rgba(0,0,0,.2);
+.an-fab { position: fixed; right: 20px; bottom: 20px; z-index: 29; display: flex; align-items: center; gap: 7px; padding: 10px 16px 10px 13px;
+  min-block-size: 42px; border-radius: 999px; background: var(--accent); border-color: transparent; color: #fff; font-weight: 600;
+  box-shadow: 0 10px 28px -6px color-mix(in srgb, var(--accent) 55%, transparent), 0 4px 12px rgba(0,0,0,.22);
   transition: transform .32s cubic-bezier(.2,.9,.3,1.25), opacity .2s ease, box-shadow .2s ease; }
-.an-fab:hover { transform: translateY(-2px); box-shadow: 0 14px 34px -6px color-mix(in srgb, var(--accent) 70%, transparent), 0 6px 16px rgba(0,0,0,.22); }
+.an-fab:hover { transform: translateY(-2px); background: var(--accent); border-color: transparent;
+  box-shadow: 0 14px 34px -6px color-mix(in srgb, var(--accent) 68%, transparent), 0 6px 16px rgba(0,0,0,.24); }
 .an-fab:active { transform: scale(.97); }
 .an-fab[hidden] { display: none; }
 .an-fab.is-away { opacity: 0; transform: scale(.5) translateY(10px); pointer-events: none; }
 .an-fab svg, .an-explain svg, .an-logo svg, .an-ib svg, .an-send svg, .an-jump svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.an-fab svg { width: 19px; height: 19px; }
+.an-fab svg { width: 18px; height: 18px; }
 .an-panel { position: fixed; z-index: 30; display: flex; flex-direction: column; overflow: hidden; border-radius: 18px;
-  background: color-mix(in srgb, var(--surface) 86%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3);
+  background: color-mix(in srgb, var(--surface) 88%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3);
   border: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
   box-shadow: 0 30px 70px -18px rgba(0,0,0,.5), 0 10px 24px -10px rgba(0,0,0,.3), inset 0 1px 0 color-mix(in srgb, #fff 6%, transparent);
   opacity: 0; transform: scale(.86); transition: opacity .2s ease, transform .34s cubic-bezier(.2,.9,.25,1.12); }
@@ -308,9 +611,9 @@ details.why > summary:focus-visible { outline: 2px solid var(--accent); outline-
 .an-logo svg { width: 18px; height: 18px; }
 .an-t { display: grid; gap: 1px; min-width: 0; } .an-t b { font-size: 14px; } .an-t .sub { font-size: 11.5px; }
 .an-actions { margin-left: auto; display: flex; gap: 2px; flex: none; }
-.an-ib { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border-radius: 9px; border-color: transparent; background: transparent; color: var(--text-2);
+.an-ib { width: 32px; height: 32px; min-block-size: 32px; padding: 0; display: grid; place-items: center; border-radius: 9px; border-color: transparent; background: transparent; color: var(--text-2);
   transition: background .15s, color .15s; }
-.an-ib:hover { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
+.an-ib:hover { background: color-mix(in srgb, var(--text) 8%, transparent); border-color: transparent; color: var(--text); }
 .an-ib svg { width: 17px; height: 17px; }
 .an-body { flex: 1; min-height: 0; position: relative; }
 .an-log { position: absolute; inset: 0; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; scroll-behavior: smooth; overscroll-behavior: contain; }
@@ -348,11 +651,12 @@ details.why > summary:focus-visible { outline: 2px solid var(--accent); outline-
 .an-mini { margin-top: 3px; font-size: 12px; display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
 .alinks { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; align-items: center; }
 .afollow, .achoices, .atopics { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.an-chip { padding: 4px 11px; font-size: 12px; border-radius: 999px; background: var(--surface); text-align: left; border-color: var(--line);
+.an-chip { padding: 4px 11px; min-block-size: 28px; font-size: 12px; border-radius: 999px; background: var(--surface); text-align: left; border-color: var(--line);
   transition: border-color .15s, color .15s, transform .15s, background .15s; }
-.an-chip:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
+.an-chip:hover { border-color: var(--accent); color: var(--accent); background: var(--surface); transform: translateY(-1px); }
 .an-chip.an-brief { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); color: var(--accent); }
-.an-link { padding: 0; border: 0; background: none; color: var(--accent); font-size: 12px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.an-link { padding: 0; min-block-size: 0; border: 0; background: none; color: var(--accent); font-size: 12px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.an-link:hover { background: none; }
 .afoot { font-size: 11px; color: var(--muted); border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); padding-top: 7px; display: grid; gap: 3px; }
 .an-foot { padding: 8px 12px 12px; display: grid; gap: 8px; border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
 .an-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; scroll-behavior: smooth; padding: 2px 2px 4px;
@@ -364,9 +668,9 @@ details.why > summary:focus-visible { outline: 2px solid var(--accent); outline-
   background: var(--surface); border: 1px solid var(--line); transition: border-color .15s, box-shadow .2s; }
 .an-ask:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); }
 .an-ask input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 7px 0; outline: none; color: var(--text); }
-.an-send { width: 36px; height: 36px; flex: none; padding: 0; display: grid; place-items: center; border-radius: 50%; border-color: transparent;
+.an-send { width: 36px; height: 36px; min-block-size: 36px; flex: none; padding: 0; display: grid; place-items: center; border-radius: 50%; border-color: transparent;
   background: var(--accent); color: #fff; transition: transform .2s cubic-bezier(.2,.9,.3,1.3), filter .15s; }
-.an-send:hover { transform: scale(1.08); filter: brightness(1.08); } .an-send:active { transform: scale(.94); }
+.an-send:hover { transform: scale(1.08); background: var(--accent); border-color: transparent; filter: brightness(1.08); } .an-send:active { transform: scale(.94); }
 .an-send svg { width: 17px; height: 17px; }
 .an-complete { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); background: var(--surface); border: 1px solid var(--line);
   border-radius: 14px; box-shadow: 0 12px 30px -8px rgba(0,0,0,.35); overflow: hidden; z-index: 2; transform-origin: bottom center;
@@ -378,12 +682,14 @@ details.why > summary:focus-visible { outline: 2px solid var(--accent); outline-
   background: linear-gradient(135deg, transparent 50%, var(--muted) 50%, var(--muted) 56%, transparent 56%, transparent 68%, var(--muted) 68%, var(--muted) 74%, transparent 74%)
     right 4px bottom 4px / 14px 14px no-repeat; }
 .an-resize:hover { opacity: 1; }
-.an-explain { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; font-size: 11px; font-weight: 500; text-transform: none;
-  letter-spacing: 0; border-radius: 999px; background: transparent; color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); flex: none;
-  transition: background .15s, transform .15s; }
-.an-explain svg { width: 13px; height: 13px; }
-.an-explain:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); transform: translateY(-1px); }
-.an-focus { animation: an-glow 1.8s ease; border-radius: 10px; }
+/* Subtle ghost Explain button: stays out of the way until hovered/focused */
+.an-explain { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; min-block-size: 24px; font-size: 11px; font-weight: 500; text-transform: none;
+  letter-spacing: 0; border-radius: 999px; background: transparent; color: var(--muted); border-color: transparent; flex: none;
+  transition: background .15s, color .15s, border-color .15s; }
+.an-explain svg { width: 13px; height: 13px; opacity: .8; }
+.an-explain:hover, .an-explain:focus-visible { background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent); color: var(--accent); }
+.an-focus { animation: an-glow 1.8s ease; border-radius: 12px; }
 @keyframes an-pop { from { opacity: 0; transform: translateY(8px) scale(.96); } to { opacity: 1; transform: none; } }
 @keyframes an-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes an-bounce { 0%, 80%, 100% { transform: translateY(0); opacity: .35; } 40% { transform: translateY(-5px); opacity: 1; } }
@@ -398,7 +704,7 @@ details.why > summary:focus-visible { outline: 2px solid var(--accent); outline-
   .an-grab { display: grid; place-items: center; height: 18px; padding-top: 8px; touch-action: none; cursor: grab; }
   .an-grab i { width: 40px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--text) 25%, transparent); }
   .an-head { cursor: default; padding-top: 4px; } .an-resize { display: none; }
-  .an-fab span { display: none; } .an-fab { padding: 14px; right: 16px; bottom: 16px; }
+  .an-fab span { display: none; } .an-fab { padding: 12px; right: 14px; bottom: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .an-panel, .an-fab, .an-q, .acard, .acard > *, .an-chip, .an-complete, .an-jump, .achart .aline, .achart .abar, .an-dots i, .an-focus {
@@ -414,7 +720,7 @@ details.why > summary:focus-visible { outline: 2px solid var(--accent); outline-
 #helpTerms h3 { margin: 8px 0 8px; font-size: 13px; color: var(--text); }
 .hterms { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 10px; margin-bottom: 14px; }
 .hterm { background: var(--surface-2); border-radius: 8px; padding: 10px 12px; font-size: 13px; display: grid; gap: 4px; align-content: start; }
-#helpSearch { width: 190px; padding: 4px 8px; }
+#helpSearch { width: 190px; padding: 4px 10px; }
 @media (max-width: 600px) {
   .xms { grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr) 58px; } .xms .xdiv { display: none; }
 }
@@ -430,47 +736,188 @@ details.why > summary:focus-visible { outline: 2px solid var(--accent); outline-
 table.xchecks td { padding: 5px 8px; border-bottom: 1px solid var(--line); }
 table.xchecks tr:last-child td { border-bottom: 0; }
 table.xchecks tr.hit td { background: color-mix(in srgb, var(--warning) 12%, transparent); }
+/* ---- Restart button, native modal dialogs, and persistent toast notifications ---- */
+.btn-icon { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 500;
+  transition: background .15s ease, border-color .15s ease, color .15s ease; }
+.btn-icon .ic { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9;
+  stroke-linecap: round; stroke-linejoin: round; }
+.btn-icon:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.btn-icon.danger:hover:not(:disabled) { border-color: color-mix(in srgb, var(--critical) 65%, var(--line)); }
+.hdr-reboot { text-decoration: none; color: var(--text); font-variant-numeric: tabular-nums; }
+.hdr-reboot[hidden] { display: none; }
+.hdr-actions { display: flex; align-items: center; }
+.hdr-round { position: relative; width: 38px; height: 38px; min-block-size: 38px; padding: 0; border-radius: 50%; display: grid; place-items: center;
+  color: var(--text-2); background: var(--surface-2); border: 1px solid var(--line); cursor: pointer;
+  transition: color .15s ease, border-color .15s ease, background .15s ease, transform .15s ease; }
+.hdr-round[hidden] { display: none; }
+.hdr-round .ic { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.hdr-round:hover:not(:disabled) { color: var(--critical); border-color: color-mix(in srgb, var(--critical) 60%, var(--line));
+  background: color-mix(in srgb, var(--critical) 9%, var(--surface-2)); }
+.hdr-round:active:not(:disabled) { transform: scale(.94); }
+.hdr-round:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hdr-round .ring { position: absolute; inset: -3px; width: calc(100% + 6px); height: calc(100% + 6px); transform: rotate(-90deg); pointer-events: none; }
+.hdr-round .ring circle { fill: none; stroke: var(--warning); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; opacity: 0; }
+.hdr-round.is-rebooting { cursor: progress; color: var(--warning); opacity: 1; }
+.hdr-round.is-rebooting .ring circle { opacity: 1; transition: stroke-dashoffset 1s linear; }
+@media (prefers-reduced-motion: no-preference) {
+  .btn-icon .ic-rot { transition: transform .28s cubic-bezier(.2,.9,.3,1.2); }
+  .btn-icon:hover:not(:disabled) .ic-rot { transform: rotate(40deg); }
+  .rst-spinning .ic-rot { animation: s .9s linear infinite; }
+}
+dialog.rst-dlg { padding: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--text);
+  width: min(420px, calc(100vw - 24px)); max-width: none; overflow: auto;
+  box-shadow: 0 24px 60px -16px rgba(0,0,0,.42), 0 8px 20px -10px rgba(0,0,0,.22);
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: .22s;
+  transition-timing-function: cubic-bezier(.2,.9,.25,1);
+  transition-behavior: allow-discrete; }
+@media (prefers-reduced-motion: no-preference) {
+  dialog.rst-dlg { transform: translateY(8px) scale(.96); }
+}
+dialog.rst-dlg:modal { overscroll-behavior: contain; }
+dialog.rst-dlg::backdrop { background-color: rgb(0 0 0 / 0); backdrop-filter: blur(0px);
+  overflow: hidden; overscroll-behavior: contain;
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: .22s; transition-timing-function: ease-out;
+  transition-behavior: allow-discrete; }
+dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
+  @starting-style { opacity: 0; }
+  @media (prefers-reduced-motion: no-preference) { transform: none;
+    @starting-style { transform: translateY(8px) scale(.96); }
+  }
+  &::backdrop { background-color: rgb(0 0 0 / .42); backdrop-filter: blur(4px);
+    @starting-style { background-color: rgb(0 0 0 / 0); backdrop-filter: blur(0px); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.rst-dlg, dialog.rst-dlg::backdrop { transition-duration: .1s; }
+}
+.rst-card { padding: 20px 22px 18px; display: grid; gap: 14px; }
+.rst-top { display: flex; align-items: flex-start; gap: 12px; }
+.rst-badge { width: 38px; height: 38px; border-radius: 10px; flex: none; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface-2)); color: var(--accent);
+  transition: background .2s ease, color .2s ease; }
+.rst-badge svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.rst-badge.is-done { background: color-mix(in srgb, var(--good) 16%, var(--surface-2)); color: var(--good); }
+.rst-badge.is-warn { background: color-mix(in srgb, var(--warning) 18%, var(--surface-2)); color: var(--warning); }
+.rst-badge.is-err { background: color-mix(in srgb, var(--critical) 15%, var(--surface-2)); color: var(--critical); }
+.rst-head { min-width: 0; flex: 1; }
+.rst-head h1 { font-size: 16px; font-weight: 650; margin: 0; line-height: 1.3; letter-spacing: -.01em; }
+.rst-head .sub { margin-top: 2px; display: block; }
+.rst-close { width: 28px; height: 28px; min-block-size: 28px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--muted);
+  display: grid; place-items: center; flex: none; margin: -2px -4px 0 0; }
+.rst-close:hover { background: var(--surface-2); color: var(--text); }
+.rst-close[hidden] { display: none; }
+.rst-close svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.rst-copy { margin: 0; font-size: 13.5px; color: var(--text-2); line-height: 1.5; }
+.rst-input { width: 100%; padding: 8px 11px; font-size: 14px; border-radius: 8px; }
+.rst-meta { display: flex; align-items: center; gap: 8px; padding: 8px 11px; border-radius: 8px; background: var(--surface-2);
+  font-size: 12px; color: var(--text-2); }
+.rst-meta .dot { width: 7px; height: 7px; }
+.rst-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 2px; }
+.rst-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.rst-step { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); transition: color .2s ease; }
+.rst-step .rst-ind { width: 18px; height: 18px; border-radius: 50%; flex: none; display: grid; place-items: center;
+  border: 1.5px solid var(--line); background: var(--surface); transition: border-color .2s ease, background .2s ease; }
+.rst-step .rst-ind svg { width: 11px; height: 11px; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; display: none; }
+.rst-step.is-active { color: var(--text); font-weight: 550; }
+.rst-step.is-active .rst-ind { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--surface)); }
+.rst-step.is-active .rst-ind::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.rst-step.is-done { color: var(--text-2); }
+.rst-step.is-done .rst-ind { border-color: var(--good); background: var(--good); }
+.rst-step.is-done .rst-ind svg { display: block; }
+.rst-bar { height: 4px; border-radius: 999px; background: var(--track); overflow: hidden; }
+.rst-bar i { display: block; height: 100%; width: 0%; border-radius: 999px; background: var(--accent);
+  transition: width .45s cubic-bezier(.2,.8,.2,1), background .25s ease; }
+.rst-bar i.is-done { background: var(--good); }
+.rst-elapsed { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rst-errbox { padding: 10px 12px; border-radius: 8px; background: color-mix(in srgb, var(--critical) 10%, var(--surface-2));
+  border: 1px solid color-mix(in srgb, var(--critical) 30%, var(--line)); font-size: 13px; color: var(--text); display: grid; gap: 4px; }
+/* Accessible toast region + popover="manual" toasts */
+.nc-toasts { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 45;
+  display: flex; flex-direction: column-reverse; align-items: center; gap: 8px; pointer-events: none;
+  max-width: min(440px, calc(100vw - 24px)); }
+.nc-toast { pointer-events: auto; display: inline-flex; align-items: center; gap: 9px; padding: 9px 10px 9px 14px; border-radius: 12px;
+  background: var(--surface); color: var(--text); border: 1px solid var(--line-2); font-size: 13px; font-weight: 500; line-height: 1.35;
+  box-shadow: 0 12px 32px -8px rgba(0,0,0,.35), 0 4px 12px -4px rgba(0,0,0,.18); max-width: 100%;
+  opacity: 0; transition: opacity .2s ease, transform .24s cubic-bezier(.2,.9,.3,1.2), display .2s ease, overlay .2s ease;
+  transition-behavior: allow-discrete; }
+.nc-toast[popover] { position: fixed; inset: auto; left: 50%; bottom: calc(20px + var(--toast-y, 0px)); margin: 0;
+  transform: translate(-50%, 10px); max-width: min(440px, calc(100vw - 24px)); }
+.nc-toast[popover]:popover-open { opacity: 1; transform: translate(-50%, 0);
+  @starting-style { opacity: 0; transform: translate(-50%, 10px); }
+}
+.nc-toast:not([popover]) { transform: translateY(10px); }
+.nc-toast:not([popover]).is-show { opacity: 1; transform: none; }
+.nc-toast .t-ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; color: var(--good); }
+.nc-toast.is-err .t-ic { color: var(--critical); }
+.nc-toast.is-info .t-ic { color: var(--accent); }
+.nc-toast .t-msg { overflow-wrap: anywhere; }
+.nc-toast .t-x { width: 24px; height: 24px; min-block-size: 24px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted);
+  display: grid; place-items: center; flex: none; margin-left: 2px; }
+.nc-toast .t-x:hover { background: var(--surface-2); color: var(--text); }
+.nc-toast .t-x svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+@media (prefers-reduced-motion: reduce) {
+  .nc-toast, .nc-toast[popover] { transition: opacity .1s ease, display .1s ease, overlay .1s ease; transition-behavior: allow-discrete; }
+  .nc-toast[popover]:popover-open { transform: translateX(-50%); @starting-style { opacity: 0; transform: translateX(-50%); } }
+  .nc-toast:not([popover]), .nc-toast:not([popover]).is-show { transform: none; }
+}
 @keyframes s { to { transform: rotate(360deg); } }
 </style>
 </head>
 <body>
+<a href="#mainContent" class="skip-link visually-hidden">Skip to main content</a>
 <header>
-  <h1>NetCheck</h1>
-  <span id="hdrStatus" class="sub"></span>
-  <div class="livebar">
-    <div><div class="k">This PC now <span class="xinfo" tabindex="0" data-tip="This PC's own traffic, from Windows' counters for its network adapter, every 3 s.">i</span></div><div class="v" id="pcRate">–</div></div>
-    <div><div class="k">Whole network now (router) <span class="xinfo" tabindex="0" data-tip="Every device together: the router's internet (WAN) byte counters, read every 5 s. Needs the router login.">i</span></div><div class="v" id="wanRate">log in to router</div></div>
+  <a href="#overview" class="brand">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M3 13h4l2.8-7 4.4 12 2.8-5H21"/></svg>
+    </span>
+    <h1>NetCheck</h1>
+  </a>
+  <span id="hdrStatus" class="hdr-status" data-noterm></span>
+  <a href="#connection" id="hdrReboot" class="hdr-status hdr-reboot" hidden data-noterm></a>
+  <div class="livebar" data-noterm>
+    <div class="live-item"><div class="k">This PC <span class="xinfo" tabindex="0" data-tip="This PC's own traffic, from Windows' counters for its network adapter, every 3 s.">i</span></div><div class="v" id="pcRate">–</div></div>
+    <div class="live-item"><div class="k">Whole network <span class="xinfo" tabindex="0" data-tip="Every device together: the router's internet (WAN) byte counters, read every 5 s. Needs the router login.">i</span></div><div class="v" id="wanRate">log in to router</div></div>
+  </div>
+  <div class="hdr-actions" data-noterm>
+    <button type="button" id="btnHdrReboot" class="hdr-round" hidden data-tip="Reboot the router. Every device loses internet for about 2 minutes." aria-label="Reboot router">
+      <svg class="ring" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.5" pathLength="100"/></svg>
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>
+    </button>
   </div>
 </header>
 
 <div class="shell">
 <nav class="modnav" id="modnav" aria-label="Dashboard sections">
-  <a href="#overview" data-mod="overview"><span class="ni"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></span><span class="nl">Overview</span></a>
-  <a href="#connection" data-mod="connection"><span class="ni"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9M12 3c-2.5 2.6-3.8 5.6-3.8 9s1.3 6.4 3.8 9"/></svg></span><span class="nl">Connection</span><span class="nb" data-badge="connection" hidden></span></a>
-  <a href="#mobile" data-mod="mobile"><span class="ni"><svg viewBox="0 0 24 24"><path d="M5 20v-3M10 20v-7M15 20V9M20 20V4"/></svg></span><span class="nl">Mobile signal</span><span class="nb" data-badge="mobile" hidden></span></a>
-  <a href="#devices" data-mod="devices"><span class="ni"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span><span class="nl">Devices</span><span class="nb" data-badge="devices" hidden></span></a>
-  <a href="#reliability" data-mod="reliability"><span class="ni"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></span><span class="nl">Reliability</span><span class="nb" data-badge="reliability" hidden></span></a>
-  <a href="#insights" data-mod="insights"><span class="ni"><svg viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M8 15l3.5-4 3 2.5L20 7"/></svg></span><span class="nl">Insights</span></a>
-  <a href="#optimize" data-mod="optimize"><span class="ni"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg></span><span class="nl">Optimize</span><span class="nb" data-badge="optimize" hidden></span></a>
+  <a href="#overview" data-mod="overview"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></span><span class="nl">Overview</span></a>
+  <a href="#connection" data-mod="connection"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9M12 3c-2.5 2.6-3.8 5.6-3.8 9s1.3 6.4 3.8 9"/></svg></span><span class="nl">Connection</span><span class="nb" data-badge="connection" hidden></span></a>
+  <a href="#mobile" data-mod="mobile"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-3M10 20v-7M15 20V9M20 20V4"/></svg></span><span class="nl">Mobile signal</span><span class="nb" data-badge="mobile" hidden></span></a>
+  <a href="#devices" data-mod="devices"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span><span class="nl">Devices</span><span class="nb" data-badge="devices" hidden></span></a>
+  <a href="#reliability" data-mod="reliability"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></span><span class="nl">Reliability</span><span class="nb" data-badge="reliability" hidden></span></a>
+  <a href="#audit" data-mod="audit"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><path d="M8 5H6.5A1.5 1.5 0 0 0 5 6.5v13A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 17.5 5H16"/><path d="M8.5 13l2.2 2.2L15.5 10.5"/></svg></span><span class="nl">Audit</span></a>
+  <a href="#insights" data-mod="insights"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16"/><path d="M8 15l3.5-4 3 2.5L20 7"/></svg></span><span class="nl">Insights</span></a>
+  <a href="#optimize" data-mod="optimize"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg></span><span class="nl">Optimize</span><span class="nb" data-badge="optimize" hidden></span></a>
   <span class="sep"></span>
-  <a href="#help" data-mod="help"><span class="ni"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.6a2.6 2.6 0 1 1 3.6 2.4c-.7.3-1.1.9-1.1 1.6v.4M12 17.3v.2"/></svg></span><span class="nl">Help</span></a>
-  <a href="#settings" data-mod="settings"><span class="ni"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg></span><span class="nl">Settings</span><span class="nb" data-badge="settings" hidden></span></a>
+  <a href="#help" data-mod="help"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.6a2.6 2.6 0 1 1 3.6 2.4c-.7.3-1.1.9-1.1 1.6v.4M12 17.3v.2"/></svg></span><span class="nl">Help</span></a>
+  <a href="#settings" data-mod="settings"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg></span><span class="nl">Settings</span><span class="nb" data-badge="settings" hidden></span></a>
 </nav>
 
-<main>
+<main id="mainContent">
 <!-- ================= OVERVIEW ================= -->
 <div class="module" data-mod="overview" id="modOverview">
-  <div class="mod-head"><h2 class="mod-title">Overview</h2><span class="sub">Everything at a glance. Click a card to open its page.
+  <div class="mod-head"><h2 class="mod-title" tabindex="-1">Overview</h2><span class="sub">Everything at a glance. Click a card to open its page.
       New to this? <a href="#help">Help</a> explains the words and colours.</span>
     <span class="sub" id="ovMeta" style="margin-left:auto"></span></div>
   <div id="ovBanner" hidden></div>
-  <section class="card span-4 ov" data-go="connection"><h2>Internet <span class="right"><a class="go" href="#connection">Connection →</a></span></h2><div id="ovNet"><p class="sub">Loading…</p></div></section>
-  <section class="card span-4 ov" data-go="mobile"><h2>Mobile signal <span class="right"><a class="go" href="#mobile">Signal →</a></span></h2><div id="ovSig"><p class="sub">Loading…</p></div></section>
-  <section class="card span-4 ov" data-go="reliability"><h2>Uptime <span class="right"><a class="go" href="#reliability">Reliability →</a></span></h2><div id="ovUp"><p class="sub">Loading…</p></div></section>
-  <section class="card span-4 ov" data-go="insights"><h2>Data use <span class="right"><a class="go" href="#insights">Insights →</a></span></h2><div id="ovData"><p class="sub">Loading…</p></div></section>
-  <section class="card span-4 ov" data-go="devices"><h2>Devices <span class="right"><a class="go" href="#devices">Devices →</a></span></h2><div id="ovDev"><p class="sub">Loading…</p></div></section>
-  <section class="card span-4 ov" data-go="optimize"><h2>Optimize <span class="right"><a class="go" href="#optimize">Optimize →</a></span></h2><div id="ovOpt"><p class="sub">Loading…</p></div></section>
-  <section class="card span-12 ov" data-go="reliability"><h2>Recent alerts <span class="right"><a class="go" href="#reliability">All alerts →</a></span></h2><div id="ovAlerts"><p class="sub">Loading…</p></div></section>
+  <section class="card span-4 ov" data-go="connection" tabindex="0"><h2>Internet <span class="right"><a class="go" href="#connection">Connection →</a></span></h2><div id="ovNet"><div class="skel-wrap" aria-hidden="true"><div class="skel lg"></div><div class="skel md"></div><div class="skel sm"></div></div></div></section>
+  <section class="card span-4 ov" data-go="mobile" tabindex="0"><h2>Mobile signal <span class="right"><a class="go" href="#mobile">Signal →</a></span></h2><div id="ovSig"><div class="skel-wrap" aria-hidden="true"><div class="skel lg"></div><div class="skel md"></div><div class="skel sm"></div></div></div></section>
+  <section class="card span-4 ov" data-go="reliability" tabindex="0"><h2>Uptime <span class="right"><a class="go" href="#reliability">Reliability →</a></span></h2><div id="ovUp"><div class="skel-wrap" aria-hidden="true"><div class="skel lg"></div><div class="skel md"></div><div class="skel sm"></div></div></div></section>
+  <section class="card span-4 ov" data-go="insights" tabindex="0"><h2>Data use <span class="right"><a class="go" href="#insights">Insights →</a></span></h2><div id="ovData"><div class="skel-wrap" aria-hidden="true"><div class="skel lg"></div><div class="skel md"></div><div class="skel sm"></div></div></div></section>
+  <section class="card span-4 ov" data-go="devices" tabindex="0"><h2>Devices <span class="right"><a class="go" href="#devices">Devices →</a></span></h2><div id="ovDev"><div class="skel-wrap" aria-hidden="true"><div class="skel lg"></div><div class="skel md"></div><div class="skel sm"></div></div></div></section>
+  <section class="card span-4 ov" data-go="optimize" tabindex="0"><h2>Optimize <span class="right"><a class="go" href="#optimize">Optimize →</a></span></h2><div id="ovOpt"><div class="skel-wrap" aria-hidden="true"><div class="skel lg"></div><div class="skel md"></div><div class="skel sm"></div></div></div></section>
+  <section class="card span-12 ov" data-go="reliability" tabindex="0"><h2>Recent alerts <span class="right"><a class="go" href="#reliability">All alerts →</a></span></h2><div id="ovAlerts"><div class="skel-wrap" aria-hidden="true"><div class="skel md"></div><div class="skel sm"></div></div></div></section>
 </div>
 
 <!-- ================= CONNECTION ================= -->
@@ -528,20 +975,42 @@ table.xchecks tr.hit td { background: color-mix(in srgb, var(--warning) 12%, tra
 
 <!-- ================= DEVICES ================= -->
 <div class="module" data-mod="devices" hidden>
-  <div class="mod-head"><h2 class="mod-title">Devices</h2><span class="sub">Everything on your Wi-Fi and how much data each one uses. Click a row for details and its 24-hour chart.</span></div>
+  <div class="mod-head"><h2 class="mod-title" tabindex="-1">Devices</h2><span class="sub">Everything on your Wi-Fi, how much data each one uses, what it talks to, and control over its internet. Click a row for details, activity and controls.</span></div>
+  <section class="card span-12" id="ctlCard">
+    <h2>Control &amp; monitoring</h2>
+    <div id="ctlBody"><div class="skel-wrap" aria-hidden="true"><div class="skel md"></div><div class="skel sm"></div></div></div>
+  </section>
   <section class="card span-12">
     <h2>Devices on your Wi-Fi <span class="sub" id="devMeta" style="text-transform:none;letter-spacing:0"></span>
       <span class="right"><span class="legend"><span><i style="background:var(--down)"></i>Download</span><span><i style="background:var(--up)"></i>Upload</span></span>
-      <button id="btnScan">Scan now</button></span>
+      <button type="button" id="btnScan">Scan now</button></span>
     </h2>
-    <div style="overflow-x:auto">
+    <div class="dev-toolbar" data-noterm>
+      <div class="search-box">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="devSearch" type="search" placeholder="Search name, IP, MAC or maker…" aria-label="Filter devices">
+      </div>
+      <div class="filter-pills" id="devFilters" role="group" aria-label="Filter devices by status">
+        <button type="button" class="fpill" data-dfilter="all" aria-pressed="true">All <span class="cnt" data-fcnt="all"></span></button>
+        <button type="button" class="fpill" data-dfilter="online" aria-pressed="false">Online <span class="cnt" data-fcnt="online"></span></button>
+        <button type="button" class="fpill" data-dfilter="blocked" aria-pressed="false">Blocked <span class="cnt" data-fcnt="blocked"></span></button>
+        <button type="button" class="fpill" data-dfilter="flagged" aria-pressed="false">Flagged <span class="cnt" data-fcnt="flagged"></span></button>
+      </div>
+      <span class="dev-count" id="devCount"></span>
+    </div>
+    <div id="devSortStatus" class="visually-hidden" role="status"></div>
+    <div class="table-wrap" tabindex="0" role="region" aria-labelledby="devTblCap">
     <table id="devTbl">
+      <caption id="devTblCap" class="visually-hidden">Devices on your Wi-Fi</caption>
       <thead><tr>
-        <th>Device</th><th>Type <span class="xinfo" tabindex="0" data-tip="Guessed by rules, first match wins: the device's name, then an open port only some devices have, then its maker, then the kind of MAC address. Hover a type to see which rule matched.">i</span></th>
-        <th>IP / MAC</th><th class="num">Signal</th><th class="num">Connected</th>
-        <th class="num">Live ↓ / ↑ <span class="xinfo" tabindex="0" data-tip="Speed over the last few seconds, from the router: each device's internet connections in its connection table (or its Wi-Fi byte counters, where the router has them).">i</span></th>
-        <th class="sortable" data-sort="today">Today <span class="xinfo" tabindex="0" data-tip="Data since midnight. The router's connection table gives the bytes of every internet connection; NetCheck sums them per device every 5 s and caps the sum at what the internet link carried. Download/upload is split about 90/10.">i</span></th>
-        <th class="num sortable" data-sort="total">Tracked total <span class="xinfo" tabindex="0" data-tip="Everything NetCheck has counted for the device since it started watching it. Time NetCheck wasn't running isn't counted.">i</span></th>
+        <th scope="col" data-sort="name" data-type="text"><div class="th-sort-wrap"><button type="button" class="th-sort-btn" commandfor="devTbl" command="--sort"><span>Device</span><svg class="sort-ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></button></div></th>
+        <th scope="col">Type <span class="xinfo" tabindex="0" data-tip="Guessed by rules, first match wins: the device's name, then an open port only some devices have, then its maker, then the kind of MAC address. Hover a type to see which rule matched.">i</span></th>
+        <th scope="col">IP / MAC</th>
+        <th scope="col" class="num">Signal</th>
+        <th scope="col" class="num">Online for <span class="xinfo" tabindex="0" data-tip="How long the device has been on the network without a break: it counts as online while it has internet connections in the router's table or answers a scan, and as offline after 10 quiet minutes. Offline devices show when they were last seen.">i</span></th>
+        <th scope="col" class="num" data-sort="live" data-type="number"><div class="th-sort-wrap"><button type="button" class="th-sort-btn" commandfor="devTbl" command="--sort"><span>Live ↓ / ↑</span><svg class="sort-ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></button><span class="xinfo" tabindex="0" data-tip="Speed over the last few seconds, from the router: each device's internet connections in its connection table (or its Wi-Fi byte counters, where the router has them).">i</span></div></th>
+        <th scope="col" data-sort="today" data-type="number" aria-sort="descending"><div class="th-sort-wrap"><button type="button" class="th-sort-btn" commandfor="devTbl" command="--sort"><span>Today</span><svg class="sort-ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></button><span class="xinfo" tabindex="0" data-tip="Data since midnight. The router's connection table gives the bytes of every internet connection; NetCheck sums them per device every 5 s and caps the sum at what the internet link carried. Download/upload is split about 90/10.">i</span></div></th>
+        <th scope="col" class="num" data-sort="total" data-type="number"><div class="th-sort-wrap"><button type="button" class="th-sort-btn" commandfor="devTbl" command="--sort"><span>Tracked total</span><svg class="sort-ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></button><span class="xinfo" tabindex="0" data-tip="Everything NetCheck has counted for the device since it started watching it. Time NetCheck wasn't running isn't counted.">i</span></div></th>
       </tr></thead>
       <tbody></tbody>
     </table>
@@ -560,7 +1029,7 @@ table.xchecks tr.hit td { background: color-mix(in srgb, var(--warning) 12%, tra
     <div id="relNow"></div>
     <div class="tiles" id="relTiles"></div>
     <div class="ins-grid">
-      <div class="panel"><h3>Outage log, last 30 days</h3><div id="relInc"></div></div>
+      <div class="panel"><h3>Events &amp; outages, last 30 days</h3><div id="relInc"></div></div>
       <div class="panel"><h3>Speed test history</h3><div id="relSpeed"></div><div id="relAuto" style="margin-top:12px"></div></div>
       <div class="panel"><h3>Router responsiveness, last 24 h <span id="rhLegend"></span></h3><div class="chart" id="rhChart"></div>
         <p class="sub" id="rhMeta" style="margin:6px 0 0"></p></div>
@@ -569,30 +1038,53 @@ table.xchecks tr.hit td { background: color-mix(in srgb, var(--warning) 12%, tra
   </section>
 </div>
 
+<!-- ================= AUDIT ================= -->
+<div class="module" data-mod="audit" hidden>
+  <div class="mod-head"><h2 class="mod-title">Audit</h2><span class="sub">A weekly audit of the router and the internet link: KPIs checked against SLA and quality-of-service targets, scored and graded. Finished weeks are saved as they were.</span></div>
+  <section class="card span-12" id="audCard">
+    <h2>Weekly performance audit <span class="sub" id="audMeta" style="text-transform:none;letter-spacing:0"></span>
+      <span class="right"><select id="audWeek" aria-label="Week to audit"></select>
+        <a class="btnlink primary" id="audPdf" download>Download PDF</a>
+        <a class="btnlink" id="audOpen" target="_blank" rel="noopener">Open report</a>
+        <a class="btnlink" id="audCsv">Export CSV</a>
+        <button type="button" id="audTargetsBtn" aria-expanded="false" aria-controls="audTargets">Targets</button></span></h2>
+    <div id="audTargets" hidden></div>
+    <div id="audBody"><div class="skel-wrap" aria-hidden="true"><div class="skel lg"></div><div class="skel md"></div><div class="skel sm"></div></div></div>
+  </section>
+  <section class="card span-12"><h2>Week by week</h2><div id="audHist"></div></section>
+</div>
+
 <!-- ================= INSIGHTS ================= -->
 <div class="module" data-mod="insights" hidden>
   <div class="mod-head"><h2 class="mod-title">Insights</h2><span class="sub">Usage forecast, latency patterns and what the models have learned.</span></div>
   <section class="card span-12" id="insCard">
     <h2>Insights &amp; predictions <span class="sub" id="insMeta" style="text-transform:none;letter-spacing:0"></span>
-      <span class="right"><form id="planForm" class="plan"><label class="sub">Data plan <input id="planGb" type="number" min="0" step="1" placeholder="GB"> GB/month,
+      <span class="right"><form id="planForm" class="plan"><label class="sub">Data plan <input id="planGb" type="number" min="0" step="1" placeholder="e.g. 200"> GB/month,
         resets on day <input id="planDay" type="number" min="1" max="28" value="1"></label><button>Save</button></form>
-        <button id="btnIns">Retrain now</button></span></h2>
+        <button type="button" id="btnIns">Retrain now</button></span></h2>
     <div class="tiles" id="insTiles"></div>
+    <div class="jump-bar" id="insJump" role="navigation" aria-label="Jump to Insights section" data-noterm>
+      <button type="button" class="jump-pill" data-jump="#insForecast">Forecast</button>
+      <button type="button" class="jump-pill" data-jump="#insDrivers">Lag drivers</button>
+      <button type="button" class="jump-pill" data-jump="#insLatency">Latency &amp; speed</button>
+      <button type="button" class="jump-pill" data-jump="#insPatterns">Usage patterns</button>
+      <button type="button" class="jump-pill" data-jump="#insDevices">Devices &amp; models</button>
+    </div>
     <div class="ins-grid">
-      <div class="panel wide"><h3>Hourly internet usage: last 48 h and next 24 h <span class="sub" id="fcMeta"></span></h3><div class="chart" id="fcChart"></div></div>
+      <div class="panel wide" id="insForecast"><h3>Hourly internet usage: last 48 h and next 24 h <span class="sub" id="fcMeta"></span></h3><div class="chart" id="fcChart"></div></div>
       <div class="panel wide"><h3>Why this forecast? <span id="fcWhyTag"></span></h3><div id="fcWhy"></div></div>
-      <div class="panel wide"><h3>What's behind your lag <span id="drvTag"></span></h3><div id="drivers"></div></div>
-      <div class="panel"><h3>Latency, last 24 h <span id="latLegend"></span></h3><div class="chart" id="latChart"></div></div>
+      <div class="panel wide" id="insDrivers"><h3>What's behind your lag <span id="drvTag"></span></h3><div id="drivers"></div></div>
+      <div class="panel" id="insLatency"><h3>Latency, last 24 h <span id="latLegend"></span></h3><div class="chart" id="latChart"></div></div>
       <div class="panel"><h3>Network throughput, last 24 h <span id="tpLegend"></span></h3><div class="chart" id="tpChart"></div></div>
-      <div class="panel"><h3>When you use data (whole network, 7 days)</h3><div id="heatmap"></div></div>
+      <div class="panel" id="insPatterns"><h3>When you use data (whole network, 7 days)</h3><div id="heatmap"></div></div>
       <div class="panel"><h3>Best time to game or call <span class="sub" id="hourMeta"></span></h3><div class="chart" id="hourChart"></div></div>
       <div class="panel"><h3>How traffic slows your ping <span class="sub" id="scMeta"></span></h3><div class="chart" id="scatter"></div></div>
-      <div class="panel"><h3>Who uses the data <span class="seg"><button data-share="share24" class="on">24 h</button><button data-share="share7">7 days</button></span></h3>
+      <div class="panel"><h3>Who uses the data <span class="seg"><button type="button" data-share="share24" class="on">24 h</button><button type="button" data-share="share7">7 days</button></span></h3>
         <div id="share"></div></div>
       <div class="panel"><h3>Unusual activity (ML)</h3><div id="anoms"></div></div>
       <div class="panel"><h3>What makes latency unusual <span id="anDrvTag"></span></h3><div id="anDrivers"></div></div>
-      <div class="panel wide"><h3>Device behavior groups (clustering)</h3><div id="clusters" style="overflow-x:auto"></div></div>
-      <div class="panel wide"><h3>Models</h3><div id="models" style="overflow-x:auto"></div></div>
+      <div class="panel wide" id="insDevices"><h3>Device behavior groups (clustering)</h3><div id="clusters" class="table-wrap" tabindex="0"></div></div>
+      <div class="panel wide"><h3>Models</h3><div id="models" class="table-wrap" tabindex="0"></div></div>
     </div>
   </section>
 </div>
@@ -624,7 +1116,10 @@ table.xchecks tr.hit td { background: color-mix(in srgb, var(--warning) 12%, tra
   <div class="mod-head"><h2 class="mod-title">Settings</h2><span class="sub">How NetCheck runs, phone view and notifications.</span></div>
   <section class="card span-12" id="appCard">
     <h2>NetCheck app <span class="sub" id="appMeta" style="text-transform:none;letter-spacing:0"></span>
-      <span class="right"><button id="btnQuit">Quit NetCheck</button></span></h2>
+      <span class="right">
+        <button type="button" id="btnRestart" class="btn-icon"><svg class="ic ic-rot" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span>Restart NetCheck</span></button>
+        <button type="button" id="btnQuit" class="btn-icon danger"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9"/><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/></svg><span>Quit NetCheck</span></button>
+      </span></h2>
     <div class="ins-grid">
       <div class="panel"><h3>Start with Windows</h3><div id="appStart"><p class="sub">Checking…</p></div></div>
       <div class="panel"><h3>Phone view</h3><div id="appLan"><p class="sub">Checking…</p></div></div>
@@ -632,23 +1127,121 @@ table.xchecks tr.hit td { background: color-mix(in srgb, var(--warning) 12%, tra
   </section>
   <section class="card span-7" id="notifyCard">
     <h2>Windows notifications &amp; automatic recovery</h2>
-    <div id="relNotify"><p class="sub">Loading…</p></div>
+    <div id="relNotify"><div class="skel-wrap" aria-hidden="true"><div class="skel md"></div><div class="skel sm"></div></div></div>
   </section>
-  <section class="card span-5">
-    <h2>Other settings</h2>
-    <p class="sub" style="margin:0 0 10px">These live next to what they change:</p>
-    <ul class="links">
-      <li><a href="#connection">Router login</a><span class="sub">Connection page, Router card</span></li>
-      <li><a href="#insights">Data plan and billing day</a><span class="sub">Insights page, top of the card</span></li>
-      <li><a href="#reliability">Scheduled speed tests</a><span class="sub">Reliability page, under Speed test history</span></li>
-      <li><a href="#mobile">Saved router spots</a><span class="sub">Mobile signal page, Placement mode</span></li>
-      <li><a href="#devices">Device names</a><span class="sub">Devices page: click a device, then Rename</span></li>
-    </ul>
-  </section>
+  <div class="span-5" style="display:grid;gap:18px;align-content:start">
+    <section class="card" id="appearanceCard" data-noterm>
+      <h2>Appearance</h2>
+      <p class="sub" style="margin:0 0 10px">Follows your Windows theme by default, or pin light or dark mode on this browser.</p>
+      <div class="theme-seg" id="themeControl" role="group" aria-label="Color theme">
+        <button type="button" data-theme="system" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+          <span id="themeSysLbl">System</span>
+        </button>
+        <button type="button" data-theme="light" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+          <span>Light</span>
+        </button>
+        <button type="button" data-theme="dark" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+          <span>Dark</span>
+        </button>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Other settings</h2>
+      <p class="sub" style="margin:0 0 10px">These live next to what they change:</p>
+      <ul class="links">
+        <li><a href="#connection">Router login</a><span class="sub">Connection page, Router card</span></li>
+        <li><a href="#insights">Data plan and billing day</a><span class="sub">Insights page, top of the card</span></li>
+        <li><a href="#reliability">Scheduled speed tests</a><span class="sub">Reliability page, under Speed test history</span></li>
+        <li><a href="#mobile">Saved router spots</a><span class="sub">Mobile signal page, Placement mode</span></li>
+        <li><a href="#devices">Device names</a><span class="sub">Devices page: click a device, then Rename</span></li>
+      </ul>
+    </section>
+  </div>
 </div>
 </main>
 </div>
 <div class="tip" id="tip"></div>
+<dialog id="restartDialog" class="rst-dlg" closedby="any" aria-labelledby="rstTitle" data-noterm>
+  <div class="rst-card">
+    <div class="rst-top">
+      <div class="rst-badge" id="rstBadge" aria-hidden="true">
+        <svg class="ic-rot" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      </div>
+      <div class="rst-head">
+        <h1 id="rstTitle">Restart NetCheck?</h1>
+        <span class="sub" id="rstSub">Local server &amp; dashboard</span>
+      </div>
+      <button type="button" class="rst-close" id="rstCloseX" aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <div id="rstConfirm">
+      <p class="rst-copy">Saves all pending measurements, restarts the local NetCheck server, and refreshes this page automatically.</p>
+      <div class="rst-meta" style="margin-top:10px"><span class="dot good"></span><span>Takes about 3–5 seconds · your router and Wi-Fi stay connected</span></div>
+      <form method="dialog" class="rst-foot" style="margin-top:16px">
+        <button type="submit" value="cancel" autofocus>Cancel</button>
+        <button type="button" id="rstGo" class="primary btn-icon">
+          <svg class="ic ic-rot" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+          <span>Restart now</span>
+        </button>
+      </form>
+    </div>
+
+    <div id="rstProgress" hidden aria-live="polite">
+      <ol class="rst-steps">
+        <li class="rst-step" data-step="1"><span class="rst-ind"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5L6.5 11.5L12.5 4.5"/></svg></span><span>Saving data &amp; stopping server</span></li>
+        <li class="rst-step" data-step="2"><span class="rst-ind"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5L6.5 11.5L12.5 4.5"/></svg></span><span>Starting fresh NetCheck server</span></li>
+        <li class="rst-step" data-step="3"><span class="rst-ind"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5L6.5 11.5L12.5 4.5"/></svg></span><span>Reconnected — reloading dashboard</span></li>
+      </ol>
+      <div class="rst-bar" style="margin-top:14px"><i id="rstBarFill"></i></div>
+      <div class="rst-elapsed" style="margin-top:8px"><span id="rstStageNote">Flushing records…</span><span id="rstTimer">0.0 s</span></div>
+    </div>
+
+    <div id="rstError" hidden>
+      <div class="rst-errbox">
+        <b id="rstErrTitle">Server didn't come back yet</b>
+        <span class="sub" id="rstErrMsg"></span>
+      </div>
+      <p class="sub" style="margin:10px 0 0">If NetCheck stopped completely, launch <code>NetCheck.bat</code> and click Check again.</p>
+      <div class="rst-foot" style="margin-top:14px">
+        <button type="button" id="rstErrClose">Close</button>
+        <button type="button" id="rstRetry" class="primary">Check again</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="ncModal" class="rst-dlg" closedby="any" aria-labelledby="ncmTitle" data-noterm>
+  <div class="rst-card">
+    <div class="rst-top">
+      <div class="rst-badge" id="ncmBadge" aria-hidden="true"></div>
+      <div class="rst-head">
+        <h1 id="ncmTitle">Confirm</h1>
+        <span class="sub" id="ncmSub"></span>
+      </div>
+      <button type="button" class="rst-close" id="ncmCloseX" aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <p class="rst-copy" id="ncmBody"></p>
+    <div id="ncmInputWrap" hidden>
+      <label class="sub" for="ncmInput" id="ncmInputLabel" style="display:block;margin-bottom:5px"></label>
+      <input id="ncmInput" class="rst-input" type="text" autocomplete="off">
+    </div>
+    <div class="rst-foot">
+      <button type="button" id="ncmCancel">Cancel</button>
+      <button type="button" id="ncmOk" class="primary">OK</button>
+    </div>
+  </div>
+</dialog>
+
+<div id="ncToasts" class="nc-toasts" role="region" aria-label="Notifications" data-noterm></div>
+<p class="visually-hidden" data-noterm>Status announcements</p>
+<div id="ncLive" class="visually-hidden" aria-live="polite" aria-atomic="true" data-noterm></div>
 
 <script src="/static/nav.js"></script>
 <script src="/static/xai.js"></script>
@@ -675,15 +1268,17 @@ document.addEventListener("mousemove", e => {
   if (!t) { if (!tip.dataset.pinned) tip.style.display = "none"; return; }  // a tapped explanation stays (glossary.js)
   delete tip.dataset.pinned;
   tip.innerHTML = t.dataset.tip; tip.style.display = "block";
-  const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8);
-  tip.style.left = x + "px"; tip.style.top = (e.clientY + 14) + "px";
+  const x = Math.max(8, Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8));
+  const y = e.clientY + 14 + tip.offsetHeight > innerHeight - 8 ? Math.max(8, e.clientY - tip.offsetHeight - 10) : e.clientY + 14;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
 });
 // keyboard: focusing something with a tooltip (like the "i" markers) shows it under the element
 document.addEventListener("focusin", e => {
   const t = e.target.closest?.("[data-tip]"); if (!t) return;
   tip.innerHTML = t.dataset.tip; tip.style.display = "block";
   const r = t.getBoundingClientRect();
-  tip.style.left = Math.max(8, Math.min(r.left, innerWidth - tip.offsetWidth - 8)) + "px"; tip.style.top = (r.bottom + 6) + "px";
+  tip.style.left = Math.max(8, Math.min(r.left, innerWidth - tip.offsetWidth - 8)) + "px";
+  tip.style.top = (r.bottom + 6 + tip.offsetHeight > innerHeight - 8 ? Math.max(8, r.top - tip.offsetHeight - 6) : r.bottom + 6) + "px";
 });
 document.addEventListener("focusout", () => { if (!tip.dataset.pinned) tip.style.display = "none"; });
 
@@ -696,7 +1291,7 @@ function renderTest(t) {
   $("#vWhy").innerHTML = t.verdict.checks ? XAI.why("verdict", "Why this verdict?", XAI.checks(t.verdict.checks) +
     `<p class="sub" style="margin:8px 0 0">The verdict takes the worst of these checks. Highlighted rows are the ones that set it.</p>`) : "";
   const rows =[["Router (" + t.gateway.host + ")", t.gateway], ["Cloudflare 1.1.1.1", t.internet[0]], ["Google 8.8.8.8", t.internet[1]]];
-  $("#pingTbl tbody").innerHTML = rows.map(([n, p]) => `<tr><td><span class="dot ${p.received ? level(p.avg, p.loss_pct) : "critical"}" style="display:inline-block;margin-right:6px"></span>${esc(n)}</td>
+  $("#pingTbl tbody").innerHTML = rows.map(([n, p]) => `<tr><td class="nowrap"><span style="display:inline-flex;align-items:center;gap:7px"><span class="dot ${p.received ? level(p.avg, p.loss_pct) : "critical"}"></span><span>${esc(n)}</span></span></td>
     <td class="num">${p.avg ?? "–"} ms</td><td class="num">${p.jitter ?? "–"} ms</td><td class="num">${p.min ?? "–"} / ${p.max ?? "–"}</td>
     <td class="num">${p.loss_pct}%</td></tr>`).join("");
   $("#dnsTbl tbody").innerHTML = t.dns.map(d => `<tr><td>${esc(d.server)}</td><td class="num">${d.ok ? d.ms + " ms" : '<span class="err">failed</span>'}</td></tr>`).join("")
@@ -744,14 +1339,75 @@ function renderSpeed(s) {
 
 // ---------- live + router ----------
 let liveState = {};
+const rateHtml = (d, u) => `<span><span class="rate-d">↓</span>${esc(fmtRate(d))}</span><span><span class="rate-u">↑</span>${esc(fmtRate(u))}</span>`;
 async function refreshLive() {
-  try { liveState = await api("/api/live"); } catch { $("#hdrStatus").textContent = "NetCheck server not responding"; return; }
-  const L = liveState, pc = L.pc || {};
-  $("#pcRate").textContent = pc.down_bps != null ? `↓ ${fmtRate(pc.down_bps)}  ↑ ${fmtRate(pc.up_bps)}` : "measuring…";
-  $("#wanRate").textContent = L.router.logged_in ? (L.wan_rate.down_bps != null ? `↓ ${fmtRate(L.wan_rate.down_bps)}  ↑ ${fmtRate(L.wan_rate.up_bps)}` : "measuring…") : "log in to router";
-  $("#hdrStatus").textContent = `${L.adapter.alias || ""} · ${L.adapter.ip || "offline"}` + (L.scanning ? " · scanning…" : "");
+  try { liveState = await api("/api/live"); NC.setStatus("server", null); }
+  catch {
+    if (!NC.restarting) {
+      $("#hdrStatus").innerHTML = `<span class="dot critical"></span><span>Server not responding</span>`;
+      NC.setStatus("server", {level: "muted", text: "NetCheck not responding"});
+    }
+    return;
+  }
+  const L = liveState, pc = L.pc || {}, ok = !!L.adapter?.ip;
+  $("#pcRate").innerHTML = pc.down_bps != null ? rateHtml(pc.down_bps, pc.up_bps) : `<span class="sub">measuring…</span>`;
+  $("#wanRate").innerHTML = L.router.logged_in
+    ? (L.wan_rate.down_bps != null ? rateHtml(L.wan_rate.down_bps, L.wan_rate.up_bps) : `<span class="sub">measuring…</span>`)
+    : `<a href="#connection" style="font-size:12px;font-weight:500">Log in to router</a>`;
+  const stText = [L.adapter.alias, L.adapter.ip || "offline"].filter(Boolean).join(" · ") + (L.scanning ? " · scanning…" : "");
+  $("#hdrStatus").innerHTML = `<span class="dot ${ok ? "good" : "critical"}"></span><span>${esc(stText)}</span>`;
   renderRouter();
+  syncRebootBtn();
   NC.publish("live", L);
+}
+
+// ---------- router reboot: round button at the top right; a ring and a countdown chip while it restarts ----------
+let rebootUntil = +(sessionStorage.getItem("nc_reboot_until") || 0), rebootTimer = null;
+let rebootTotal = +(sessionStorage.getItem("nc_reboot_total") || 120);
+const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+function syncRebootBtn() {
+  const left = Math.ceil((rebootUntil - Date.now()) / 1000), busy = left > 0;
+  const chip = $("#hdrReboot");
+  chip.hidden = !busy;
+  if (busy) chip.innerHTML = `<span class="dot warning"></span><span>Router restarting · ${mmss(left)}</span>`;
+  NC.setStatus("reboot", busy ? {level: "warning", text: "Router restarting"} : null);
+  const b = $("#btnHdrReboot");
+  b.hidden = !busy && !liveState.router?.logged_in;
+  b.disabled = busy;
+  b.classList.toggle("is-rebooting", busy);
+  // the ring fills up over the expected restart time
+  b.querySelector(".ring circle").style.strokeDashoffset = busy ? String(100 * left / Math.max(1, rebootTotal)) : "100";
+  b.dataset.tip = busy ? `The router is restarting (about ${mmss(left)} left). Devices reconnect by themselves.`
+    : "Reboot the router. Every device loses internet for about 2 minutes.";
+  b.setAttribute("aria-label", busy ? `Router restarting, ${mmss(left)} left` : "Reboot router");
+  if (!busy && rebootTimer) {
+    clearInterval(rebootTimer); rebootTimer = null; sessionStorage.removeItem("nc_reboot_until");
+    NC.toast("The router should be back by now. Devices reconnect by themselves.", {tone: "info"});
+  }
+}
+if (rebootUntil > Date.now()) rebootTimer = setInterval(syncRebootBtn, 1000);  // a reload during the countdown
+$("#btnHdrReboot").onclick = () => rebootRouter();
+async function rebootRouter() {
+  const ok = await NC.confirm({
+    title: "Reboot the router now?",
+    sub: `Router · ${liveState.adapter?.gateway || ""}`,
+    body: "Every device on your Wi-Fi, this PC included, loses internet for about 2 minutes while the router restarts. Calls, downloads and games in progress will drop.",
+    okLabel: "Reboot router",
+    tone: "danger",
+  });
+  if (!ok) return;
+  $("#btnHdrReboot").disabled = true;
+  try {
+    const r = await api("/api/router/reboot", {method: "POST"});
+    rebootTotal = r.expect_s || 120;
+    rebootUntil = Date.now() + rebootTotal * 1000;
+    sessionStorage.setItem("nc_reboot_until", String(rebootUntil));
+    sessionStorage.setItem("nc_reboot_total", String(rebootTotal));
+    NC.toast(r.unconfirmed ? "The router stopped answering, so it's most likely restarting. Back in about 2 minutes."
+      : "Router is restarting. Back in about 2 minutes.", {tone: "info"});
+    clearInterval(rebootTimer); rebootTimer = setInterval(syncRebootBtn, 1000);
+  } catch (e) { NC.toast("The router didn't restart: " + e.message, {tone: "error"}); }
+  syncRebootBtn();
 }
 
 let routerFormShown = false, forceLoginForm = false;
@@ -777,7 +1433,7 @@ function renderRouter() {
         <label>Username<input name="username" value="admin" autocomplete="username"></label>
         <label class="full">Password<input name="password" type="password" autocomplete="current-password" required></label>
         <label class="full" style="display:flex;gap:6px;align-items:center;color:var(--text-2)"><input type="checkbox" name="remember" checked>
-          Remember on this PC (encrypted for your Windows account)</label>
+          ${liveState.creds_encrypted === false ? "Remember on this computer (in a file only your user can read)" : "Remember on this PC (encrypted for your Windows account)"}</label>
         <div class="full" style="display:flex;gap:10px;align-items:center"><button class="primary">Connect</button><span class="err" id="loginErr">${esc(R.error || "")}</span></div>
       </form>
       <p class="note">Same username/password you use on the router's web page (${esc(liveState.adapter?.gateway || "192.168.1.1")}). It's often printed on the router's label. It stays on this PC and is only sent to the router.</p>`;
@@ -799,8 +1455,11 @@ function renderRouter() {
     : `every ${P.ct_interval} s · last read failed (${ct.error === "timeout" ? "router didn't answer" : ct.error === "session" ? "session expired" : "error"})`;
   const sessText = R.state === "reconnecting" ? `expired, logging in again${R.retry_in_s ? ` in ${R.retry_in_s} s` : "…"}`
     : R.relogins ? `renewed automatically ${R.relogins}× (last ${ago(R.last_relogin)})` : "ok";
-  $("#routerBtns").innerHTML = `<button id="btnLogout">Log out</button>`;
-  $("#btnLogout").onclick = async () => { await api("/api/router/logout", {method: "POST"}); refreshLive(); refreshDevices(); };
+  $("#routerBtns").innerHTML = `<button type="button" id="btnLogout">Disconnect router</button>`;
+  $("#btnLogout").onclick = async () => {
+    try { await api("/api/router/logout", {method: "POST"}); NC.toast("Disconnected from router", {tone: "info"}); refreshLive(); refreshDevices(); }
+    catch (err) { NC.toast("Couldn't disconnect: " + err.message, {tone: "error"}); }
+  };
   const wu = liveState.wan_usage || {}, cov = liveState.coverage || {};
   const covPct = cov.wan > 2e6 ? Math.min(100, Math.round(100 * cov.attributed / cov.wan)) : null;
   $("#routerBody").innerHTML = `
@@ -825,7 +1484,8 @@ const ICONS = {"This PC": "💻", "Router": "📶", "Computer": "💻", "Compute
   "iPhone / iPad": "📱", "Phone / tablet": "📱", "Android device": "📱", "Apple device": "📱", "Smartwatch": "⌚", "TV / media": "📺",
   "TV / Chromecast": "📺", "Printer": "🖨", "Camera": "📷", "Smart-home / IoT": "💡", "Game console": "🎮", "Amazon device": "🔊",
   "Network gear": "🛜", "Linux / server": "🖥", "Phone / laptop (private MAC)": "📱"};
-let devData = null, sortKey = "today", openMac = null;
+const devCollator = new Intl.Collator(undefined, {numeric: true, sensitivity: "base"});
+let devData = null, sortKey = "today", sortDir = "descending", devFilter = "all", devQuery = "", openMac = null;
 
 function devName(d) {
   return d.custom_name || d.hostname || (d.type && d.type !== "Unknown" && !d.type.includes("private") ? d.type
@@ -833,41 +1493,95 @@ function devName(d) {
 }
 function sigText(dbm) { if (dbm == null) return "–"; const q = dbm >= -55 ? "excellent" : dbm >= -67 ? "good" : dbm >= -75 ? "fair" : "weak"; return `${dbm} dBm <span class="sub">${q}</span>`; }
 
+function devSortValue(d, key) {
+  const u = d.usage || {}, lv = d.live || {};
+  if (key === "name") return devName(d);
+  if (key === "live") return d.online ? (lv.down_bps || 0) + (lv.up_bps || 0) : -1;
+  if (key === "total") return (u.total_down || 0) + (u.total_up || 0);
+  return (u.today_down || 0) + (u.today_up || 0);
+}
+function compareDevs(a, b) {
+  const factor = sortDir === "ascending" ? 1 : -1;
+  if (sortKey === "name") return factor * devCollator.compare(devName(a), devName(b));
+  const diff = (devSortValue(a, sortKey) - devSortValue(b, sortKey)) * factor;
+  return (b.online - a.online) || diff || devCollator.compare(a.ip || "", b.ip || "");
+}
+function matchesFilter(d) {
+  if (devFilter === "online" && !d.online) return false;
+  if (devFilter === "blocked" && !d.control?.blocked_now) return false;
+  if (devFilter === "flagged" && !(d.flags || []).some(f => f.level === "warning")) return false;
+  if (devQuery) {
+    const hay = [devName(d), d.hostname, d.custom_name, d.type, d.ip, d.mac, d.vendor].filter(Boolean).join(" ").toLowerCase();
+    if (!hay.includes(devQuery)) return false;
+  }
+  return true;
+}
+
 function renderDevices() {
   const D = devData; if (!D) return;
-  const val = d => { const u = d.usage || {}; return sortKey === "total" ? (u.total_down||0) + (u.total_up||0) : (u.today_down||0) + (u.today_up||0); };
-  const devs = [...D.devices].sort((a, b) => (b.online - a.online) || (val(b) - val(a)) || (a.ip||"").localeCompare(b.ip||"", undefined, {numeric: true}));
-  const maxToday = Math.max(1, ...devs.map(d => (d.usage?.today_down||0) + (d.usage?.today_up||0)));
-  $("#devTbl tbody").innerHTML = devs.map(d => {
+  const all = D.devices || [];
+  const counts = {
+    all: all.length,
+    online: all.filter(d => d.online).length,
+    blocked: all.filter(d => d.control?.blocked_now).length,
+    flagged: all.filter(d => (d.flags || []).some(f => f.level === "warning")).length,
+  };
+  for (const [k, v] of Object.entries(counts)) {
+    const el = document.querySelector(`[data-fcnt="${k}"]`);
+    if (el) el.textContent = v;
+  }
+  const devs = all.filter(matchesFilter).sort(compareDevs);
+  const maxToday = Math.max(1, ...all.map(d => (d.usage?.today_down || 0) + (d.usage?.today_up || 0)));
+  const countEl = $("#devCount");
+  if (countEl) countEl.textContent = devs.length === all.length ? `${all.length} devices` : `Showing ${devs.length} of ${all.length}`;
+  $("#devTbl tbody").innerHTML = devs.length ? devs.map(d => {
     const u = d.usage || {}, w = d.wifi || {}, lv = d.live || {};
     const name = devName(d);
-    const tdD = u.today_down||0, tdU = u.today_up||0;
+    const tdD = u.today_down || 0, tdU = u.today_up || 0, tdTot = tdD + tdU;
+    const totAll = (u.total_down || 0) + (u.total_up || 0);
+    const liveTot = d.online && lv.down_bps != null ? (lv.down_bps || 0) + (lv.up_bps || 0) : -1;
     const tip = `<b>${esc(name)}</b> today<br>↓ ${fmtB(tdD)} download<br>↑ ${fmtB(tdU)} upload`;
-    const row = `<tr class="dev ${d.online ? "" : "offline"}" data-mac="${esc(d.mac)}">
-      <td><div class="name"><span class="ico">${ICONS[d.type] ?? "❔"}</span><div>${esc(name)}
-        ${d.is_self ? '<span class="tag">you</span>' : ""}${d.online ? "" : '<span class="tag">offline</span>'}
+    const isOpen = openMac === d.mac;
+    const row = `<tr class="dev ${d.online ? "" : "offline"} ${isOpen ? "is-open" : ""}" data-mac="${esc(d.mac)}" data-online="${d.online ? 1 : 0}" data-ip="${esc(d.ip || "")}">
+      <td data-value="${esc(name)}"><div class="name"><span class="ico" aria-hidden="true">${ICONS[d.type] ?? "❔"}</span><div>${esc(name)}
+        ${d.is_self ? '<span class="tag">you</span>' : ""}${d.online ? "" : '<span class="tag">offline</span>'}${window.DC ? DC.tags(d) : ""}
         <div class="sub">${esc(d.vendor || (d.random_mac ? "private (randomized) MAC" : "unknown maker"))}</div></div></div></td>
       <td ${d.type_why ? `data-tip="${esc(`<b>${esc(d.type)}</b><br>Because ${esc(d.type_why)}.`)}"` : ""}>${esc(d.type)}</td>
-      <td><div>${esc(d.ip || "–")}</div><div class="sub">${esc(d.mac)}</div></td>
+      <td class="nowrap"><div>${esc(d.ip || "–")}</div><div class="sub">${esc(d.mac)}</div></td>
       <td class="num sig">${sigText(w.signal)}${w.band ? `<div class="sub">${esc(w.band)}</div>` : ""}</td>
-      <td class="num">${w.connected_s != null ? fmtDur(w.connected_s) : "–"}</td>
-      <td class="num">${d.online && lv.down_bps != null ? `${fmtRate(lv.down_bps)}<div class="sub">↑ ${fmtRate(lv.up_bps)}</div>` : "–"}</td>
-      <td data-tip="${esc(tip)}"><div style="display:flex;align-items:center;gap:8px"><div class="bar" style="width:${Math.max(4, 100*(tdD+tdU)/maxToday)}%">
-          ${tdD ? `<span class="d" style="flex:${tdD}"></span>` : ""}${tdU ? `<span class="u" style="flex:${tdU}"></span>` : ""}</div>
-        <span class="num" style="white-space:nowrap">${u.today_down != null ? fmtB(tdD + tdU) : "–"}</span></div></td>
-      <td class="num">${u.total_down != null ? fmtB(u.total_down + u.total_up) : "–"}<div class="sub">${u.total_down != null ? `↓${fmtB(u.total_down)} ↑${fmtB(u.total_up)}` : ""}</div></td>
+      <td class="num nowrap">${window.DC ? DC.presence(d) : w.connected_s != null ? fmtDur(w.connected_s) : "–"}</td>
+      <td class="num" data-value="${liveTot}">${d.online && lv.down_bps != null ? `<span><span class="rate-d">↓</span>${esc(fmtRate(lv.down_bps))}</span><div class="sub"><span class="rate-u">↑</span>${esc(fmtRate(lv.up_bps))}</div>` : "–"}</td>
+      <td data-value="${tdTot}" data-tip="${esc(tip)}"><div class="dev-bar-cell">${NC.bar(tdD, tdU, maxToday)}
+        <span class="num">${u.today_down != null ? fmtB(tdTot) : "–"}</span></div></td>
+      <td class="num" data-value="${totAll}">${u.total_down != null ? fmtB(totAll) : "–"}<div class="sub">${u.total_down != null ? `↓${fmtB(u.total_down)} ↑${fmtB(u.total_up)}` : ""}</div></td>
     </tr>`;
-    return row + (openMac === d.mac ? detailRow(d, name) : "");
-  }).join("");
+    return row + (isOpen ? detailRow(d, name) : "");
+  }).join("") : `<tr><td colspan="8"><p class="sub empty" style="margin:18px 0">No devices match this filter.</p></td></tr>`;
   document.querySelectorAll("tr.dev").forEach(tr => tr.onclick = () => { openMac = openMac === tr.dataset.mac ? null : tr.dataset.mac; renderDevices(); if (openMac) loadDevChart(openMac); });
   document.querySelectorAll(".rename").forEach(b => b.onclick = async e => {
-    e.stopPropagation(); const n = prompt("Name for this device (empty = automatic):", b.dataset.name);
-    if (n === null) return; await api(`/api/devices/${encodeURIComponent(b.dataset.mac)}/name`, {method: "POST", body: JSON.stringify({name: n})}); refreshDevices();
+    e.stopPropagation();
+    const n = await NC.prompt({
+      title: "Rename device",
+      sub: b.dataset.mac,
+      body: "Leave blank to restore the automatic name.",
+      label: "Display name",
+      value: b.dataset.name,
+      placeholder: "e.g. Living room TV",
+      okLabel: "Save name",
+    });
+    if (n === null) return;
+    try {
+      await api(`/api/devices/${encodeURIComponent(b.dataset.mac)}/name`, {method: "POST", body: JSON.stringify({name: n})});
+      NC.toast(n.trim() ? `Renamed to “${n.trim()}”` : "Restored automatic device name");
+      refreshDevices();
+    } catch (err) {
+      NC.toast("Couldn't rename device: " + err.message, {tone: "error"});
+    }
   });
-  const hasWifi = D.devices.some(d => d.wifi);  // per-station radio info only exists on some routers
-  document.querySelectorAll("#devTbl tr").forEach(tr => [3, 4].forEach(i => { if (tr.children[i] && tr.children.length === 8) tr.children[i].style.display = hasWifi ? "" : "none"; }));
-  const on = D.devices.filter(d => d.online).length;
-  $("#devMeta").textContent = `${on} online · ${D.devices.length - on} offline · ${D.subnet || ""} · scanned ${ago(D.scan_at)}`;
+  const hasWifi = all.some(d => d.wifi);  // per-station radio info only exists on some routers
+  document.querySelectorAll("#devTbl tr").forEach(tr => { if (tr.children[3] && tr.children.length === 8) tr.children[3].style.display = hasWifi ? "" : "none"; });
+  if (window.DC) DC.after();
+  $("#devMeta").textContent = `${counts.online} online · ${all.length - counts.online} offline · ${D.subnet || ""} · scanned ${ago(D.scan_at)}`;
   $("#devNote").innerHTML = !D.router_logged_in
     ? "<b>Data consumption needs the router login</b> (<a href=\"#connection\">Connection</a> page, Router card). Without it NetCheck can only find devices and identify them; a PC can't see other devices' traffic on Wi-Fi."
     : D.byte_counters ? "Usage comes from the router's per-device Wi-Fi byte counters, checked every 5 s. “Tracked total” counts from when NetCheck started watching; keep it running to build history."
@@ -884,9 +1598,10 @@ function detailRow(d, name) {
     ["Packets", w.down_packets != null ? `↓ ${w.down_packets} · ↑ ${w.up_packets}` : null],
     ["Active internet connections", d.live?.active_conns], ["Network", w.ssid ? `${w.ssid} (${w.iface})` : null],
     ["Usage source", d.live?.source], ["First seen", d.first_seen ? new Date(d.first_seen*1000).toLocaleString() : null], ["Found by", (d.via||[]).join(", ")]];
-  return `<tr class="details"><td colspan="8"><div class="grid2"><div><div class="kv">${kv(items)}</div>${devExplain(d)}</div>
-    <div><h3 style="display:flex">Last 24 h <button class="rename" style="margin-left:auto" data-mac="${esc(d.mac)}" data-name="${esc(d.custom_name || "")}">Rename</button></h3>
-    <div class="chart" id="devChart"></div></div></div></td></tr>`;
+  const inner = `<div class="grid2"><div><div class="kv">${kv(items)}</div>${devExplain(d)}</div>
+    <div><h3 style="display:flex;align-items:center">Last 24 h <button type="button" class="rename btn-xs" style="margin-left:auto" data-mac="${esc(d.mac)}" data-name="${esc(d.custom_name || "")}">Rename</button></h3>
+    <div class="chart" id="devChart"></div></div></div>`;
+  return window.DC ? DC.detail(d, name, inner) : `<tr class="details"><td colspan="8"><div class="dc-drawer">${inner}</div></td></tr>`;
 }
 
 // what the device models (Insights) say about this device, and why
@@ -895,7 +1610,7 @@ function devExplain(d) {
   const I = NC.data.insights?.devices; if (!I) return "";
   const cl = (I.clusters || []).find(c => c.mac === d.mac), an = (I.anomalies || []).filter(a => a.mac === d.mac);
   let h = "";
-  if (cl?.why) h += `<h3 style="margin-top:14px">Behavior group</h3><span class="tag" data-tip="Named so because ${esc(cl.label_why)}">${esc(cl.label)}</span>
+  if (cl?.why) h += `<h3 style="margin-top:14px">Behavior group</h3><span class="tag" data-tip="${esc(`Named so because ${esc(cl.label_why)}`)}">${esc(cl.label)}</span>
     <div class="xline">Why: ${cl.why.map(w => `${w.dir} ${esc(w.f.toLowerCase())} (${(CL_FMT[w.f] || XAI.pct)(w.value)})`).join(" · ") || "close to the group's centre on every feature"}.
       Next closest: ${cl.alt === cl.label ? `another “${esc(cl.alt)}” group` : esc(cl.alt)}. <a href="#insights">Groups on Insights</a></div>`;
   for (const a of an.filter(a => a.n_base != null)) h += `<h3 style="margin-top:14px">Unusual usage</h3><div class="xline"><b>${fmtB(a.bytes)}</b> on ${esc(a.t)}, against a typical ${fmtB(a.typical)}
@@ -907,14 +1622,53 @@ async function loadDevChart(mac) { const h = await api(`/api/history?mac=${encod
 
 async function refreshDevices() {
   try { devData = await api("/api/devices"); } catch { return; }
+  if (window.DC && DC.busy()) return NC.publish("devices", devData);  // you're typing in a device's control form
   renderDevices(); if (openMac) loadDevChart(openMac);
   NC.publish("devices", devData);
 }
+// Sortable table via native invoker commands (`command="--sort"`) + in-place row reordering (`moveBefore` fallback)
+const devTbl = $("#devTbl");
+function sortDevicesBy(btn) {
+  const th = btn?.closest("th"); if (!th) return;
+  const key = th.dataset.sort, type = th.dataset.type || "number";
+  const cur = th.getAttribute("aria-sort");
+  const nextDir = cur ? (cur === "ascending" ? "descending" : "ascending") : (type === "text" ? "ascending" : "descending");
+  sortKey = key; sortDir = nextDir;
+  for (const cell of devTbl.tHead.rows[0].cells) cell.removeAttribute("aria-sort");
+  th.setAttribute("aria-sort", nextDir);
+  const tbody = devTbl.tBodies[0], idx = th.cellIndex, factor = nextDir === "ascending" ? 1 : -1;
+  const pairs = [];
+  for (const tr of [...tbody.querySelectorAll("tr.dev")]) {
+    const det = tr.nextElementSibling?.classList.contains("details") ? tr.nextElementSibling : null;
+    pairs.push({tr, det});
+  }
+  const rawVal = tr => tr.cells[idx]?.dataset.value ?? tr.cells[idx]?.textContent.trim() ?? "";
+  pairs.sort((a, b) => {
+    if (type === "text") return factor * devCollator.compare(rawVal(a.tr), rawVal(b.tr));
+    const onDiff = Number(b.tr.dataset.online || 0) - Number(a.tr.dataset.online || 0);
+    return onDiff || factor * (Number(rawVal(a.tr)) - Number(rawVal(b.tr))) || devCollator.compare(a.tr.dataset.ip || "", b.tr.dataset.ip || "");
+  });
+  const move = node => typeof tbody.moveBefore === "function" ? tbody.moveBefore(node, null) : tbody.appendChild(node);
+  for (const p of pairs) { move(p.tr); if (p.det) move(p.det); }
+  const status = $("#devSortStatus");
+  if (status) status.textContent = `Sorted by ${btn.textContent.trim()}, ${nextDir}, ${pairs.length} rows`;
+}
+devTbl.addEventListener("command", e => { if (e.command === "--sort") sortDevicesBy(e.source); });
+if (!("commandForElement" in HTMLButtonElement.prototype)) {
+  for (const btn of devTbl.tHead.querySelectorAll('button[command="--sort"]')) btn.addEventListener("click", () => sortDevicesBy(btn));
+}
+$("#devSearch").addEventListener("input", e => { devQuery = e.target.value.trim().toLowerCase(); renderDevices(); });
+document.querySelectorAll("[data-dfilter]").forEach(b => b.onclick = () => {
+  devFilter = b.dataset.dfilter;
+  document.querySelectorAll("[data-dfilter]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  renderDevices();
+});
 // the open device's chart was drawn at a fallback width while its page was hidden
 addEventListener("nc:show", e => { if (e.detail === "devices" && openMac) loadDevChart(openMac); });
-document.querySelectorAll("th.sortable").forEach(th => th.onclick = () => { sortKey = th.dataset.sort; renderDevices(); });
 $("#btnScan").onclick = async () => { const b = $("#btnScan"); b.disabled = true; b.classList.add("spin");
-  try { await api("/api/scan", {method: "POST"}); await refreshDevices(); } finally { b.disabled = false; b.classList.remove("spin"); } };
+  try { await api("/api/scan", {method: "POST"}); await refreshDevices(); NC.toast("Network scan finished"); }
+  catch (err) { NC.toast("Scan failed: " + err.message, {tone: "error"}); }
+  finally { b.disabled = false; b.classList.remove("spin"); } };
 
 // ---------- 24h chart: hourly bars, download & upload side by side ----------
 function drawChart(el, rows) {
@@ -968,8 +1722,26 @@ function renderOpt() {
 }
 async function optAction(btn, id, isUndo) {
   const f = optData.findings.find(x => (x.action?.id || x.id) === id || x.undo_id === id) || {};
-  if (!isUndo && id === "reboot" && !confirm("Restart the router now? Every device loses internet for about 2 minutes.")) return;
-  if (!isUndo && id === "loadtest" && !confirm("The load test downloads ~30 MB and uploads ~8 MB of your mobile data. Run it?")) return;
+  if (!isUndo && id === "reboot") {
+    const ok = await NC.confirm({
+      title: "Restart the router now?",
+      sub: "Optimize · Router",
+      body: "Every device on your Wi-Fi will lose internet for about 2 minutes while the router reboots.",
+      okLabel: "Restart router",
+      tone: "danger",
+    });
+    if (!ok) return;
+  }
+  if (!isUndo && id === "loadtest") {
+    const ok = await NC.confirm({
+      title: "Run latency-under-load test?",
+      sub: "Uses mobile data",
+      body: "Downloads about 30 MB and uploads about 8 MB over your mobile connection to measure bufferbloat.",
+      okLabel: "Run load test",
+      tone: "warning",
+    });
+    if (!ok) return;
+  }
   btn.disabled = true; btn.classList.add("spin");
   optMsg[f.id] = {ok: true, text: f.action?.admin || isUndo ? "Approve the Windows admin prompt…" : "Working…"}; 
   try {
@@ -1002,9 +1774,12 @@ $("#btnOpt").onclick = () => { optMsg = {}; runOpt(); };
   setInterval(refreshDevices, 5000);
 })();
 </script>
+<script src="/static/devctl.js"></script>
 <script src="/static/insights.js"></script>
 <script src="/static/reliability.js"></script>
+<script src="/static/audit.js"></script>
 <script src="/static/mobile.js"></script>
+<script src="/static/qr.js"></script>
 <script src="/static/app.js"></script>
 <script src="/static/overview.js"></script>
 <script src="/static/analyst.js"></script>

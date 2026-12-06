@@ -28,8 +28,8 @@ let M = [];  // built once glossary.json has loaded
 
 const tipFor = (e, word) => `<b>${esc(word)}</b>${e.full && e.full.toLowerCase() !== word.toLowerCase() ? ` · ${esc(e.full)}` : ""}<br>${esc(e.plain)}` +
   (e.good ? `<br><span style="opacity:.8">Good: ${esc(e.good)}</span>` : "");
-// not inside: form controls, links and buttons (a tap must still work), code, other tooltips, things that explain themselves
-const SKIP = "script,style,svg,input,textarea,select,option,button,a,label,code,abbr,h1,.tip,.xinfo,.xtag,.nb,.modnav,.mod-title,[data-tip],[data-noterm]";
+// not inside: form controls, links and buttons (a tap must still work), headings, live metrics, code, other tooltips
+const SKIP = "script,style,svg,input,textarea,select,option,button,a,label,code,abbr,h1,h2,h3,.tip,.xinfo,.xtag,.nb,.modnav,.mod-title,.mod-head,.livebar,.hdr-status,.big,.num,.jump-bar,[data-tip],[data-noterm]";
 const SCOPE = ".acard,.why-body,.panel,.tile,.banner,.card,header,section";  // .acard: each analyst answer
 
 function annotate(root) {
@@ -123,10 +123,11 @@ document.addEventListener("click", e => {
   if (tip?.dataset.pinned) { delete tip.dataset.pinned; tip.style.display = "none"; }
 }, true);
 const css = document.createElement("style");
-css.textContent = `abbr.term { text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: help; border-radius: 2px; }
+css.textContent = `abbr.term { text-decoration: underline dotted; text-decoration-color: color-mix(in srgb, var(--muted) 65%, transparent); text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: help; border-radius: 2px; }
+abbr.term:hover { text-decoration-color: var(--accent); }
 abbr.term:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
-  padding: 6px 9px; font-size: 12px; line-height: 1.45; box-shadow: 0 4px 14px rgba(0,0,0,.15); display: none; z-index: 40;
+.tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--text); border: 1px solid var(--line-2, var(--line)); border-radius: 8px;
+  padding: 7px 10px; font-size: 12px; line-height: 1.45; box-shadow: 0 8px 24px rgba(0,0,0,.22); display: none; z-index: 40;
   white-space: normal; max-width: min(340px, calc(100vw - 16px)); }`;
 document.head.appendChild(css);
 

@@ -5,6 +5,7 @@ Windows changes that need admin rights go through one UAC prompt, which the user
 """
 import json
 import re
+import shutil
 import statistics
 import subprocess
 import tempfile
@@ -19,9 +20,10 @@ from .conn import ping_stats
 from .dnsmini import timed_query
 from .identify import DATA_DIR
 from .radio import summary
-from .scanner import NO_WINDOW, local_network, powershell_json, run
+from .scanner import IS_WIN, NO_WINDOW, local_network, ping_cmd, ping_times, powershell_json, run
 
 _pool = ThreadPoolExecutor(max_workers=10)
+_dns_pool = ThreadPoolExecutor(max_workers=6)  # separate from _pool so check_dns never starves/deadlocks analyze()
 _STATE_FILE = DATA_DIR / "optimizations.json"
 _lock = threading.Lock()
 
@@ -132,7 +134,7 @@ def check_dns(router_wan_dns: list | None) -> dict:
         return {"median": round(statistics.median(times), 1) if times else None,
                 "fail_pct": round(100 * fails / (2 * len(DNS_DOMAINS)))}
 
-    results = dict(zip(servers, _pool.map(bench, servers.values())))
+    results = dict(zip(servers, _dns_pool.map(bench, servers.values())))
     rows = [f"{name}: {r['median']} ms median" + (f", {r['fail_pct']}% failed" if r["fail_pct"] else "")
             if r["median"] else f"{name}: no answer" for name, r in results.items()]
     ok = {n: r for n, r in results.items() if r["median"] and r["fail_pct"] <= 5}
@@ -195,7 +197,7 @@ def check_tcp() -> dict:
 def check_wifi_adapter() -> dict:
     net = local_network()
     alias = net.get("alias") or "Wi-Fi"
-    props = powershell_json(f"Get-NetAdapterAdvancedProperty -Name '{alias}' | Select-Object RegistryKeyword,DisplayValue") or []
+    props = powershell_json(f"Get-NetAdapterAdvancedProperty -Name {_ps_str(alias)} | Select-Object RegistryKeyword,DisplayValue") or []
     if isinstance(props, dict):
         props = [props]
     p = {x["RegistryKeyword"]: x["DisplayValue"] for x in props}
@@ -421,8 +423,10 @@ def check_wifi_channels(router, state) -> dict:
         own = {x for x in (hp.get("ssid24G"), hp.get("ssid5G")) if x}
     except Exception:
         pass
-    if not own and wifiscan.connected().get("ssid"):
-        own = {wifiscan.connected()["ssid"]}
+    if not own:
+        ssid = wifiscan.connected().get("ssid")
+        if ssid:
+            own = {ssid}
     adv = wifiscan.advise(sc["networks"], own)
     b24, b5 = adv["bands"]["2.4 GHz"], adv["bands"]["5 GHz"]
     if b24["current"]:
@@ -485,6 +489,9 @@ def check_nat(state) -> dict:
     return finding("nat", title, "info", "You're behind carrier NAT: incoming connections and port forwarding can't work.", details)
 
 
+WINDOWS_ONLY = ("metered", "mtu", "tcp", "wifi", "apps", "downloads", "upload_cap", "channels")
+
+
 def analyze(router, tracker, state) -> dict:
     t0 = time.time()
     wan_dns = (state.get("router_wan") or {}).get("dns")
@@ -503,13 +510,24 @@ def analyze(router, tracker, state) -> dict:
         "upload_cap": lambda: check_upload_cap(state.get("opt_ctx") or {}, state.get("loadtest_finding")),
         "channels": lambda: check_wifi_channels(router, state), "nat": lambda: check_nat(state),
     }
-    futs = {k: _pool.submit(f) for k, f in jobs.items()}
     out = []
+    if not IS_WIN:  # these read or change Windows settings (netsh, PowerShell, Delivery Optimization, QoS policies)
+        for k in WINDOWS_ONLY:
+            jobs.pop(k, None)
+        out.append(finding("windows_only", "PC tweaks are Windows-only", "info",
+                           "On Linux, Optimize checks the mobile link, latency under load, DNS, the router, data hogs and "
+                           "carrier NAT. The PC-side checks and one-click fixes (metered connection, MTU, TCP tuning, "
+                           "Wi-Fi adapter, Windows Update and upload caps, Wi-Fi channel scan) use Windows tools.", []))
+    futs = {k: _pool.submit(f) for k, f in jobs.items()}
     for k, f in futs.items():
         try:
             out.append(f.result(timeout=90))
         except Exception as e:
             out.append(finding(k, k, "info", f"Check failed: {type(e).__name__}: {e}"))
+    if not IS_WIN:  # fixes that need the Windows admin prompt (e.g. switching this PC's DNS) can't run here
+        for f in out:
+            if (f.get("action") or {}).get("admin"):
+                f["action"] = None
     applied = _applied()
     for f in out:
         f["applied"] = applied.get(f["action"]["id"] if f.get("action") else f["id"])
@@ -533,9 +551,8 @@ def _ping_during(host: str, seconds: float, load_fn) -> list[float]:
     time.sleep(1.0)  # let the load ramp up
     end = time.time() + seconds
     while time.time() < end:
-        out = run(["ping", "-n", "1", "-w", "2000", host], timeout=4)
-        m = re.search(r"[=<]\s*(\d+)\s*ms.*ttl=", out, re.I)
-        times.append(float(m.group(1)) if m else 2000.0)
+        t = ping_times(run(ping_cmd(host, 1, 2000), timeout=4))
+        times.append(t[0] if t else 2000.0)
         time.sleep(0.25)
     stop.set()
     th.join(15)
@@ -608,22 +625,28 @@ def load_test() -> dict:
 # ======================= apply / undo =======================
 def _elevated(script: str, timeout: float = 90) -> dict:
     """Run a PowerShell script elevated (Windows shows the UAC prompt to the user). Returns {ok, output}."""
-    tmp = Path(tempfile.mkdtemp(prefix="netcheck_"))
-    out = tmp / "out.txt"
-    ps1 = tmp / "run.ps1"
-    ps1.write_text("$ErrorActionPreference='Stop'\ntry {\n" + script +
-                   f"\n'OK' | Out-File -Encoding utf8 '{out}'\n}} catch {{ ('ERR ' + $_.Exception.Message) | Out-File -Encoding utf8 '{out}' }}\n",
-                   "utf-8-sig")
-    launcher = (f"Start-Process powershell -Verb RunAs -WindowStyle Hidden -Wait "
-                f"-ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','\"{ps1}\"'")
-    p = subprocess.run(["powershell", "-NoProfile", "-Command", launcher], capture_output=True, timeout=timeout,
-                       creationflags=NO_WINDOW)
-    if p.returncode != 0 or not out.exists():
-        err = p.stderr.decode("utf-8", "replace")
-        return {"ok": False, "output": "Cancelled at the Windows admin prompt" if "canceled" in err.lower()
-                or "cancelled" in err.lower() else (err.strip()[:300] or "Didn't run")}
-    res = out.read_text("utf-8-sig").strip()
-    return {"ok": res.startswith("OK"), "output": res}
+    if not IS_WIN:
+        return {"ok": False, "output": "This change uses Windows tools, so it isn't available on Linux."}
+    tmp =Path(tempfile.mkdtemp(prefix="netcheck_"))
+    try:
+        out = tmp / "out.txt"
+        ps1 = tmp / "run.ps1"
+        ps1.write_text(f"$ErrorActionPreference='Stop'\n$ncOut = {_ps_str(out)}\ntry {{\n" + script +
+                       "\n'OK' | Out-File -Encoding utf8 -LiteralPath $ncOut\n} catch { ('ERR ' + $_.Exception.Message) | Out-File -Encoding utf8 -LiteralPath $ncOut }\n",
+                       "utf-8-sig")
+        launcher = (f"$p = {_ps_str(ps1)}; "
+                    "Start-Process powershell -Verb RunAs -WindowStyle Hidden -Wait "
+                    "-ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',('\"' + $p + '\"')")
+        p = subprocess.run(["powershell", "-NoProfile", "-Command", launcher], capture_output=True, timeout=timeout,
+                           creationflags=NO_WINDOW)
+        if p.returncode != 0 or not out.exists():
+            err = p.stderr.decode("utf-8", "replace")
+            return {"ok": False, "output": "Cancelled at the Windows admin prompt" if "canceled" in err.lower()
+                    or "cancelled" in err.lower() else (err.strip()[:300] or "Didn't run")}
+        res = out.read_text("utf-8-sig").strip()
+        return {"ok": res.startswith("OK"), "output": res}
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def _ps_str(s: str) -> str:
@@ -697,7 +720,8 @@ def undo(action_id: str) -> dict:
             return {"ok": False, "output": "Nothing to undo"}
         u = a["undo"]
         if action_id == "metered":
-            r = _elevated(f"netsh wlan set profileparameter name={_ps_str(u['profile'])} cost={u['previous']} | Out-Null")
+            cost = u.get("previous") if u.get("previous") in ("Unrestricted", "Fixed", "Variable") else "Unrestricted"
+            r = _elevated(f"netsh wlan set profileparameter name={_ps_str(u['profile'])} cost={_ps_str(cost)} | Out-Null")
         elif action_id == "dns":
             if u["dhcp"] or not u["previous"]:
                 r = _elevated(f"Set-DnsClientServerAddress -InterfaceAlias {_ps_str(u['alias'])} -ResetServerAddresses; Clear-DnsClientCache")
@@ -707,7 +731,10 @@ def undo(action_id: str) -> dict:
         elif action_id == "mtu":
             r = _elevated(f"netsh interface ipv4 set subinterface {_ps_str(u['alias'])} mtu={int(u['previous'])} store=persistent | Out-Null")
         elif action_id == "tcp":
-            r = _elevated(f"netsh int tcp set global autotuninglevel={u['previous']} | Out-Null")
+            lvl = str(u.get("previous") or "normal").lower()
+            if lvl not in ("disabled", "highlyrestricted", "restricted", "normal", "experimental"):
+                lvl = "normal"
+            r = _elevated(f"netsh int tcp set global autotuninglevel={_ps_str(lvl)} | Out-Null")
         elif action_id == "wifi":
             cmds = "; ".join(f"Set-NetAdapterAdvancedProperty -Name {_ps_str(u['alias'])} -RegistryKeyword {_ps_str(k)} "
                              f"-DisplayValue {_ps_str(v)} -NoRestart" for k, v in u["previous"].items())

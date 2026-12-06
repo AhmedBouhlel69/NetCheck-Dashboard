@@ -13,8 +13,8 @@ import time
 
 import requests
 
-from .scanner import local_network, run
-from .usage import DB
+from .scanner import local_network, ping_cmd, ping_times, run
+from .usage import DB, open_db
 
 SAMPLE_EVERY_S = 30
 OUTAGE_SAMPLE_S = 10
@@ -27,8 +27,8 @@ KIND_LABEL = {"down": "Internet down (router fine, mobile network not answering)
 
 
 class History:
-    def __init__(self):
-        self.db = sqlite3.connect(DB, check_same_thread=False)
+    def __init__(self, path=DB):
+        self.db = open_db(path)
         self.lock = threading.Lock()
         with self.lock:
             self.db.executescript("""
@@ -44,6 +44,8 @@ class History:
             CREATE TABLE IF NOT EXISTS radio (ts REAL PRIMARY KEY, endc INTEGER, mode TEXT, lte_rsrp REAL, lte_rsrq REAL,
                 lte_sinr REAL, lte_pci INTEGER, lte_earfcn INTEGER, cell TEXT, nr_rsrp REAL, nr_rsrq REAL, nr_sinr REAL,
                 nr_pci INTEGER, nr_arfcn INTEGER, cqi INTEGER);
+            CREATE INDEX IF NOT EXISTS idx_incidents_start ON incidents(start);
+            CREATE INDEX IF NOT EXISTS idx_incidents_end ON incidents(end);
             """)
             # an incident still open when NetCheck stopped ends at the last sample taken before the stop
             for iid, start in self.db.execute("SELECT id, start FROM incidents WHERE end IS NULL").fetchall():
@@ -107,7 +109,7 @@ class History:
             except Exception as e:
                 print("notify error:", e)
 
-    def incidents(self, since: float) -> list[dict]:
+    def incidents(self, since: float, include_radio: bool = True) -> list[dict]:
         with self.lock:
             rows = self.db.execute("SELECT id, start, end, kind, worst_rtt, max_loss, samples FROM incidents "
                                    "WHERE COALESCE(end, ?) >= ? ORDER BY start DESC", (time.time(), since)).fetchall()
@@ -116,7 +118,8 @@ class History:
             o["label"] = KIND_LABEL.get(o["kind"], o["kind"])
             o["ongoing"] = o["end"] is None
             o["duration_s"] = (o["end"] or time.time()) - o["start"]
-            o["radio"] = self.radio_near(o["start"])
+            if include_radio:
+                o["radio"] = self.radio_near(o["start"])
         return out
 
     def uptime(self) -> dict:
@@ -124,7 +127,7 @@ class History:
         now = time.time()
         with self.lock:
             ts = [r[0] for r in self.db.execute("SELECT ts FROM quality WHERE ts >= ? ORDER BY ts", (now - 30 * 86400,))]
-        incs = self.incidents(now - 30 * 86400)
+        incs = self.incidents(now - 30 * 86400, include_radio=False)
         out = {}
         for key, win in (("24h", 86400), ("7d", 7 * 86400), ("30d", 30 * 86400)):
             w0 = now - win
@@ -134,7 +137,8 @@ class History:
                 return sum(max(0.0, min(i["end"] or now, now) - max(i["start"], w0)) for i in incs if i["kind"] == kind)
             down, wifi, degr = overlap("down"), overlap("wifi"), overlap("degraded")
             base = seen - wifi
-            out[key] = {"pct": round(100 * (1 - down / base), 2) if base > 600 else None,
+            pct = max(0.0, min(100.0, 100 * (1 - down / base))) if base > 600 else None
+            out[key] = {"pct": round(pct, 2) if pct is not None else None,
                         "down_s": round(down), "degraded_s": round(degr), "observed_s": round(seen),
                         "outages": sum(1 for i in incs if i["kind"] == "down" and (i["end"] or now) >= w0)}
         return out
@@ -180,13 +184,14 @@ class History:
                              res["download"]["bytes"] + res["upload"]["bytes"], int(auto), self.last_rtt))
             self.db.commit()
 
-    def speeds(self, limit: int = 50) -> list[dict]:
+    def speeds(self, limit: int = 50, include_radio: bool = True) -> list[dict]:
         with self.lock:
             rows = self.db.execute("SELECT ts, down_mbps, up_mbps, bytes, auto, rtt FROM speedtests ORDER BY ts DESC LIMIT ?",
                                    (limit,)).fetchall()
         out = [dict(zip(("at", "down_mbps", "up_mbps", "bytes", "auto", "rtt"), r)) for r in rows]
-        for s in out:
-            s["radio"] = self.radio_near(s["at"])
+        if include_radio:
+            for s in out:
+                s["radio"] = self.radio_near(s["at"])
         return out
 
     # ---- router health (one row per ~30 s: slowest connection-table read, failures, load, connections) ----
@@ -227,10 +232,8 @@ class History:
     # ---- sampling ----
     def sample(self, state: dict):
         gw = local_network().get("gateway") or "192.168.1.1"
-        out = run(["ping", "-n", "4", "-w", "1000", "1.1.1.1"], timeout=10)
-        times = [float(m.group(1)) for m in re.finditer(r"[=<]\s*(\d+)\s*ms[^\n]*ttl=", out, re.I)]
-        g = run(["ping", "-n", "1", "-w", "1000", gw], timeout=4)
-        mg = re.search(r"[=<]\s*(\d+)\s*ms[^\n]*ttl=", g, re.I)
+        times = ping_times(run(ping_cmd("1.1.1.1", 4, 1000), timeout=10))
+        g = ping_times(run(ping_cmd(gw, 1, 1000), timeout=4))
         now = time.time()
         down = up = None
         wan = state.get("router_wan") or {}
@@ -243,7 +246,7 @@ class History:
         diffs = [abs(a - b) for a, b in zip(times, times[1:])]
         online = sum(1 for d in (state.get("scan") or {}).get("devices", []))
         rtt, loss = (statistics.median(times) if times else None), 100 * (4 - len(times)) / 4
-        row = (now, float(mg.group(1)) if mg else None, rtt,
+        row = (now, g[0] if g else None, rtt,
                statistics.mean(diffs) if diffs else None, loss, down, up, online)
         with self.lock:
             self.db.execute("INSERT OR REPLACE INTO quality VALUES (?,?,?,?,?,?,?,?)", row)
@@ -251,7 +254,7 @@ class History:
             self.db.commit()
         if rtt is not None:
             self.last_rtt = rtt
-        gw_ok = mg is not None
+        gw_ok = bool(g)
         inet_ok = bool(times) or self._internet_reachable()
         status = ("wifi" if not gw_ok and not inet_ok else "down" if not inet_ok else
                   "degraded" if loss >= 50 or (rtt is not None and rtt >= 400) else "ok")
@@ -260,7 +263,7 @@ class History:
     @staticmethod
     def _internet_reachable() -> bool:
         """1.1.1.1 didn't answer: double-check with another target and HTTPS before calling it an outage."""
-        if re.search(r"ttl=", run(["ping", "-n", "2", "-w", "1000", "8.8.8.8"], timeout=6), re.I):
+        if ping_times(run(ping_cmd("8.8.8.8", 2, 1000), timeout=6)):
             return True
         try:
             return requests.get("https://www.google.com/generate_204", timeout=4).status_code == 204

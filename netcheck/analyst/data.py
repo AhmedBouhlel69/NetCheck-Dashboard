@@ -4,6 +4,7 @@ The analyst reads exactly what the dashboard reads (the same database tables and
 numbers always match the pages. "Usual" means the same clock window on each of the previous 7 days (a Saturday
 evening is compared with other evenings), or the previous period of the same length for windows longer than a day.
 """
+import threading
 import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -44,16 +45,30 @@ def _f(v):
 
 
 class Data:
+    _CACHE_MAX = 64
+
     def __init__(self, src: Sources):
         self.src = src
-        self._c: dict[str, tuple[float, Any]] = {}
+        self._lock = threading.Lock()
+        self._c: dict[str, tuple[float, float, Any]] = {}  # key -> (stored_at, expires_at, value)
 
     def cached(self, key: str, ttl: float, fn):
-        hit = self._c.get(key)
-        if hit and time.time() - hit[0] < ttl:
-            return hit[1]
+        now = time.time()
+        with self._lock:
+            hit = self._c.get(key)
+            if hit and now < hit[1]:
+                return hit[2]
         v = fn()
-        self._c[key] = (time.time(), v)
+        now = time.time()
+        with self._lock:
+            self._c[key] = (now, now + ttl, v)
+            if len(self._c) > self._CACHE_MAX:
+                expired = [k for k, (_, exp, _) in self._c.items() if now >= exp]
+                for k in expired:
+                    self._c.pop(k, None)
+                while len(self._c) > self._CACHE_MAX:
+                    oldest = min(self._c, key=lambda k: self._c[k][0])
+                    self._c.pop(oldest, None)
         return v
 
     # ---------------------------------------------------------------- latency, loss, traffic (30-s samples)

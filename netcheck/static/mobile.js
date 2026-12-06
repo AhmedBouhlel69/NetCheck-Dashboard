@@ -68,7 +68,21 @@ function renderChart() {
   const shade = []; let start = null;
   ser.forEach((r, i) => { const off = r.endc != null && r.endc < 0.5;
     if (off && !start) start = r.t; if ((!off || i === ser.length - 1) && start) { shade.push({from: start, to: off ? new Date(r.t.getTime() + 120e3) : r.t}); start = null; } });
-  const ev = (D.events || []).filter(e => e.kind !== "5g_back").map(e => ({t: new Date(e.t * 1000), tip: `<b>${hm(new Date(e.t * 1000))}</b><br>${esc(e.text)}`}));
+  // Cluster nearby markers (within 15 min) so dense handover bursts don't merge into a smear
+  const rawEv = (D.events || []).filter(e => e.kind !== "5g_back").sort((a, b) => a.t - b.t);
+  const groups = [];
+  for (const e of rawEv) {
+    const g = groups[groups.length - 1];
+    if (g && e.t - g.last <= 900) { g.items.push(e); g.last = e.t; }
+    else groups.push({first: e.t, last: e.t, items: [e]});
+  }
+  const ev = groups.map(g => {
+    const t0 = new Date(g.first * 1000), t1 = new Date(g.last * 1000);
+    const tip = g.items.length === 1
+      ? `<b>${hm(t0)}</b><br>${esc(g.items[0].text)}`
+      : `<b>${g.items.length} events · ${hm(t0)}–${hm(t1)}</b><br>` + g.items.slice(0, 5).map(e => `${hm(new Date(e.t * 1000))} ${esc(e.text)}`).join("<br>") + (g.items.length > 5 ? `<br>+ ${g.items.length - 5} more` : "");
+    return {t: t0, tip};
+  });
   $("#mobLegend").innerHTML = `<span class="legend"><span><i style="background:var(--down)"></i>4G anchor</span><span><i style="background:var(--up)"></i>5G leg</span>
     <span><i style="background:color-mix(in srgb, var(--warning) 35%, transparent)"></i>4G only</span><span><i style="background:var(--critical)"></i>Event</span></span>`;
   timeChart(el, {
@@ -149,13 +163,23 @@ function renderPlace(r, err) {
     localStorage.setItem(SPOTS_KEY, JSON.stringify(spots().filter(s => String(s.at) !== b.dataset.delspot))); renderPlace(r); });
 }
 
-function saveSpot() {
+async function saveSpot() {
   const recent = trail.slice(-5); if (!recent.length) return;
-  const name = prompt("Name this spot (e.g. living room window):", `Spot ${spots().length + 1}`); if (name === null) return;
+  const name = await NC.prompt({
+    title: "Save router spot",
+    sub: "Placement mode",
+    body: "Give this location a clear name so you can compare SINR across spots.",
+    label: "Spot name",
+    value: `Spot ${spots().length + 1}`,
+    placeholder: "e.g. Living room window",
+    okLabel: "Save spot",
+  });
+  if (name === null) return;
   const avg = k => { const v = recent.map(p => p[k]).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   const s = {name: name.trim() || `Spot ${spots().length + 1}`, at: Date.now(), lte_sinr: avg("lte_sinr"), nr_sinr: avg("nr_sinr"),
     lte_rsrp: avg("lte_rsrp"), nr_rsrp: avg("nr_rsrp"), endc: recent.filter(p => p.endc).length / recent.length};
   localStorage.setItem(SPOTS_KEY, JSON.stringify(spots().concat([s]).slice(-30)));
+  NC.toast(`Saved spot “${s.name}”`);
   renderPlace(trail.length ? lastLive : null);
 }
 
@@ -192,5 +216,8 @@ async function load() {
 let lastW = 0, rt;
 new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w === lastW) return; lastW = w;
   clearTimeout(rt); rt = setTimeout(renderChart, 120); }).observe($("#mobCard"));
-load(); setTimeout(load, 8000); setInterval(load, 30000);
+load();
+addEventListener("nc:show", e => { if (e.detail === "mobile") load(); });
+setTimeout(load, 8000);
+setInterval(() => { if (!document.hidden) load(); }, 30000);
 })();

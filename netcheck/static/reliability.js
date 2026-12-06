@@ -11,7 +11,7 @@ const KIND = {down: ["critical", "Internet down"], wifi: ["serious", "PC lost th
 const KIND_WHY = {down: "Why “Internet down”: the router answered, but 1.1.1.1, 8.8.8.8 and an HTTPS check all failed.",
   wifi: "Why “PC lost the router”: neither the router nor the internet answered this PC, so the Wi-Fi link (or the router itself) was the problem, not the mobile network.",
   degraded: "Why “Bad connection”: 3 samples in a row (about 90 s) had 50% or more packet loss or latency of 400 ms or more."};
-const CAT_DOT = {outage: "critical", degraded: "warning", quota: "warning", new_device: "", usage_spike: "serious"};
+const CAT_DOT = {outage: "critical", degraded: "warning", quota: "warning", new_device: "", usage_spike: "serious", behavior: "serious", device_watch: "good", audit: ""};
 let R = null, H = null, notifyMsg = "";
 const radioTag = r => r ? `<span class="tag" style="${r.endc ? "" : "background:color-mix(in srgb, var(--warning) 25%, var(--surface-2))"}">${r.endc ? "5G" : "4G only"}</span>` : "";
 const radioTip = r => r ? `<br>Link at the time: ${r.endc ? "5G paired" : "4G only"}${r.lte_sinr != null ? `, 4G SINR ${r.lte_sinr} dB` : ""}${r.endc && r.nr_sinr != null ? `, 5G SINR ${r.nr_sinr} dB` : ""}` : "";
@@ -44,10 +44,13 @@ function render() {
 
   // speed tests
   const sp = R.speeds || [], mx = Math.max(1, ...sp.map(s => s.down_mbps || 0));
-  $("#relSpeed").innerHTML = sp.length ? sp.slice(0, 8).map(s => `<div class="spd-row" data-tip="<b>${esc(when(s.at))}</b><br>↓ ${s.down_mbps} Mb/s · ↑ ${s.up_mbps} Mb/s<br>idle ping ${s.rtt == null ? "–" : Math.round(s.rtt) + " ms"}<br>used ${esc(fmtB(s.bytes))}${s.auto ? "<br>scheduled test" : ""}${radioTip(s.radio)}">
+  const f1 = v => v == null ? "–" : Number(v).toFixed(1);
+  $("#relSpeed").innerHTML = sp.length ? sp.slice(0, 8).map(s => `<div class="spd-row" data-tip="<b>${esc(when(s.at))}</b><br>↓ ${f1(s.down_mbps)} Mb/s · ↑ ${f1(s.up_mbps)} Mb/s<br>idle ping ${s.rtt == null ? "–" : Math.round(s.rtt) + " ms"}<br>used ${esc(fmtB(s.bytes))}${s.auto ? "<br>scheduled test" : ""}${radioTip(s.radio)}">
       <span>${esc(when(s.at))}${s.auto ? ' <span class="tag">auto</span>' : ""} ${radioTag(s.radio)}</span>
-      <div class="bar" style="width:${Math.max(3, 100 * (s.down_mbps || 0) / mx)}%"><span class="d" style="flex:1;border-radius:4px"></span></div>
-      <span class="num"><b>${s.down_mbps}</b> ↓</span><span class="num">${s.up_mbps} ↑</span><span class="num sub">${fmtB(s.bytes)}</span></div>`).join("")
+      ${NC.bar(s.down_mbps || 0, 0, mx)}
+      <span class="num"><span class="rate-d">↓</span><b>${f1(s.down_mbps)}</b> <span class="sub">Mb/s</span></span>
+      <span class="num"><span class="rate-u">↑</span>${f1(s.up_mbps)} <span class="sub">Mb/s</span></span>
+      <span class="num sub spd-bytes">${fmtB(s.bytes)}</span></div>`).join("")
     : `<p class="sub" style="margin:8px 0">No speed tests yet. Results are kept from now on (Speed test on the <a href="#connection">Connection</a> page).</p>`;
   const A = R.auto_speed || {hours: 0, mb: 10};
   if (!document.activeElement || !["asHours", "asMb"].includes(document.activeElement.id)) {
@@ -57,7 +60,13 @@ function render() {
       <select id="asMb" ${A.hours > 0 ? "" : "disabled"}>${[5, 10, 25].map(v => `<option value="${v}" ${A.mb === v ? "selected" : ""}>${v} MB each</option>`).join("")}</select>
       <span class="sub">${A.hours > 0 ? `≈ ${fmtB(perMonth)} of mobile data per month` : "uses mobile data, so it's off by default"}</span></div>
       ${A.hours > 0 ? `<p class="sub" style="margin:6px 0 0">Small tests under-read fast 5G speeds. Use them to spot slow times of day, not as exact numbers. Skipped during outages and when the data plan is 90% used.</p>` : ""}`;
-    const save = async () => { await api("/api/autospeed", {method: "POST", body: JSON.stringify({hours: +$("#asHours").value, mb: +$("#asMb").value})}); load(); };
+    const save = async () => {
+      try {
+        await api("/api/autospeed", {method: "POST", body: JSON.stringify({hours: +$("#asHours").value, mb: +$("#asMb").value})});
+        NC.toast(+$("#asHours").value ? "Scheduled speed test updated" : "Scheduled speed test turned off");
+        load();
+      } catch (err) { NC.toast("Couldn't save setting: " + err.message, {tone: "error"}); load(); }
+    };
     $("#asHours").onchange = save; $("#asMb").onchange = save;
   }
 
@@ -66,19 +75,32 @@ function render() {
   const AR = R.auto_recover || {minutes: 0};
   $("#relNotify").innerHTML = `<div class="toggles">${(R.notify || []).map(n => `<label><input type="checkbox" data-notify="${esc(n.id)}" ${n.on ? "checked" : ""}>${esc(n.label)}</label>
       ${n.rule ? `<div class="sub rule">Fires ${esc(n.rule.charAt(0).toLowerCase() + n.rule.slice(1))}</div>` : ""}`).join("")}</div>
-    <div style="display:flex;gap:10px;align-items:center;margin-top:10px"><button id="btnNotifyTest">Send a test notification</button><span class="sub" id="notifyMsg">${esc(notifyMsg)}</span></div>
+    <div style="display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap"><button type="button" id="btnNotifyTest">Send a test notification</button><span class="sub" id="notifyMsg">${esc(notifyMsg)}</span></div>
     <p class="sub" style="margin:6px 0 0">Notifications come while NetCheck is running, even with this page closed.</p>
-    <h3 style="margin-top:16px">Automatic recovery</h3>
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px">Restart the router when the internet has been down for
-      <select id="arMin">${[[0, "never (off)"], [5, "5 min"], [10, "10 min"], [15, "15 min"], [30, "30 min"]].map(([v, l]) => `<option value="${v}" ${+AR.minutes === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
-    <p class="sub" style="margin:6px 0 0">Only when the router still answers but the mobile network doesn't (“Internet down”). At most once every 2 hours.
-      Everyone loses internet for about 2 minutes while it restarts.${AR.last ? ` Last automatic restart: ${esc(when(AR.last))}.` : ""}</p>`;
-  $("#arMin").onchange = async e => { await api("/api/autorecover", {method: "POST", body: JSON.stringify({minutes: +e.target.value})}); load(); };
+    <div class="recover-box">
+      <h3><span class="dot ${AR.minutes > 0 ? "warning" : ""}" style="box-shadow:none"></span>Automatic router recovery</h3>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px">Restart the router when the internet has been down for
+        <select id="arMin">${[[0, "never (off)"], [5, "5 min"], [10, "10 min"], [15, "15 min"], [30, "30 min"]].map(([v, l]) => `<option value="${v}" ${+AR.minutes === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      <p class="sub" style="margin:6px 0 0">Only when the router still answers but the mobile network doesn't (“Internet down”). At most once every 2 hours.
+        Everyone loses internet for about 2 minutes while it restarts.${AR.last ? ` Last automatic restart: ${esc(when(AR.last))}.` : ""}</p>
+    </div>`;
+  $("#arMin").onchange = async e => {
+    try {
+      await api("/api/autorecover", {method: "POST", body: JSON.stringify({minutes: +e.target.value})});
+      NC.toast(+e.target.value ? `Auto-recovery set to ${e.target.value} min` : "Automatic recovery turned off");
+      load();
+    } catch (err) { NC.toast("Couldn't save recovery setting: " + err.message, {tone: "error"}); load(); }
+  };
   document.querySelectorAll("[data-notify]").forEach(cb => cb.onchange = async () => {
-    await api("/api/notify/settings", {method: "POST", body: JSON.stringify({id: cb.dataset.notify, on: cb.checked})}); load(); });
+    try {
+      await api("/api/notify/settings", {method: "POST", body: JSON.stringify({id: cb.dataset.notify, on: cb.checked})});
+      NC.toast("Notification preference saved");
+      load();
+    } catch (err) { cb.checked = !cb.checked; NC.toast("Couldn't save setting: " + err.message, {tone: "error"}); }
+  });
   $("#btnNotifyTest").onclick = async e => { const b = e.target; b.disabled = true; b.classList.add("spin");
-    try { await api("/api/notify/test", {method: "POST"}); notifyMsg = "Sent. Check the bottom-right corner of your screen."; }
-    catch (err) { notifyMsg = err.message; }
+    try { await api("/api/notify/test", {method: "POST"}); notifyMsg = "Sent — check Windows notifications."; NC.toast("Test notification sent"); }
+    catch (err) { notifyMsg = err.message; NC.toast("Notification failed: " + err.message, {tone: "error"}); }
     b.disabled = false; b.classList.remove("spin"); $("#notifyMsg").textContent = notifyMsg; };
 
   renderAlerts();
@@ -113,7 +135,12 @@ function renderHealth() {
 }
 
 async function load() {
-  try { R = await api("/api/reliability"); render(); NC.publish("reliability", R); } catch (e) { $("#relMeta").textContent = "couldn't load: " + e.message; }
+  try {
+    R = await api("/api/reliability"); render(); NC.publish("reliability", R);
+    const c = R.current;
+    NC.setStatus("incident", !c ? null : c.kind === "degraded" ? {level: "warning", text: "Bad connection"}
+      : {level: "critical", text: c.kind === "wifi" ? "PC lost the router" : "Internet down"});
+  } catch (e) { $("#relMeta").textContent = "couldn't load: " + e.message; }
   try { H = await api("/api/router/health"); renderHealth(); } catch {}
   clearTimeout(load.t); load.t = setTimeout(load, R && R.current ? 10000 : 30000);
 }

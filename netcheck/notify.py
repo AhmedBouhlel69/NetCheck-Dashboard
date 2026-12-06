@@ -3,14 +3,16 @@
 Every alert is logged (shown in the page). A Windows toast is shown only for categories that are switched on.
 Toasts go through Windows PowerShell's WinRT API, so nothing extra has to be installed. Titles and bodies are
 passed through environment variables and XML-escaped in PowerShell: device names come from DHCP and can contain
-anything.
+anything. On Linux the desktop notification goes through `notify-send` (libnotify) instead.
 """
 import os
+import shutil
+import sqlite3
 import subprocess
 import threading
 import time
 
-from .scanner import NO_WINDOW
+from .scanner import IS_WIN, NO_WINDOW
 
 CATEGORIES = {  # id: (label, on by default)
     "outage": ("Internet down, and back up", True),
@@ -18,6 +20,9 @@ CATEGORIES = {  # id: (label, on by default)
     "new_device": ("A new device joins your Wi-Fi", True),
     "usage_spike": ("A device uses far more data than usual", True),
     "degraded": ("5+ minutes of heavy packet loss or very high latency", False),
+    "device_watch": ("A device you watch comes online or goes offline", True),
+    "behavior": ("A device does something suspicious (risky ports, scanning)", True),
+    "audit": ("The weekly router audit is ready", True),
 }
 # when each kind of alert fires (shown next to its toggle); keep in sync with history.py and server.py
 RULES = {
@@ -29,8 +34,18 @@ RULES = {
     "usage_spike": "When a device's hour is more than 4 usual spreads above its typical use for that hour, over 50 MB "
                    "and over 3× typical. Checked every 5 minutes, for hours in the last 2 hours.",
     "degraded": "When a “Bad connection” (3 samples in a row with 50%+ loss or 400+ ms) lasts 5 minutes, and when it recovers.",
+    "device_watch": "Only for devices you set to “Watch” on the Devices page: when one shows up (connections in the router's "
+                    "table, or it answers a scan) and when it's been quiet for 10 minutes.",
+    "behavior": "When a device talks to the internet on a port that's a classic sign of malware (Telnet, port 2323, SMB, IRC, "
+                "direct SMTP) or to far more addresses at once than normal. Checked every 2 minutes, at most once a day per "
+                "device and reason.",
+    "audit": "Once a week, early on Monday: last week's audit (score, grade and SLA verdict) has been generated and "
+             "saved. Only if NetCheck watched part of that week.",
 }
 DASHBOARD_URL = "http://127.0.0.1:8765/"
+# clicking a notification opens the page it's about
+PAGE = {"outage": "reliability", "degraded": "reliability", "quota": "insights", "new_device": "devices",
+        "usage_spike": "devices", "device_watch": "devices", "behavior": "devices", "audit": "audit"}
 
 _PS = r"""
 $ErrorActionPreference = 'Stop'
@@ -47,9 +62,11 @@ $app = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell
 """
 
 
-def toast(title: str, body: str) -> str | None:
-    """Show a Windows toast. Returns None on success, else the error text."""
-    env = dict(os.environ, NC_TITLE=title[:120], NC_BODY=body[:400], NC_URL=DASHBOARD_URL)
+def toast(title: str, body: str, page: str | None = None) -> str | None:
+    """Show a Windows toast; clicking it opens the dashboard at `page`. Returns None on success, else the error text."""
+    if not IS_WIN:
+        return _notify_send(title, body)
+    env = dict(os.environ, NC_TITLE=title[:120], NC_BODY=body[:400], NC_URL=DASHBOARD_URL + (f"#{page}" if page else ""))
     try:
         p = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", _PS],
                            capture_output=True, timeout=25, env=env, creationflags=NO_WINDOW)
@@ -59,6 +76,18 @@ def toast(title: str, body: str) -> str | None:
     return None if out.endswith("OK") else (p.stderr.decode("utf-8", "replace").strip()[:300] or "toast failed")
 
 
+def _notify_send(title: str, body: str) -> str | None:
+    """Linux desktop notification. Arguments go straight to the program (no shell), so device names can't inject anything."""
+    exe = shutil.which("notify-send")
+    if not exe:
+        return "notify-send not found (install libnotify-bin / libnotify)"
+    try:
+        p = subprocess.run([exe, "--app-name=NetCheck", "--", title[:120], body[:400]], capture_output=True, timeout=10)
+    except Exception as e:
+        return f"{type(e).__name__}: {e}"
+    return None if p.returncode == 0 else (p.stderr.decode("utf-8", "replace").strip()[:300] or "notify-send failed")
+
+
 class Notifier:
     def __init__(self, hist):
         self.hist = hist  # History: shares its SQLite connection, lock and settings table
@@ -66,6 +95,7 @@ class Notifier:
             hist.db.executescript("""
             CREATE TABLE IF NOT EXISTS alerts (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, category TEXT, title TEXT,
                 body TEXT, key TEXT UNIQUE, toast INTEGER, error TEXT);
+            CREATE INDEX IF NOT EXISTS idx_alerts_ts ON alerts(ts);
             """)
 
     # ---- settings ----
@@ -93,14 +123,14 @@ class Notifier:
                 aid = self.hist.db.execute("INSERT INTO alerts (ts, category, title, body, key, toast) VALUES (?,?,?,?,?,?)",
                                            (time.time(), cat, title, body, key, int(show))).lastrowid
                 self.hist.db.commit()
-            except Exception:  # UNIQUE(key): already sent
+            except sqlite3.IntegrityError:  # UNIQUE(key): already sent
                 return False
         if show:
-            threading.Thread(target=self._show, args=(aid, title, body), daemon=True).start()
+            threading.Thread(target=self._show, args=(aid, title, body, PAGE.get(cat)), daemon=True).start()
         return True
 
-    def _show(self, aid: int, title: str, body: str):
-        err = toast(title, body)
+    def _show(self, aid: int, title: str, body: str, page: str | None = None):
+        err = toast(title, body, page)
         if err:
             print("toast error:", err)
             with self.hist.lock:

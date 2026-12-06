@@ -2,11 +2,32 @@
 
 Local dashboard for your internet connection and every device on your Wi-Fi, including how much data each one uses.
 
-Start it with **`NetCheck.bat`**. It opens http://127.0.0.1:8765, and if NetCheck is already running it just opens the page.
+Needs Python 3.10 or newer and the packages in `requirements.txt` (`pip install -r requirements.txt`).
+
+**Windows:** start it with **`NetCheck.bat`**. It opens http://127.0.0.1:8765, and if NetCheck is already running it just opens the page.
 History only builds while NetCheck runs, so the best setup is the background mode:
 - **`netcheck_service.pyw`** runs NetCheck without a window (log: `data/netcheck.log`).
 - **Settings > NetCheck app > “Start NetCheck when I log in”** creates a scheduled task that starts it hidden at every logon. It runs as you, without admin rights.
 - **“Quit NetCheck”** on the same card stops it.
+
+**Linux:** start it with **`./netcheck.sh`** (see [Linux](#linux) below).
+
+## Linux
+`netcheck.sh` does what `NetCheck.bat` and `netcheck_service.pyw` do on Windows. The first start creates a virtual environment in `.venv` and installs `requirements.txt` into it.
+
+| Command | What it does |
+|---|---|
+| `./netcheck.sh` | Starts NetCheck in the background if it isn't running, then opens the page (log: `data/netcheck.log`) |
+| `./netcheck.sh run` | Runs it in the terminal instead (Ctrl+C stops it) |
+| `./netcheck.sh stop` / `status` | Stops it / says whether it's running |
+| `./netcheck.sh install` / `uninstall` | Starts it 30 s after you log in, as a systemd user service (`~/.config/systemd/user/netcheck.service`, no root). The Settings button does the same |
+| `./netcheck.sh log` | Follows the background log |
+
+Needs `ping` (iputils) and `ip` (iproute2); desktop notifications need `notify-send` (libnotify), and Wi-Fi details on the Connection page need NetworkManager (`nmcli`). Everything else is the same as on Windows: router monitoring, per-device usage, the 5G link, reliability, the weekly audit, Insights and the Analyst. What's different:
+- **Optimize** keeps the checks that don't depend on the PC (mobile link, latency under load, DNS speed, router, data hogs, carrier NAT). The PC tweaks and one-click fixes use Windows tools, so they're Windows-only.
+- **Remembered router login** is kept in `data/router.cred`, readable only by your user (mode 600), like an SSH key. Windows encrypts it with DPAPI instead.
+- **Phone view** doesn't change the firewall. Most desktops don't block the local network; with ufw run `sudo ufw allow from 192.168.1.0/24 to any port 8766 proto tcp` (your own subnet).
+- **Audit PDF** uses Chrome, Chromium or Edge if one is installed.
 
 ## Pages
 The dashboard is split into pages, listed in the sidebar (a tab strip on phones). Each page has its own address, so the browser's back button and bookmarks work (for example http://127.0.0.1:8765/#devices).
@@ -15,15 +36,18 @@ The dashboard is split into pages, listed in the sidebar (a tab strip on phones)
 - **Mobile signal**: the 5G NSA link and placement mode.
 - **Devices**: every device on the Wi-Fi, its data use, what it talks to, and control over its internet.
 - **Reliability**: uptime, outage log, speed-test history, router responsiveness and alerts.
+- **Audit**: a weekly audit of the router and the link: 20 KPIs against SLA and QoS targets, a score and grade, findings, actions, and a printable report.
 - **Insights**: usage forecast, latency patterns and the ML models. The data plan is set here.
 - **Optimize**: analyze and one-click fixes.
 - **Settings**: start with Windows, phone view, Windows notifications and automatic recovery.
 - **Help**: a short guide to reading NetCheck, what every colour, badge, tag and chart mark means, and a searchable glossary of every word and abbreviation in plain language.
 
+The browser tab shows trouble even when it's in the background: the icon gets a red dot and the title starts with “Internet down” (amber for a bad connection or a router restart, grey when NetCheck itself stopped answering). Clicking a Windows notification opens the page it's about. **Reboot router** is the round power button at the top right (shown while NetCheck is logged in to the router); while the router restarts, a ring fills around it and the top bar counts down. **Restart NetCheck** and **Quit** are under Settings.
+
 Badges in the sidebar show what needs a look: a dot on Connection or Mobile signal when the check or the signal isn't good, the number of devices online, “down” during an outage, the number of Optimize findings, and “live” while placement mode runs.
 
 ## Phone view
-Turn it on in Settings > NetCheck app. Windows asks once for admin permission to let devices on your Wi-Fi reach port 8766. Then open the address shown (for example `http://192.168.1.50:8766/m`) on your phone and enter the 6-digit PIN.
+Turn it on in Settings > NetCheck app. Windows asks once for admin permission to let devices on your Wi-Fi reach port 8766. Then scan the QR code shown there with the phone's camera (or type the address, for example `http://192.168.1.50:8766/m`) and enter the 6-digit PIN. The QR code holds only the address, never the PIN.
 - The phone page shows internet status, both signal legs with **placement mode** (handy while you walk around with the router), today's usage and alerts. “Full dashboard” opens the whole page.
 - Phones can look and run the connection check. Everything that changes something (Optimize, router login, settings) only works on the PC.
 - Phone view closes by itself whenever this PC is on a different network. A new PIN logs out every phone, and turning it off removes the firewall rule.
@@ -71,10 +95,22 @@ SINR is the number to optimize: below 0 dB, interference is as strong as the sig
 - **Uptime %** over 24 h, 7 days and 30 days. Time NetCheck wasn't running, and time this PC was off the Wi-Fi, don't count.
 - **Speed test history.** Every test is saved. Optional scheduled small tests, off by default, with the monthly data cost shown. They're skipped during outages and once the data plan is 90% used.
 - **CSV exports** of outages and speed tests, ready to send to your ISP.
-- **Windows notifications** for: internet down and back up, data plan at 80/95/100%, a new device on the Wi-Fi, a device using far more than usual, and optionally long stretches of bad connection. Each type can be turned on or off. Every alert is also listed in the page.
+- **Desktop notifications** (Windows toasts, or `notify-send` on Linux) for: internet down and back up, data plan at 80/95/100%, a new device on the Wi-Fi, a device using far more than usual, the weekly audit, and optionally long stretches of bad connection. Each type can be turned on or off. Every alert is also listed in the page.
 - **Router responsiveness chart.** The connection-table read is the expensive call, so NetCheck slows it down (up to every 60 s) when the router answers slowly and speeds back up when it recovers. The cheap whole-network counters stay on every 5 s.
 - **Automatic recovery (off by default).** Restarts the router after 5–30 minutes of "Internet down" while the router still answers. Once per outage, at most every 2 hours, and logged and notified.
 - **Router session recovery.** If the router forgets NetCheck's login, NetCheck logs in again by itself, with a backoff. It stops if the router rejects the saved password. If the router is unreachable at startup, it keeps retrying in the background.
+
+## Weekly audit (SLA & QoS)
+A report card for each week (Monday to Sunday, ISO week such as `2026-W49`), built only from what NetCheck already records.
+- **KPIs, each with a target and a warning limit** (editable under **Targets**; defaults below). Met = full weight, close = half, missed = 0; the weighted share is the score, graded A ≥ 90, B ≥ 80, C ≥ 70, D ≥ 60, F below. **SLA met** needs every KPI tagged SLA to be met.
+  - Service level: availability ≥ 99.5% (SLA), outages of 60 s or more ≤ 3, MTTR ≤ 5 min (SLA), longest outage ≤ 15 min, MTBF ≥ 48 h, bad-connection time ≤ 1%.
+  - Quality of service: median latency ≤ 80 ms (SLA), 95th-percentile latency ≤ 200 ms, jitter ≤ 30 ms, packet loss ≤ 1% (SLA), samples meeting the QoS class (≤ 150 ms, ≤ 30 ms jitter, no loss) ≥ 95%, voice-call MOS (ITU-T G.107 E-model) ≥ 3.6.
+  - Router & Wi-Fi: Wi-Fi hop p95 ≤ 10 ms, router response p95 ≤ 2 s, failed router reads ≤ 2%, connection-table peak ≤ 70%.
+  - Mobile radio: 5G leg attached ≥ 80%, 4G and 5G median SINR ≥ 5 dB, 5G drops ≤ 5 a day.
+  - Monitoring coverage ≥ 90% (not scored: it says how much of the week was watched).
+- **Also in the report**: comparison with the week before, day-by-day table, latency by hour of day, latency/loss with 5G attached vs 4G only, incident log, traffic and capacity, plain-language findings and recommended actions.
+- **PDF** (A4, `/api/audit/report.pdf?week=…`), made by printing the report with headless Microsoft Edge (Chrome as a fallback), so nothing extra to install. Also the report as a web page (`/api/audit/report.html?week=…`) and a **CSV** of the scorecard (`/api/audit/report.csv?week=…`).
+- **Frozen weeks.** Early on Monday NetCheck generates last week's audit, saves it in `audit_reports` and sends a notification (“The weekly router audit is ready”, can be turned off). A saved week stays as it was even after the raw radio and router rows (kept 30 days) are gone; **Recalculate** rebuilds it with the current targets from whatever raw data is left.
 
 See `ROADMAP.md` for what's next (5G NSA signal monitor, QoS throttling, Wi-Fi channel advisor).
 
@@ -175,18 +211,21 @@ Checked on this network: an 8 MB test download was credited as 8.82 MB to this P
 - `netcheck/analyst/`, `netcheck/static/analyst.js`: the Analyst (understanding questions, reading the data, writing answers, Explain, briefings, the report) and its side panel
 - `netcheck/static/glossary.js`, `glossary.json`: plain-language explanations of every word, abbreviation and sign (shared with the Analyst), and the Help page
 - `netcheck/explain.py`, `netcheck/static/xai.js`: explanations (SHAP and exact decompositions) and how the page shows them
+- `netcheck/audit.py`, `netcheck/static/audit.js`: the weekly audit (KPIs, targets, scoring, findings, saved weeks, printable report and CSV) and its page
 - `netcheck/history.py`: 30-s quality samples, outage detector and log, uptime, speed-test history, router health, settings
-- `netcheck/lan.py`, `netcheck/appctl.py`, `netcheck_service.pyw`: phone view (PIN, rules, listener), start at logon, quit, background launcher
+- `netcheck/lan.py`, `netcheck/appctl.py`, `netcheck_service.pyw`: phone view (PIN, rules, listener), start at logon (Windows scheduled task or systemd user service), quit, background launcher
+- `NetCheck.bat` (Windows) and `netcheck.sh` (Linux): start NetCheck and open the page; `requirements.txt`: the Python packages
+- `netcheck/static/qr.js`: QR code encoder for the phone view address (no library)
 - `netcheck/static/phone.html`, `pin.html`: phone page and PIN page
 - `netcheck/wifiscan.py`: parses this PC's Wi-Fi scan and scores channels (2.4 GHz overlap, 5 GHz 80 MHz blocks, DFS)
 - `netcheck/radio.py`: 4G/5G radio readings (parser, band math, grades), link events, radio-state vs. latency analysis
-- `netcheck/notify.py`: Windows notifications (WinRT through Windows PowerShell, nothing to install) and the alert log
-- `netcheck/scanner.py`, `conn.py`, `identify.py`, `dnsmini.py`: discovery and connection tests
+- `netcheck/notify.py`: desktop notifications (Windows: WinRT through Windows PowerShell, nothing to install; Linux: `notify-send`) and the alert log
+- `netcheck/scanner.py`, `conn.py`, `identify.py`, `dnsmini.py`: discovery and connection tests; `scanner.py` also holds the Windows/Linux differences (ping, network adapter, ARP table, Wi-Fi link)
 - `netcheck/static/index.html`: the dashboard (Connection, Devices and Optimize pages, shared helpers)
 - `netcheck/static/nav.js`, `overview.js`: page navigation, sidebar badges and the Overview page
 - `netcheck/static/mobile.js`, `reliability.js`, `insights.js`, `app.js`: the Mobile signal, Reliability, Insights and Settings pages
 
 External services used: ipinfo.io (public IP), api.macvendors.com (only the first 3 bytes of a MAC), speed.cloudflare.com (speed test, only when you click it).
 
-Wi-Fi name/signal for this PC needs Windows Location turned on (Settings > Privacy & security > Location).
+Wi-Fi name/signal for this PC needs Windows Location turned on (Settings > Privacy & security > Location), or NetworkManager on Linux.
 "# netcheck" 

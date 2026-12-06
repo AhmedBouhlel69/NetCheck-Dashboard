@@ -172,6 +172,7 @@ def summary(r: dict | None) -> str | None:
     s = f"4G anchor B{lte['band']}: RSRP {lte['rsrp']:.0f} dBm, SINR {lte['sinr']:.0f} dB ({lte['grades']['sinr']})" \
         if lte.get("rsrp") is not None and lte.get("sinr") is not None else "4G anchor: no reading"
     if nr.get("sinr") is not None:
-        s += f"; 5G leg {nr['band'] or ''}: RSRP {nr['rsrp']:.0f} dBm, SINR {nr['sinr']:.0f} dB ({nr['grades']['sinr']})"
+        rsrp = f"RSRP {nr['rsrp']:.0f} dBm, " if nr.get("rsrp") is not None else ""
+        s += f"; 5G leg {nr['band'] or ''}: {rsrp}SINR {nr['sinr']:.0f} dB ({nr['grades']['sinr']})"
     s += "; 5G paired" if r.get("endc") else "; 4G only (no 5G leg)"
     return s

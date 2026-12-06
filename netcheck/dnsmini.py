@@ -100,13 +100,18 @@ def mdns_reverse(ip: str, timeout: float = 1.0) -> str | None:
     rev = ".".join(reversed(ip.split("."))) + ".in-addr.arpa"
     q = build_query(rev, 12, qid=0, unicast_response=True)
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    s.settimeout(timeout)
+    deadline = time.monotonic() + timeout
     try:
         s.sendto(q, (ip, 5353))
-        data, _ = s.recvfrom(4096)
-        for t, v in parse_answers(data):
-            if t == 12 and v:
-                return v[:-6] if v.endswith(".local") else v
+        while (left := deadline - time.monotonic()) > 0:
+            s.settimeout(left)
+            data, addr = s.recvfrom(4096)
+            if addr[0] != ip:
+                continue  # only the device we asked may name itself
+            for t, v in parse_answers(data):
+                if t == 12 and v:
+                    return v[:-6] if v.endswith(".local") else v
+            return None
     except Exception:
         return None
     finally:

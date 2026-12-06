@@ -3,14 +3,15 @@
 // mobile.js, app.js) plus /api/summary for the live 30-s latency sample.
 (() => {
 const D = NC.data;
+let audit = null;  // latest saved weekly audit (loadAudit)
 const fmtV = v => v == null ? "–" : (Math.round(v * 10) / 10).toString();
 const pct = p => p == null ? "–" : (p >= 99.95 && p < 100 ? p.toFixed(2) : p.toFixed(1)) + "%";
 const durTxt = s => s == null ? "–" : s < 90 ? `${Math.round(s)} s` : fmtDur(s);
 const ms = v => v == null ? "–" : Math.round(v);
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const KIND_DOT = {down: "critical", wifi: "serious", degraded: "warning"};
-const CAT_DOT = {outage: "critical", degraded: "warning", quota: "warning", new_device: "", usage_spike: "serious"};
-const LOADING = `<p class="sub">Loading…</p>`;
+const CAT_DOT = {outage: "critical", degraded: "warning", quota: "warning", new_device: "", usage_spike: "serious", behavior: "serious", device_watch: "good", audit: ""};
+const LOADING = NC.skel(3);
 const num = (label, value, unit, sub, cls = "") =>
   `<div class="ov-num"><div class="sub">${label}</div><div class="big ${cls}">${value}${unit ? `<small> ${unit}</small>` : ""}</div>${sub ? `<div class="sub">${sub}</div>` : ""}</div>`;
 const loginLink = `<a href="#connection">Log in to the router</a>`;
@@ -22,18 +23,18 @@ function routerState() {
 
 function banner() {
   const cur = D.reliability?.current, rs = routerState(), el = $("#ovBanner");
-  const row = (dot, title, text, action) =>
-    `<div class="banner"><span class="dot ${dot}"></span><div><div class="t">${title}</div><div class="sub">${text}</div></div>${action}</div>`;
+  const row = (dot, title, text, action, cls = "") =>
+    `<div class="banner ${cls}"><span class="dot ${dot}"></span><div><div class="t">${title}</div><div class="sub">${text}</div></div>${action}</div>`;
   let h = "";
   if (cur) h += row(KIND_DOT[cur.kind] || "critical", esc(cur.label),
     `For ${durTxt(cur.duration_s)} so far, since ${new Date(cur.start * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}.`,
-    `<a class="btnlink" href="#reliability">Outage log</a>`);
+    `<a class="btnlink" href="#reliability">Outage log</a>`, cur.kind === "degraded" ? "warn" : "crit");
   if (rs === "out") h += row("warning", "Not logged in to the router",
     "Per-device data use, the 4G/5G signal and router stats are paused until NetCheck logs in.",
-    `<a class="btnlink primary" href="#connection">Log in</a>`);
+    `<a class="btnlink primary" href="#connection">Log in</a>`, "warn");
   else if (rs === "reconnecting") h += row("warning", "Reconnecting to the router",
     "Using the saved login. Per-device data use and the 4G/5G signal resume once it's back.",
-    `<a class="btnlink" href="#connection">Router</a>`);
+    `<a class="btnlink" href="#connection">Router</a>`, "warn");
   el.innerHTML = h; el.hidden = !h;
 }
 
@@ -51,14 +52,14 @@ function net() {
   // what adds latency right now, from the latency drivers model (SHAP, last 10 minutes)
   const lagNow = (D.insights?.latency?.drivers?.now?.parts || []).filter(p => p.ms >= 2).slice(0, 2);
   const why = XAI.checkText(t?.verdict?.checks);  // the checks that set the verdict (conn._checks)
-  el.innerHTML = (t?.verdict ? `<div class="verdict" style="${why ? "margin-bottom:6px" : ""}"><span class="dot ${t.verdict.level}"></span><span>${esc(t.verdict.text)}</span></div>` : "") +
+  el.innerHTML = (t?.verdict ? `<div class="verdict" style="${why ? "margin-bottom:6px" : ""}"><span class="dot ${t.verdict.level}"></span><span>${esc(t.verdict.text)}</span>${t.at ? `<span class="sub" style="margin-left:auto;font-weight:400;font-size:11px;white-space:nowrap">check ${ago(t.at)}</span>` : ""}</div>` : "") +
     (why ? `<div class="xline" style="margin:0 0 12px">Why: ${why}. <a href="#connection" data-tip="Every check with its limits is under “Why this verdict?” on the Connection page">See all checks</a></div>` : "") +
-    `<div class="ov-nums">${num((fresh ? "Internet ping now" : "Internet ping") + XAI.info(`Median of 4 pings to 1.1.1.1, from ${src}.`), rtt == null ? "no reply" : ms(rtt), rtt == null ? "" : "ms")}
-      ${num("Wi-Fi hop to router" + XAI.info(`A ping from this PC to the router, from ${src}. High values point at Wi-Fi, not the mobile network.`), rttGw == null ? "–" : ms(rttGw), rttGw == null ? "" : "ms")}
-      ${num("Packet loss" + XAI.info(`Share of the pings to 1.1.1.1 that got no reply, from ${src}.`), loss == null ? "–" : Math.round(loss), "%")}</div>
-    ${lagNow.length ? `<div class="xline" style="margin:-4px 0 6px">Lag now: ${lagNow.map(p => `${esc(p.f.toLowerCase())} +${Math.round(p.ms)} ms`).join(" · ")} ${XAI.tag()}
-      <a href="#insights" data-tip="“What's behind your lag” on the Insights page">why?</a></div>` : ""}
-    <div class="ov-foot"><span class="sub">${testing ? "checking…" : t?.at ? `full check ${ago(t.at)}` : ""}${t?.public?.isp ? ` · ${esc(t.public.isp)}` : ""}</span>
+    `<div class="ov-nums">${num((fresh ? "Ping now" : "Internet ping") + XAI.info(`Median of 4 pings to 1.1.1.1, from ${src}.`), rtt == null ? "no reply" : ms(rtt), rtt == null ? "" : "ms")}
+      ${num("Wi-Fi hop" + XAI.info(`A ping from this PC to the router, from ${src}. High values point at Wi-Fi, not the mobile network.`), rttGw == null ? "–" : ms(rttGw), rttGw == null ? "" : "ms")}
+      ${num("Packet loss" + XAI.info(`Share of the pings to 1.1.1.1 that got no reply, from ${src}.`), loss == null ? "–" : Math.round(loss), "%")}</div>` +
+    (lagNow.length ? `<div class="xline" style="margin:-2px 0 8px">Lag now: ${lagNow.map(p => `${esc(p.f.toLowerCase())} +${Math.round(p.ms)} ms`).join(" · ")} <span class="xgroup">${XAI.tag()}
+      <a href="#insights" data-tip="“What's behind your lag” on the Insights page">why?</a></span></div>` : "") +
+    `<div class="ov-foot"><span class="sub">${testing ? "checking…" : fresh ? "live 30-s sample" : t?.at ? `full check ${ago(t.at)}` : ""}${t?.public?.isp ? ` · ${esc(t.public.isp)}` : ""}</span>
       <button data-ov="test" ${testing ? "disabled" : ""} class="${testing ? "spin" : ""}">Run check</button></div>`;
 }
 
@@ -87,8 +88,15 @@ function up() {
     `<div class="ov-nums">${num("Uptime, 24 h" + XAI.info("Share of the watched time when the internet wasn't down. Time NetCheck wasn't running, and time this PC was off the Wi-Fi, don't count."),
         pct(d.pct), "", d.pct == null ? "not enough data yet" : `${plural(d.outages, "outage")} · down ${durTxt(d.down_s)}`)}
       ${num("7 days", pct(U["7d"]?.pct), "", "", "mid")}${num("30 days", pct(U["30d"]?.pct), "", "", "mid")}</div>
-    <div class="ov-foot"><span class="sub">${last ? `Last problem: ${esc(last.label)} ${ago(last.start)}, lasted ${durTxt(last.duration_s)}` : "No outages recorded in the last 30 days."}</span></div>`;
+    <div class="ov-foot"><span class="sub">${last ? `Last problem: ${esc(last.label)} ${ago(last.start)}, lasted ${durTxt(last.duration_s)}` : "No outages recorded in the last 30 days."}</span></div>` +
+    (audit ? `<div class="sub" style="margin-top:6px"><a href="#audit">Last week's audit: grade ${esc(audit.grade)} (${Math.round(audit.score)}/100), ${audit.sla_met ? "SLA met" : "SLA not met"} →</a></div>` : "");
 }
+// the latest saved weekly audit, for one line on the Uptime card (refreshed hourly)
+async function loadAudit() {
+  try { audit = (await api("/api/audit/weeks")).weeks.find(w => w.saved && w.score != null) || null; up(); } catch {}
+  setTimeout(loadAudit, 3600e3);
+}
+loadAudit();
 
 function usage() {
   const L = D.live, I = D.insights, el = $("#ovData");
@@ -121,8 +129,8 @@ function devs() {
   const mx = top[0]?.b || 1;
   el.innerHTML = `<div class="ov-nums">${num("Online now" + XAI.info("Devices that answered the last network scan (ARP and ping), or that have internet connections in the router's table right now. Sleeping phones can miss a scan."),
       on, `of ${all.length}`, `scanned ${ago(V.scan_at)}`)}</div>` +
-    (top.length ? `<div class="sub" style="margin:0 0 4px">Most data today</div>` + top.map(x => `<div class="ov-row" data-tip="<b>${esc(devName(x.d))}</b> today<br>↓ ${fmtB(x.dn)}<br>↑ ${fmtB(x.up)}">
-        <span class="nm">${esc(devName(x.d))}</span><div class="bar" style="width:${Math.max(4, 100 * x.b / mx)}%">${x.dn ? `<span class="d" style="flex:${x.dn}"></span>` : ""}${x.up ? `<span class="u" style="flex:${x.up}"></span>` : ""}</div>
+    (top.length ? `<div class="sub" style="margin:0 0 4px">Most data today</div>` + top.map(x => `<div class="ov-row" data-tip="${esc(`<b>${esc(devName(x.d))}</b> today<br>↓ ${fmtB(x.dn)}<br>↑ ${fmtB(x.up)}`)}">
+        <span class="nm">${esc(devName(x.d))}</span>${NC.bar(x.dn, x.up, mx)}
         <span class="num">${fmtB(x.b)}</span></div>`).join("")
       : `<p class="sub" style="margin:0">${V.router_logged_in ? "No per-device usage recorded today yet." : `Per-device data use needs the router login.`}</p>`);
 }
@@ -182,10 +190,20 @@ function render() {
 let pending = null;
 NC.on(() => { if (!pending) pending = setTimeout(() => { pending = null; render(); }, 60); });
 
-// whole card opens its module; buttons inside do their own thing
-document.querySelectorAll(".ov[data-go]").forEach(c => c.addEventListener("click", e => {
-  if (!e.target.closest("button, a, input, select, details, .xinfo")) location.hash = c.dataset.go;
-}));
+// whole card opens its module; buttons inside do their own thing (mouse + keyboard Enter/Space)
+document.querySelectorAll(".ov[data-go]").forEach(c => {
+  c.addEventListener("click", e => {
+    if (!e.target.closest("button, a, input, select, details, .xinfo")) location.hash = c.dataset.go;
+  });
+  c.addEventListener("keydown", e => {
+    if (e.target !== c) return;
+    if (e.key === "Enter") { e.preventDefault(); location.hash = c.dataset.go; }
+    else if (e.key === " ") { e.preventDefault(); }
+  });
+  c.addEventListener("keyup", e => {
+    if (e.target === c && e.key === " ") { location.hash = c.dataset.go; }
+  });
+});
 $("#modOverview").addEventListener("click", e => {
   const b = e.target.closest("[data-ov]"); if (!b) return;
   if (b.dataset.ov === "test") { runTest(); }

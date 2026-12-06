@@ -41,4 +41,20 @@ Revised 2026-11-27 after checking live data and what the router's `admin` accoun
 - **Background mode:** `netcheck_service.pyw` runs NetCheck without a window and logs to `data/netcheck.log`. If NetCheck is already running it exits, and so does `NetCheck.bat` (it just opens the page).
 - **Start with Windows:** a button on the NetCheck app card creates the scheduled task "NetCheck". It runs as you, not elevated, 30 s after logon, restarts on failure and has no time limit. Another button removes it. There's also a "Quit NetCheck" button.
 - **Phone view:** a second listener on port 8766, only while turned on and only while the PC is connected to the same router (checked by the gateway's MAC). It has a Windows firewall rule for the local subnet (added at the admin prompt), a 6-digit PIN with lockout, and 30-day HttpOnly cookies. Phones can read everything and run the connection check; all changes are PC-only. `/m` is a phone page with status, both signal legs, **placement mode**, today's usage and alerts.
-- **Not done:** a QR code for the phone address (no QR library is installed; type the address once).
+- **QR code** for the phone address (2026-12-06): drawn by NetCheck's own encoder (`static/qr.js`, no library), so it works offline. It holds only the address, never the PIN.
+
+## Phase 5: device monitoring & control (2026-11-30)
+- **What the `admin` account can change** (read from its own permission list, `session.access`): full UCI read/write (firewall, DHCP, wireless), `uci apply`/`confirm` with rollback, `iptables-save`, firewall restart, reverse-DNS lookups through the router (`network.rrdns`). It can't run `tc` (no traffic shaping), `conntrack` (no cutting running connections) or `logread` (no DNS query log). `hostapd` isn't present (MediaTek `mtkwifi` driver), so there's no per-device Wi-Fi kick.
+- **Firewall:** OpenWrt 21.02, fw3/iptables. The router already had its own rule refusing two MACs. Kernel modules `xt_mac`, `xt_time`, `xt_limit`, `xt_connlimit`; no `hashlimit`.
+- **Hardware fast path:** the mobile interface carried 7.2 GB while the firewall's FORWARD chain saw 0.7 GB: about 90% of traffic is offloaded after a connection starts. That's why a block stops new connections at once but not a stream already running, and why per-device speed limits with iptables wouldn't work.
+- **Done:** one managed rule "NetCheck: blocked devices" (block, pause, schedules, approval of new devices), presence sessions, services per device from the connection table plus reverse DNS and known address blocks, live connections, behavior flags, "watch" notifications. See the README.
+- **Possible next:** a Wi-Fi deny list (`access_policy`/`access_list` on `ra0`) would kick a device off Wi-Fi entirely, but applying it reloads Wi-Fi for every device; DHCP reservations (fixed IP per device); router-side schedules with `xt_time` so they work while the PC is off (needs checking that the router's iptables has the `time` match).
+
+## Next: MLOps and data engineering (planned 2026-12-05, to build by hand)
+- `docs/DATA_ENGINEERING_PLAN.md`: migrations and UTC timestamps, a raw append-only layer, a Parquet lake queried with DuckDB, silver/gold marts and ML feature tables, a job runner with catch-up and backfills, data-quality checks, catalog, backups.
+- `docs/MLOPS_PLAN.md`: models behind one interface, point-in-time datasets, MLflow tracking and registry, backtests against baselines with a promotion gate, daily training in a subprocess, hot-swapped serving with fallbacks, monitoring (realised accuracy, drift), CI.
+
+## Linux (2026-12-06)
+- `netcheck.sh` starts, stops and installs NetCheck (systemd user service); `requirements.txt` lists the packages.
+- Linux paths in `scanner.py` (ping, `ip -j`, `/proc/net/arp`, `nmcli`), `notify-send` notifications, owner-only credential file. Optimize's PC tweaks stay Windows-only.
+- Tested against recorded Linux command output, not yet on a Linux machine.

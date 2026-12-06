@@ -61,7 +61,8 @@ def mob_sinr(c: Ctx) -> Answer:
     if not rs:
         return Answer("No signal readings in the last 24 hours").say("The radio is read from the router every 15 s while NetCheck is logged in to it.")
     ser = np.array([[x[0], np.nan if x[1] is None else x[1], np.nan if x[2] is None else x[2]] for x in rs["series"]], dtype=float)
-    a = Answer(f"Typical SINR: {rs['lte_sinr']:.0f} dB on 4G, {rs['nr_sinr']:.0f} dB on 5G" if rs["nr_sinr"] is not None else "Signal over the last 24 hours", "")
+    a = Answer(f"Typical SINR: {rs['lte_sinr']:.0f} dB on 4G, {rs['nr_sinr']:.0f} dB on 5G"
+               if rs["lte_sinr"] is not None and rs["nr_sinr"] is not None else "Signal over the last 24 hours", "")
     for i, leg in ((1, "4G anchor"), (2, "5G leg")):
         v = ser[:, i]
         ok = ~np.isnan(v)
@@ -163,6 +164,8 @@ def ins_drivers(c: Ctx) -> Answer:
     f = dr.get("fit") or {}
     if dr.get("unreliable"):
         return Answer("Not reliable yet", "").say(f"On samples it didn't train on, it was off by {f.get('mae', 0):.0f} ms against {f.get('naive_mae', 0):.0f} ms for always guessing your usual latency, so it shows no causes yet.")
+    if not dr.get("shares"):
+        return Answer("Explanations unavailable", "").say("Install the shap Python package to see each condition's share of your latency.")
     a = Answer(f"{dr['shares'][0]['f']} moves your latency most", "")
     a.say("What moves your latency (SHAP): " + join([f"{s['f'].lower()} {s['share'] * 100:.0f}%" for s in dr["shares"][:4]]) + ".")
     if dr.get("now"):

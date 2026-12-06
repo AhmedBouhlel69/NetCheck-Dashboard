@@ -1,5 +1,7 @@
 """NetCheck - local dashboard for your internet connection and the devices on your Wi-Fi."""
 import asyncio
+import ipaddress
+import socket
 import threading
 import time
 from contextlib import asynccontextmanager
@@ -15,18 +17,24 @@ import io
 from datetime import date
 
 import os
+import sys
 
 from fastapi import Request
 from fastapi.responses import JSONResponse, Response
 
 from . import appctl, conn, optimize, radio, scanner
+from .audit import KPIS as AUDIT_KPIS, GROUPS as AUDIT_GROUPS, Audit, to_csv_rows as audit_csv, to_html as audit_html, to_pdf as audit_pdf
+from .behavior import Behavior
+from .control import Control, valid_mac
 from .lan import Lan
 from .history import History
 from .ml import Insights
 from .notify import Notifier, fmt_dur
-from .identify import classify, is_random_mac, vendor_for
-from .router import Router, UbusError, forget_credentials, load_credentials, save_credentials
+from .identify import classify, is_random_mac, norm_mac, vendor_for
+from .router import CREDS_ENCRYPTED, Router, RouterTimeout, UbusError, forget_credentials, load_credentials, save_credentials
 from .usage import UsageTracker
+
+import requests
 
 STATIC = Path(__file__).resolve().parent / "static"
 ROUTER_POLL_S = 5            # whole-network counters: cheap, always every 5 s
@@ -40,6 +48,9 @@ qhist = History()
 insights = Insights(tracker, qhist)
 notifier = Notifier(qhist)
 lan = Lan(qhist)
+behavior = Behavior()
+control = Control(router)
+audit = Audit(qhist)
 STARTED = time.time()
 
 
@@ -57,6 +68,9 @@ def _fmt_bytes(b: float) -> str:
 
 def on_incident(event: str, inc: dict):
     """Called by the quality sampler when an incident has lasted long enough, and when it ends."""
+    mr = float(qhist.get("last_manual_reboot", 0) or 0)
+    if mr and 0 <= inc["start"] - mr < MANUAL_REBOOT_QUIET_S:
+        return  # the router restart you asked for: it's still in the outage log, just no notification
     kind, dur = inc["kind"], fmt_dur(time.time() - inc["start"] if event == "notify" else inc["end"] - inc["start"])
     cat = "degraded" if kind == "degraded" else "outage"
     if event == "notify":
@@ -100,6 +114,10 @@ state = {"scan": None, "scanning": False, "test": None, "testing": False, "speed
 # connection-table cadence + the WAN byte total at the last successful table read (both must cover the same window)
 poll = {"ct_interval": float(CT_MIN_S), "next_ct": 0.0, "ct_wan_ref": None, "ct_prev_at": None,
         "health": {"since": time.time(), "max_ms": 0, "ok": 0, "fail": 0, "entries": None}}
+_poll_lock = threading.Lock()
+_speed_guard = threading.Lock()
+_radio_rep_lock = threading.Lock()
+_radio_rep_cache: tuple[float, dict] | None = None
 
 
 # ---------------- background jobs ----------------
@@ -125,6 +143,13 @@ def _record_health(now: float):
 
 
 def router_poll_once():
+    with _poll_lock:
+        if not router.logged_in or router.expired_since is not None:
+            return
+        _router_poll_once_locked()
+
+
+def _router_poll_once_locked():
     now = time.time()
     do_ct = now >= poll["next_ct"]
     ct = router.conntrack() if do_ct else None
@@ -162,6 +187,10 @@ def router_poll_once():
         for d in (state["scan"] or {}).get("devices", []):
             ip_to_mac[d["ip"]] = d["mac"]  # live ARP beats possibly stale leases
         attributed = tracker.feed_conntrack(ct, ip_to_mac, lan_prefix, covered, now, dt, wan_delta)
+        try:
+            behavior.feed(ct, tracker.last_growth, ip_to_mac, lan_prefix, now)
+        except Exception as e:
+            print("behavior feed error:", e)
         if ct is not None:  # a failed read keeps the old window open, so nothing is lost or double counted
             if wan_delta is not None:
                 cov = state["coverage"]
@@ -247,13 +276,100 @@ async def do_scan():
                 if d["mac"] in known or d.get("is_self") or d.get("is_gateway"):
                     continue
                 nm = names.get(d["mac"]) or d.get("hostname") or (d.get("vendor") or "Unknown") + " device"
+                held = control.quarantine_new
+                if held:
+                    control.quarantine(d["mac"], nm)
+                    monitor_wake.set()
                 notifier.send("new_device", "New device on your Wi-Fi",
                               f"{nm} at {d.get('ip')} ({d.get('vendor') or 'unknown maker'}, {d['mac']})."
-                              + (" It uses a private (randomized) MAC, typical of phones and laptops." if d.get("random_mac") else ""),
+                              + (" It uses a private (randomized) MAC, typical of phones and laptops." if d.get("random_mac") else "")
+                              + (" Its internet is blocked until you approve it on the Devices page." if held else ""),
                               key=f"dev-{d['mac']}")
         tracker.remember(res.get("devices", []), time.time())
     finally:
         state["scanning"] = False
+
+
+# ---------------- presence, behavior and control (every 20 s) ----------------
+MONITOR_EVERY_S = 20
+FLAGS_EVERY_S = 120
+monitor_wake = threading.Event()
+
+
+def online_macs(now: float) -> set[str]:
+    """Online = connections in the router's table in the last 90 s, or answered the latest LAN scan."""
+    on = {m for m, lv in tracker.live.items() if now - lv.get("last_active", 0) < 90}
+    scan = state["scan"] or {}
+    if scan.get("at") and now - scan["at"] < SCAN_EVERY_S + 60:
+        on |= {d["mac"] for d in scan.get("devices", []) if d.get("mac")}
+    on |= {c["mac"] for c in state["router_clients"] if c.get("mac")}
+    on.discard("WAN")
+    return on
+
+
+def usage_rows(mac: str, days: int = 15) -> list[tuple]:
+    since = time.strftime("%Y-%m-%d %H", time.localtime(time.time() - days * 86400))
+    with tracker.lock:
+        return tracker.db.execute("SELECT hour, down + up FROM usage_hourly WHERE mac = ? AND hour >= ? ORDER BY hour",
+                                  (mac, since)).fetchall()
+
+
+def protected_macs() -> set[str]:
+    """This PC and the router: never blocked, or you could lock yourself out."""
+    out = {d["mac"] for d in (state["scan"] or {}).get("devices", []) if d.get("is_self") or d.get("is_gateway")}
+    self_mac = scanner.local_network().get("mac")
+    if self_mac:
+        out.add(norm_mac(self_mac))
+    gm = gateway_mac()
+    if gm:
+        out.add(gm)
+    return out
+
+
+def on_presence(event: str, mac: str, sess: dict):
+    if not control.policy(mac).get("watch"):
+        return
+    name = _device_names().get(mac, mac)
+    if event == "online":
+        notifier.send("device_watch", f"{name} is online",
+                      f"It showed up at {time.strftime('%H:%M', time.localtime(sess['start']))}.",
+                      key=f"watch-{mac}-on-{int(sess['start'])}")
+    else:
+        notifier.send("device_watch", f"{name} went offline",
+                      f"Last seen {time.strftime('%H:%M', time.localtime(sess['last']))}, "
+                      f"after {fmt_dur(sess['last'] - sess['start'])} online.",
+                      key=f"watch-{mac}-off-{int(sess['start'])}")
+
+
+behavior.on_change = on_presence
+
+
+def check_behavior():
+    seen, names = tracker.seen(), _device_names()
+    for mac in set(behavior.live) | set(behavior.open):
+        for f in behavior.flags(mac, usage_rows(mac), (seen.get(mac) or {}).get("type")):
+            if f["level"] == "warning":
+                notifier.send("behavior", f"{names.get(mac, mac)}: {f['label'][:1].lower() + f['label'][1:]}", f["why"],
+                              key=f"beh-{mac}-{f['id']}-{time.strftime('%Y-%m-%d')}")
+
+
+def monitor_loop():
+    last_flags = 0.0
+    while True:
+        now = time.time()
+        try:
+            behavior.update_presence(online_macs(now), now)
+            if router.logged_in and router.expired_since is None:
+                behavior.resolve_pending(router)
+                control.sync(now)
+            behavior.flush(now)
+            if now - last_flags > FLAGS_EVERY_S:
+                last_flags = now
+                check_behavior()
+        except Exception as e:
+            print("monitor error:", type(e).__name__, e)
+        monitor_wake.wait(MONITOR_EVERY_S)
+        monitor_wake.clear()
 
 
 async def scan_loop():
@@ -276,13 +392,20 @@ async def lifespan(app):
     threading.Thread(target=router_loop, daemon=True).start()
     threading.Thread(target=qhist.loop, args=(state,), daemon=True).start()
     threading.Thread(target=insights_loop, daemon=True).start()
+    threading.Thread(target=audit_loop, daemon=True, name="audit").start()
     threading.Thread(target=auto_speed_loop, daemon=True).start()
     threading.Thread(target=radio_loop, daemon=True).start()
     threading.Thread(target=auto_recover_loop, daemon=True).start()
+    threading.Thread(target=monitor_loop, daemon=True, name="monitor").start()
     threading.Thread(target=lan.watch, args=(app, gateway_mac), daemon=True, name="phone-view-watch").start()
     task = asyncio.create_task(scan_loop())
     yield
     task.cancel()
+    lan.stop()
+    try:
+        behavior.flush(time.time(), force=True)
+    except Exception:
+        pass
 
 
 app = FastAPI(title="NetCheck", lifespan=lifespan)
@@ -309,6 +432,57 @@ async def phone_gate(request: Request, call_next):
         verdict, "Only available on the PC running NetCheck")}, status_code=401 if verdict == "auth" else 403)
 
 
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+_OWN_NAMES = {n for h in {socket.gethostname().lower()} for n in (h, h + ".local", h + ".lan", h + ".home")}
+
+
+def _hostname(host: str) -> str:
+    """'127.0.0.1:8765' -> '127.0.0.1', '[::1]:8765' -> '::1'."""
+    host = host.strip().lower()
+    if host.startswith("["):
+        return host[1:host.find("]")] if "]" in host else host
+    return host.rsplit(":", 1)[0] if host.count(":") == 1 else host
+
+
+def _host_ok(host: str) -> bool:
+    """Only addresses that can't be a website's name: an IP, localhost or this PC's own name. This stops DNS
+    rebinding, where a website points its own domain at 127.0.0.1 to read NetCheck's pages as if it were NetCheck."""
+    name = _hostname(host)
+    if name == "localhost" or name in _OWN_NAMES:
+        return True
+    try:
+        ipaddress.ip_address(name)
+        return True
+    except ValueError:
+        return False
+
+
+def request_guard(method: str, path: str, headers) -> str | None:
+    """None = allow, else the reason for refusing. Other websites must not drive NetCheck through your browser:
+    no changes (quit, phone view, router logout, load test...) and no API reads from a page that isn't NetCheck's own.
+    Tools without a browser (NetCheck.bat, curl) send neither Origin nor Sec-Fetch-Site and are allowed."""
+    host = headers.get("host", "")
+    if not _host_ok(host):
+        return "Unknown host name"
+    site = headers.get("sec-fetch-site")
+    if path.startswith("/api/") and site in ("cross-site", "same-site"):
+        return "Requests from other websites aren't allowed"
+    if method not in SAFE_METHODS:
+        origin = headers.get("origin")
+        if origin is not None and origin.lower() not in (f"http://{host.lower()}", f"https://{host.lower()}"):
+            return "Requests from other websites aren't allowed"
+    return None
+
+
+@app.middleware("http")
+async def site_guard(request: Request, call_next):
+    """Runs first (added last): refuse other websites before anything else looks at the request."""
+    why = request_guard(request.method, request.url.path, request.headers)
+    if why:
+        return JSONResponse({"detail": why}, status_code=403)
+    return await call_next(request)
+
+
 @app.get("/")
 def index():
     return FileResponse(STATIC / "index.html")
@@ -326,6 +500,7 @@ def live():
     return {"pc": conn.pc_traffic(), "adapter": {k: net.get(k) for k in ("alias", "ip", "gateway", "speed", "mac")},
             "wan": state["router_wan"], "wan_rate": state["wan_rate"], "router_system": state["router_system"],
             "wan_usage": tracker.totals().get("WAN"), "coverage": state["coverage"],
+            "platform": "windows" if scanner.IS_WIN else sys.platform, "creds_encrypted": CREDS_ENCRYPTED,
             "router": {"logged_in": router.logged_in, "host": router.host, "user": router.username,
                        "error": state["router_error"] or router.last_error, "polled": state["router_polled"],
                        **router.status()},
@@ -357,11 +532,17 @@ class SpeedReq(BaseModel):
 
 @app.post("/api/speedtest")
 async def speedtest(req: SpeedReq):
-    state["speeding"] = True
+    with _speed_guard:
+        if state["speeding"] or state["loadtesting"]:
+            raise HTTPException(409, "A speed or load test is already running")
+        state["speeding"] = True
     try:
-        res = await asyncio.to_thread(conn.speed_test, min(req.max_mb_down, 500), min(req.max_mb_up, 100))
+        down_mb = max(1, min(req.max_mb_down, 500))
+        up_mb = max(1, min(req.max_mb_up, 100))
+        res = await asyncio.to_thread(conn.speed_test, down_mb, up_mb)
     finally:
-        state["speeding"] = False
+        with _speed_guard:
+            state["speeding"] = False
     if "error" in res:
         raise HTTPException(409, res["error"])
     state["speed"] = res
@@ -429,16 +610,21 @@ def auto_speed_loop():
         try:
             hours = float(qhist.get("auto_speed_hours", 0) or 0)
             mb = int(qhist.get("auto_speed_mb", 10) or 10)
-            last_auto = next((s["at"] for s in qhist.speeds(200) if s["auto"]), 0)
+            last_auto = next((s["at"] for s in qhist.speeds(200, include_radio=False) if s["auto"]), 0)
             mo = (insights._cache or {}).get("month") or {}
             plan_full = mo.get("quota_gb") and mo["used"] >= 0.9 * mo["quota_gb"] * 1e9
-            if (hours > 0 and time.time() - last_auto >= hours * 3600 and not plan_full and qhist._open is None
-                    and not state["speeding"] and not state.get("loadtesting")):
-                state["speeding"] = True
+            run_it = False
+            if hours > 0 and time.time() - last_auto >= hours * 3600 and not plan_full and qhist._open is None:
+                with _speed_guard:
+                    if not state["speeding"] and not state.get("loadtesting"):
+                        state["speeding"] = True
+                        run_it = True
+            if run_it:
                 try:
                     res = conn.speed_test(max(1, round(mb * 0.8)), max(1, round(mb * 0.2)), seconds=6)
                 finally:
-                    state["speeding"] = False
+                    with _speed_guard:
+                        state["speeding"] = False
                 if "error" not in res:
                     state["speed"] = res
                     qhist.add_speed(res, auto=True)
@@ -459,6 +645,8 @@ def devices():
     now = time.time()
     scan = state["scan"] or {}
     names, totals, seen = tracker.names(), tracker.totals(), tracker.seen()
+    policies = control.policies()
+    reasons, last_seen = control.reasons(now, policies=policies), behavior.last_seen()
     leases = state["router_leases"]
     wifi = {c["mac"]: c for c in state["router_clients"]}
     by_mac: dict[str, dict] = {}
@@ -511,6 +699,11 @@ def devices():
                 d["type_why"] = "identified in an earlier scan, while it was online (open ports are only checked then)"
         d["custom_name"] = names.get(mac)
         d["usage"] = totals.get(mac)
+        d["control"] = control.device_state(mac, reasons, policies=policies)
+        d["online_since"] = behavior.online_since(mac)
+        d["last_seen"] = last_seen.get(mac)
+        d["flags"] = behavior.flags_cache.get(mac) or []
+        d["top_service"] = next((c["service"] for c in behavior.live.get(mac, []) if c.get("service")), None)
         lv = tracker.live.get(mac) or {}
         if now - lv.get("last_active", 0) < 30:
             d["online"] = True  # has internet connections right now (sleeping phones skip ARP scans)
@@ -521,7 +714,88 @@ def devices():
                                                    - ((d.get("usage") or {}).get("today_up") or 0)))
     return {"devices": devs, "scan_at": scan.get("at"), "scan_took": scan.get("took_s"), "subnet": scan.get("subnet"),
             "router_logged_in": router.logged_in,
-            "byte_counters": any(c.get("down_bytes") is not None for c in state["router_clients"]), "now": now}
+            "byte_counters": any(c.get("down_bytes") is not None for c in state["router_clients"]), "now": now,
+            "control": control.status(), "monitor_started": STARTED}
+
+
+@app.get("/api/devices/{mac}/activity")
+def device_activity(mac: str, days: int = 7):
+    """One device's behavior: when it was online, hourly use, the services it talks to, live connections, flags."""
+    m = valid_mac(mac)
+    if not m:
+        raise HTTPException(400, "Not a MAC address")
+    days = max(1, min(days, 30))
+    now = time.time()
+    midnight = time.mktime(time.localtime(now)[:3] + (0, 0, 0, 0, 0, -1))
+    seen = tracker.seen().get(m) or {}
+    return {"mac": m, "now": now, "days": days,
+            "sessions": behavior.sessions(m, now - days * 86400), "online_since": behavior.online_since(m),
+            "usage": tracker.history(m, days * 24),
+            "services_today": behavior.services(m, midnight), "services_week": behavior.services(m, now - 7 * 86400),
+            "live": behavior.live.get(m, [])[:60], "live_at": behavior.live_at,
+            "flags": behavior.flags(m, usage_rows(m), seen.get("type")),
+            "control": control.device_state(m), "log": control.history(m, 30)}
+
+
+class ControlReq(BaseModel):
+    action: str
+    minutes: float | None = None
+    schedules: list[dict] | None = None
+
+
+@app.post("/api/devices/{mac}/control")
+async def device_control(mac: str, req: ControlReq):
+    """block / unblock / pause (minutes) / resume / schedule (schedules) / approve / watch / unwatch."""
+    m = valid_mac(mac)
+    if not m:
+        raise HTTPException(400, "Not a MAC address")
+    if not router.logged_in and req.action not in ("watch", "unwatch"):
+        raise HTTPException(409, "Log in to the router first (Connection page): blocks live in the router's firewall.")
+    try:
+        control.act(m, req.action, req.minutes, req.schedules, protected_macs(), _device_names().get(m))
+    except (ValueError, KeyError, TypeError) as e:
+        raise HTTPException(400, str(e) or "Invalid request")
+    if req.action == "unblock" and m in control.router_blocks:
+        try:
+            await asyncio.to_thread(control.unblock_router_rule, m)
+            control.log(m, "unblock_router", "taken off the router's own block rule")
+        except Exception as e:
+            raise HTTPException(502, f"Couldn't change the router's own rule: {type(e).__name__}: {e}")
+    st = await asyncio.to_thread(control.sync)
+    return {"device": control.device_state(m), "status": st}
+
+
+@app.get("/api/control")
+def control_info():
+    names = _device_names()
+    policies = control.policies()
+    reasons = control.reasons(policies=policies)
+    return {**control.status(), "log": control.history(None, 60), "names": names,
+            "policies": {m: control.device_state(m, reasons, policies=policies) for m in policies}}
+
+
+class ControlSettingsReq(BaseModel):
+    quarantine_new: bool
+
+
+@app.post("/api/control/settings")
+def control_settings(req: ControlSettingsReq):
+    control.set_setting("quarantine_new", "1" if req.quarantine_new else "0")
+    control.log(None, "setting", "New devices are now blocked until you approve them" if req.quarantine_new
+                else "New devices get internet straight away again")
+    return control.status()
+
+
+@app.post("/api/control/unblock_all")
+async def control_unblock_all():
+    control.unblock_all()
+    return await asyncio.to_thread(control.sync, None, True)
+
+
+@app.post("/api/control/sync")
+async def control_sync():
+    """Read the router's firewall again and check what it really refuses."""
+    return await asyncio.to_thread(control.sync, None, True)
 
 
 class NameReq(BaseModel):
@@ -530,13 +804,16 @@ class NameReq(BaseModel):
 
 @app.post("/api/devices/{mac}/name")
 def rename(mac: str, req: NameReq):
-    tracker.set_name(mac.upper(), req.name)
+    m = valid_mac(mac)
+    if not m:
+        raise HTTPException(400, "Not a MAC address")
+    tracker.set_name(m, req.name)
     return {"ok": True}
 
 
 @app.get("/api/history")
 def history(mac: str | None = None, hours: int = 24):
-    return tracker.history(mac.upper() if mac else None, min(hours, 24 * 31))
+    return tracker.history(mac.upper() if mac else None, max(1, min(hours, 24 * 31)))
 
 
 # ---------------- router ----------------
@@ -547,16 +824,25 @@ class LoginReq(BaseModel):
     remember: bool = False
 
 
+def _clean_router_host(raw: str) -> str:
+    h = (raw or "").strip().removeprefix("https://").removeprefix("http://").rstrip("/")
+    if not h or any(c in h for c in " /\\?#@\t\r\n"):
+        raise HTTPException(400, "Enter a router IP address or hostname (for example 192.168.1.1)")
+    return h
+
+
 @app.post("/api/router/login")
 async def router_login(req: LoginReq):
+    host = _clean_router_host(req.host)
+    user = req.username.strip()
     try:
-        await asyncio.to_thread(router.login, req.host.strip(), req.username.strip(), req.password)
+        await asyncio.to_thread(router.login, host, user, req.password)
     except UbusError as e:
         raise HTTPException(401, str(e))
     except Exception as e:
-        raise HTTPException(502, f"Can't reach the router at {req.host}: {type(e).__name__}")
+        raise HTTPException(502, f"Can't reach the router at {host}: {type(e).__name__}")
     if req.remember:
-        save_credentials(req.host.strip(), req.username.strip(), req.password)
+        save_credentials(host, user, req.password)
     else:
         forget_credentials()
     try:
@@ -566,13 +852,37 @@ async def router_login(req: LoginReq):
     return {"ok": True}
 
 
+MANUAL_REBOOT_QUIET_S = 300  # outages starting this soon after a restart you asked for don't notify
+
+
+@app.post("/api/router/reboot")
+async def router_reboot():
+    """Restart the router (top bar button). Every device loses internet for about 2 minutes."""
+    if not router.logged_in or router.expired_since is not None:
+        raise HTTPException(409, "Log in to the router first (Connection page).")
+    now = time.time()
+    unconfirmed = False
+    try:
+        await asyncio.to_thread(router.call, "system", "reboot")
+    except (RouterTimeout, requests.exceptions.ConnectionError):
+        unconfirmed = True  # it went down before answering: almost always the restart itself
+    except Exception as e:
+        raise HTTPException(502, f"The router didn't accept the restart: {type(e).__name__}: {e}")
+    qhist.put("last_manual_reboot", now)
+    if qhist._open:
+        qhist._open["auto_restarted"] = True  # automatic recovery mustn't restart it a second time
+    print("router reboot requested from the dashboard" + (" (router stopped answering)" if unconfirmed else ""))
+    return {"ok": True, "at": now, "expect_s": 120, "unconfirmed": unconfirmed}
+
+
 @app.post("/api/router/logout")
 def router_logout():
-    router.logout()
-    state.update(router_clients=[], router_leases={}, router_wan={}, router_system={}, router_polled=None,
-                 router_error=None, wan_prev=None)
-    poll.update(ct_interval=float(CT_MIN_S), next_ct=0.0, ct_wan_ref=None, ct_prev_at=None)
-    tracker.ct_prev, tracker.ct_ready = {}, False  # the next login starts a fresh baseline
+    with _poll_lock:
+        router.logout()
+        state.update(router_clients=[], router_leases={}, router_wan={}, router_system={}, router_polled=None,
+                     router_error=None, wan_prev=None)
+        poll.update(ct_interval=float(CT_MIN_S), next_ct=0.0, ct_wan_ref=None, ct_prev_at=None)
+        tracker.ct_prev, tracker.ct_ready = {}, False  # the next login starts a fresh baseline
     return {"ok": True}
 
 
@@ -607,7 +917,11 @@ def router_raw(obj: str, method: str, params: str = "{}"):
                       "getBoardJSON", "getDHCPLeases", "getHostHints", "getConntrackList", "access", "stat"}:
         raise HTTPException(400, "Only read methods are allowed")
     try:
-        return router.call(obj, method, _json.loads(params))
+        parsed = _json.loads(params)
+    except ValueError as e:
+        raise HTTPException(400, f"Invalid JSON params: {e}")
+    try:
+        return router.call(obj, method, parsed)
     except UbusError as e:
         raise HTTPException(400, str(e))
 
@@ -641,13 +955,15 @@ def opt_last():
 
 @app.post("/api/optimize/loadtest")
 async def opt_loadtest():
-    if state["loadtesting"] or state["speeding"]:
-        raise HTTPException(409, "A load or speed test is already running")
-    state["loadtesting"] = True
+    with _speed_guard:
+        if state["loadtesting"] or state["speeding"]:
+            raise HTTPException(409, "A load or speed test is already running")
+        state["loadtesting"] = True
     try:
         f = await asyncio.to_thread(optimize.load_test)
     finally:
-        state["loadtesting"] = False
+        with _speed_guard:
+            state["loadtesting"] = False
     state["loadtest_finding"] = f
     if state["opt"]:
         state["opt"]["findings"] = [f if x["id"] == "bufferbloat" else x for x in state["opt"]["findings"]]
@@ -693,6 +1009,23 @@ def _device_names() -> dict:
     return names
 
 
+def audit_loop():
+    """Freeze each finished week's audit once (Monday after midnight) and say so; checks hourly."""
+    time.sleep(60)
+    while True:
+        try:
+            new = audit.freeze_finished()
+            if new:
+                r = max(new, key=lambda r: r["start"])  # after a long break, announce only the latest week
+                sla = {True: "SLA met", False: "SLA not met", None: "SLA not judged"}[r["sla_met"]]
+                notifier.send("audit", f"Weekly router audit: grade {r['grade']}",
+                              f"Week {r['week']} scored {r['score']:.0f}/100, {sla}. Open NetCheck → Audit for the full report.",
+                              key=f"audit-{r['week']}")
+        except Exception as e:
+            print("audit error:", e)
+        time.sleep(3600)
+
+
 def insights_loop():
     """Retrain every 5 minutes in the background so the dashboard never waits for the models."""
     time.sleep(20)  # let the first router poll and samples land
@@ -724,9 +1057,20 @@ def save_settings(req: SettingsReq):
 
 
 # ---------------- mobile link (5G NSA radio) ----------------
+def _radio_report_cached() -> dict:
+    global _radio_rep_cache
+    now = time.time()
+    with _radio_rep_lock:
+        if _radio_rep_cache and now - _radio_rep_cache[0] < 20:
+            return _radio_rep_cache[1]
+        rep = radio.report(qhist)
+        _radio_rep_cache = (time.time(), rep)
+        return rep
+
+
 @app.get("/api/radio")
 async def radio_report():
-    rep = await asyncio.to_thread(radio.report, qhist)
+    rep = await asyncio.to_thread(_radio_report_cached)
     return {"now": state.get("radio"), "error": state.get("radio_error"), **rep}
 
 
@@ -800,16 +1144,17 @@ def auto_speed(req: AutoSpeedReq):
 @app.get("/api/app")
 def app_info():
     """Cheap: also used by NetCheck.bat / netcheck_service.pyw to see whether NetCheck already runs."""
-    return {"ok": True, "mode": os.environ.get("NETCHECK_MODE", "console"), "pid": os.getpid(), "started": STARTED}
+    return {"ok": True, "mode": os.environ.get("NETCHECK_MODE", "console"), "pid": os.getpid(), "started": STARTED,
+            "platform": "windows" if scanner.IS_WIN else sys.platform}
 
 
 @app.get("/api/app/status")
-async def app_status():
-    task, fw, cat = await asyncio.gather(asyncio.to_thread(appctl.task_status), asyncio.to_thread(appctl.firewall_rule_exists),
-                                         asyncio.to_thread(appctl.network_category))
+async def app_status(force: bool = False):
+    sys_st = await asyncio.to_thread(appctl.system_status, force)
     mode = os.environ.get("NETCHECK_MODE", "console")
-    return {**app_info(), "task": task, "log": str(qhist_log_path()) if mode == "background" else None,
-            "lan": {**lan.status(scanner.local_network().get("ip")), "firewall": fw, "network_category": cat}}
+    return {**app_info(), "task": sys_st["task"], "log": str(qhist_log_path()) if mode == "background" else None,
+            "lan": {**lan.status(scanner.local_network().get("ip")), "firewall": sys_st["firewall"],
+                    "network_category": sys_st["network_category"]}}
 
 
 def qhist_log_path():
@@ -826,14 +1171,30 @@ async def app_autostart(req: OnReq):
     res = await asyncio.to_thread(appctl.install_task if req.on else appctl.remove_task)
     if not res["ok"]:
         raise HTTPException(500, res["output"])
-    return await app_status()
+    return await app_status(force=True)
 
 
 @app.post("/api/app/quit")
 def app_quit():
     lan.stop()
+    try:
+        behavior.flush(time.time(), force=True)
+    except Exception:
+        pass
     appctl.quit_soon()
     return {"ok": True}
+
+
+@app.post("/api/app/restart")
+def app_restart(request: Request):
+    lan.stop()
+    try:
+        behavior.flush(time.time(), force=True)
+    except Exception:
+        pass
+    port = request.url.port or 8765
+    appctl.restart_soon(port)
+    return JSONResponse({"ok": True, "pid": os.getpid(), "started": STARTED}, headers={"Connection": "close"})
 
 
 @app.post("/api/lan/enable")
@@ -849,7 +1210,7 @@ async def lan_enable():
     lan.pin()
     qhist.put("lan_enabled", "1")
     lan.start(app)
-    return await app_status()
+    return await app_status(force=True)
 
 
 @app.post("/api/lan/disable")
@@ -861,7 +1222,7 @@ async def lan_disable():
         res = await asyncio.to_thread(appctl.remove_firewall_rule)
         if not res["ok"]:
             raise HTTPException(500, f"Phone view is off, but removing the firewall rule failed: {res['output']}")
-    return await app_status()
+    return await app_status(force=True)
 
 
 @app.post("/api/lan/newpin")
@@ -929,7 +1290,7 @@ def _local(ts: float | None) -> str:
 
 @app.get("/api/report/incidents.csv")
 def report_incidents(days: int = 30):
-    incs = qhist.incidents(time.time() - min(days, 90) * 86400)
+    incs = qhist.incidents(time.time() - max(1, min(days, 90)) * 86400, include_radio=False)
     return _csv("incidents", ["start", "end", "duration_min", "type", "worst_latency_ms", "max_packet_loss_pct"],
                 [[_local(i["start"]), _local(i["end"]) or "ongoing", round(i["duration_s"] / 60, 1), i["label"],
                   "" if i["worst_rtt"] is None else ("no reply" if i["worst_rtt"] >= 2000 else round(i["worst_rtt"])),
@@ -940,7 +1301,79 @@ def report_incidents(days: int = 30):
 def report_speedtests():
     return _csv("speedtests", ["time", "download_mbps", "upload_mbps", "data_used_mb", "idle_latency_ms", "scheduled"],
                 [[_local(s["at"]), s["down_mbps"], s["up_mbps"], round((s["bytes"] or 0) / 1e6, 1),
-                  "" if s["rtt"] is None else round(s["rtt"]), "yes" if s["auto"] else "no"] for s in reversed(qhist.speeds(10000))])
+                  "" if s["rtt"] is None else round(s["rtt"]), "yes" if s["auto"] else "no"]
+                 for s in reversed(qhist.speeds(10000, include_radio=False))])
+
+
+# ---------------- weekly audit: KPIs against SLA / QoS targets (netcheck/audit.py) ----------------
+def _audit_report(week: str | None, refresh: bool = False) -> dict:
+    try:
+        return audit.report(week, refresh=refresh)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/api/audit/weeks")
+def audit_weeks():
+    return {"weeks": audit.weeks(), "targets": audit.targets(), "groups": AUDIT_GROUPS,
+            "kpis": [{"key": k, "group": v[0], "label": v[1], "unit": v[2], "better": v[3], "default_target": v[4],
+                      "default_warn": v[5], "weight": v[6], "sla": v[7], "what": v[8]} for k, v in AUDIT_KPIS.items()]}
+
+
+@app.get("/api/audit/report")
+def audit_report(week: str | None = None):
+    return _audit_report(week)
+
+
+class AuditWeekReq(BaseModel):
+    week: str
+
+
+@app.post("/api/audit/regenerate")
+def audit_regenerate(req: AuditWeekReq):
+    """Recompute a stored week from the raw data still on file, with the current targets."""
+    return _audit_report(req.week, refresh=True)
+
+
+@app.get("/api/audit/report.html")
+def audit_report_html(week: str | None = None):
+    return Response(audit_html(_audit_report(week)), media_type="text/html")
+
+
+@app.get("/api/audit/report.pdf")
+def audit_report_pdf(week: str | None = None):
+    """A4 PDF of the printable report, rendered by headless Edge (takes a few seconds)."""
+    rep = _audit_report(week)
+    try:
+        pdf = audit_pdf(rep)
+    except RuntimeError as e:
+        raise HTTPException(503, str(e))
+    return Response(pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="netcheck-audit-{rep["week"]}.pdf"'})
+
+
+@app.get("/api/audit/report.csv")
+def audit_report_csv(week: str | None = None):
+    rep = _audit_report(week)
+    head, rows = audit_csv(rep)
+    buf = io.StringIO("﻿")  # BOM: Excel then reads "≥" and "–" correctly
+    buf.seek(0, io.SEEK_END)
+    csv.writer(buf).writerows([head, *rows])
+    return Response(buf.getvalue(), media_type="text/csv",
+                    headers={"Content-Disposition": f'attachment; filename="netcheck-audit-{rep["week"]}.csv"'})
+
+
+class AuditTargetsReq(BaseModel):
+    targets: dict | None = None
+    reset: bool = False
+
+
+@app.post("/api/audit/targets")
+def audit_targets(req: AuditTargetsReq):
+    try:
+        return {"targets": audit.reset_targets() if req.reset else audit.set_targets(req.targets or {})}
+    except (ValueError, TypeError) as e:
+        raise HTTPException(400, str(e))
 
 
 # ---------------- analyst: NetCheck's own figures explained in plain English (netcheck/analyst; not a chatbot) ----------------

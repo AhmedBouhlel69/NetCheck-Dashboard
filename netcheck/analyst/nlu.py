@@ -153,7 +153,7 @@ def parse_times(text: str, now: datetime | None = None, billing_day: int = 1) ->
         h0, h1 = _clock(m.group(1), m.group(2), m.group(3) or ap2), _clock(m.group(4), m.group(5), ap2)
         if h0 is not None and h1 is not None:
             add(m, ("clock", h0, h1 if h1 > h0 else h1 + 24))
-    for m in re.finditer(r"\b(?:at|around|about|by) (\d{1,2})(?::(\d{2}))? ?(am|pm|h)?\b|\b(\d{1,2}) ?(am|pm)\b|\b(\d{1,2}):(\d{2})\b", t):
+    for m in re.finditer(r"\b(?:at|around|about|by) (\d{1,2})(?::(\d{2}))? ?(am|pm|h)?\b(?!\s*(?:ms|mb/s|mbps|mb|gb|kb|%|dbm?|devices?|minutes?|mins?|hours?|hrs?|days?|weeks?|times?|s\b))|\b(\d{1,2}) ?(am|pm)\b|\b(\d{1,2}):(\d{2})\b", t):
         if m.group(1):
             if not (m.group(2) or m.group(3)) and int(m.group(1)) > 24:
                 continue

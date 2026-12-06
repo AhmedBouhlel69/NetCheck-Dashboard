@@ -1,0 +1,11 @@
+# NetCheck needs Python 3.10 or newer.
+fastapi>=0.110
+uvicorn>=0.29
+pydantic>=2.5
+requests>=2.31
+numpy>=1.26
+pandas>=2.1
+psutil>=5.9
+scikit-learn>=1.4
+# optional: SHAP explanations on the Insights page ("why" behind the predictions); NetCheck runs without it
+# shap>=0.45

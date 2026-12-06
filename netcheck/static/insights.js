@@ -53,7 +53,7 @@ function timeChart(el, cfg) {
       s += `<path d="${d}" fill="none" stroke="${se.color}" stroke-width="2" stroke-linejoin="round" ${se.dash ? 'stroke-dasharray="5 4"' : ""}/>`;
     }
   }
-  if (cfg.refLine) { const y = Y(cfg.refLine.v); s += `<line x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}" class="ref"/><text x="${W - padR}" y="${y - 4}" text-anchor="end" class="axis">${esc(cfg.refLine.label)}</text>`; }
+  if (cfg.refLine) { const y = Y(cfg.refLine.v); s += `<line x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}" class="ref"/><text x="${W - padR - 2}" y="${y - 5}" text-anchor="end" class="axis" style="paint-order:stroke;stroke:var(--surface);stroke-width:3.5px;stroke-linejoin:round">${esc(cfg.refLine.label)}</text>`; }
   for (const mk of cfg.markers || []) { const x = X(mk.t.getTime());
     s += `<g data-tip="${esc(mk.tip)}"><line x1="${x}" x2="${x}" y1="${padT}" y2="${padT + ih}" class="incident"/><path d="M${x - 5},${padT} h10 l-5,7z" class="incident-mark"/></g>`; }
   // hover slices
@@ -296,7 +296,12 @@ function render() {
     for (let i = 0; i <= 4; i++) { const y = Y(mxY * i / 4); s2 += `<line x1="${pl}" x2="${W - pr}" y1="${y}" y2="${y}" class="grid"/><text x="${pl - 6}" y="${y + 4}" text-anchor="end" class="axis">${Math.round(mxY * i / 4)} ms</text>`;
       const x = X(mxX * i / 4); s2 += `<text x="${x}" y="${H - 8}" text-anchor="middle" class="axis">${+(mxX * i / 4).toFixed(1)} Mb/s</text>`; }
     for (const [x, y] of ld.points) s2 += `<circle cx="${X(x).toFixed(1)}" cy="${Y(Math.min(y, mxY)).toFixed(1)}" r="3" fill="var(--down)" fill-opacity=".45" stroke="var(--surface)" stroke-width="1" data-tip="${x} Mb/s → ${Math.round(y)} ms"/>`;
-    if (ld.slope != null) s2 += `<line x1="${X(0)}" y1="${Y(ld.intercept)}" x2="${X(mxX)}" y2="${Y(Math.min(mxY, ld.intercept + ld.slope * mxX))}" stroke="var(--up)" stroke-width="2"/>`;
+    if (ld.slope != null) {
+      let xEnd = mxX, yEnd = ld.intercept + ld.slope * mxX;
+      if (yEnd > mxY && ld.slope > 0) { xEnd = Math.max(0, Math.min(mxX, (mxY - ld.intercept) / ld.slope)); yEnd = mxY; }
+      else if (yEnd < 0 && ld.slope < 0) { xEnd = Math.max(0, Math.min(mxX, -ld.intercept / ld.slope)); yEnd = 0; }
+      s2 += `<line x1="${X(0)}" y1="${Y(Math.max(0, Math.min(mxY, ld.intercept)))}" x2="${X(xEnd)}" y2="${Y(yEnd)}" stroke="var(--up)" stroke-width="2"/>`;
+    }
     sc.innerHTML = s2 + `<line x1="${pl}" x2="${W - pr}" y1="${pt + ih}" y2="${pt + ih}" class="baseline"/></svg>`;
   }
   $("#scMeta").innerHTML = (ld && ld.slope != null ? `Each extra Mb/s on the network adds <b>${ld.slope.toFixed(1)} ms</b> of lag (fit R² ${ld.r2.toFixed(2)}).` : "Fits a robust line once there are busy moments to learn from.") +
@@ -304,9 +309,9 @@ function render() {
 
   // device share
   const sh = dev[shareKey] || [], tot = sh.reduce((a, d) => a + d.bytes, 0), mxS = Math.max(1, ...sh.map(d => d.bytes));
-  $("#share").innerHTML = sh.length ? sh.slice(0, 10).map(d => `<div class="share-row" data-tip="<b>${esc(d.name)}</b><br>↓ ${fmtB(d.down)}<br>↑ ${fmtB(d.up)}"><span class="nm">${esc(d.name)}</span>
-      <div class="bar" style="width:${Math.max(3, 100 * d.bytes / mxS)}%"><span class="d" style="flex:${d.down}"></span><span class="u" style="flex:${d.up}"></span></div>
-      <span class="num">${fmtB(d.bytes)} <span class="sub">${Math.round(100 * d.bytes / tot)}%</span></span></div>`).join("")
+  $("#share").innerHTML = sh.length ? sh.slice(0, 10).map(d => `<div class="share-row" data-tip="${esc(`<b>${esc(d.name)}</b><br>↓ ${fmtB(d.down)}<br>↑ ${fmtB(d.up)}`)}"><span class="nm">${esc(d.name)}</span>
+      ${NC.bar(d.down, d.up, mxS)}
+      <span class="num">${fmtB(d.bytes)} <span class="sub">${Math.round(100 * d.bytes / Math.max(tot, 1))}%</span></span></div>`).join("")
     : `<p class="sub empty">No per-device usage recorded in this period yet.</p>`;
 
   // anomalies & incidents
@@ -332,8 +337,8 @@ function render() {
   const cl = dev.clusters || [];
   const clv = w => (w.f === "Total data" || w.f === "Data per active hour" ? fmtB : XAI.pct)(w.value);
   $("#clusters").innerHTML = cl.length ? `<table><thead><tr><th>Device</th><th>Behavior group</th><th>Why this group</th><th class="num">Total</th><th class="num">Active hours</th><th class="num">Night share</th></tr></thead><tbody>` +
-    cl.map(c => `<tr><td>${esc(c.name)}</td><td><span class="tag" data-tip="${c.label_why ? `<b>${esc(c.label)}</b><br>Named so because ${esc(c.label_why)}.` : ""}">${esc(c.label)}</span></td>
-      <td class="sub" data-tip="${c.why ? esc(`Each feature's share of the margin that keeps this device closer to its own group than to the next closest (${c.alt === c.label ? `another “${c.alt}” group` : c.alt}):<br>` +
+    cl.map(c => `<tr><td>${esc(c.name)}</td><td><span class="tag" data-tip="${c.label_why ? esc(`<b>${esc(c.label)}</b><br>Named so because ${esc(c.label_why)}.`) : ""}">${esc(c.label)}</span></td>
+      <td class="sub" data-tip="${c.why ? esc(`Each feature's share of the margin that keeps this device closer to its own group than to the next closest (${c.alt === c.label ? `another “${esc(c.alt)}” group` : esc(c.alt)}):<br>` +
         c.why.map(w => `${w.f}: ${Math.round(100 * w.share)}%`).join("<br>") + "<br>Shares above 100% mean other features point slightly the other way.") : ""}">${c.why ? c.why.map(w => `${w.dir} ${esc(w.f.toLowerCase())} (${clv(w)})`).join(" · ") || "near the group's centre" : "–"}</td>
       <td class="num">${fmtB(c.total)}</td><td class="num">${Math.round(100 * c.active_frac)}%</td><td class="num">${Math.round(100 * c.night_share)}%</td></tr>`).join("") + "</tbody></table>"
     : `<p class="sub empty">Groups devices by how they use the network once 4+ devices have 3+ hours of data.</p>`;
@@ -342,9 +347,9 @@ function render() {
   const lab = {active: ["good", "Active"], fallback: ["warning", "Fallback"], learning: ["", "Learning"]};
   $("#models").innerHTML = `<table><thead><tr><th>Model</th><th>Method</th><th>Status</th><th>Training data</th><th class="num">Accuracy</th><th>Explained by</th></tr></thead><tbody>` +
     D.models.map(m => { const [c, l] = lab[m.status] || lab.learning, p = Math.min(100, 100 * (m.data_points || 0) / m.needed);
-      return `<tr><td><b>${esc(m.name)}</b>${m.card ? XAI.why("card-" + m.name, "Model card", XAI.card(m.card)) : ""}</td><td class="sub">${esc(m.kind)}</td><td><span class="dot ${c}" style="display:inline-block;margin-right:6px"></span>${l}</td>
-        <td><div style="display:flex;align-items:center;gap:8px"><div class="bar" style="width:90px;min-width:90px"><span class="d" style="flex:${p};border-radius:4px"></span><span style="flex:${100 - p}"></span></div>
-        <span class="sub">${m.data_points ?? 0} / ${m.needed} ${esc(m.unit || (m.name.includes("forecast") ? "hours" : "samples"))}</span></div>${m.note ? `<div class="sub">${esc(m.note)}</div>` : ""}</td>
+      return `<tr><td><b>${esc(m.name)}</b>${m.card ? XAI.why("card-" + m.name, "Model card", XAI.card(m.card)) : ""}</td><td class="sub">${esc(m.kind)}</td><td class="nowrap"><span style="display:inline-flex;align-items:center;gap:6px"><span class="dot ${c}" style="box-shadow:none"></span><span>${l}</span></span></td>
+        <td><div style="display:flex;align-items:center;gap:8px"><div class="bar-track" style="width:90px;flex:none"><div class="bar-fill" style="width:${p.toFixed(1)}%"><span class="d" style="flex:1"></span></div></div>
+        <span class="sub nowrap">${m.data_points ?? 0} / ${m.needed} ${esc(m.unit || (m.name.includes("forecast") ? "hours" : "samples"))}</span></div>${m.note ? `<div class="sub">${esc(m.note)}</div>` : ""}</td>
         <td class="num">${m.accuracy != null ? m.accuracy + "%" : "–"}</td>
         <td class="sub">${m.explain ? (m.explain.startsWith("SHAP") ? XAI.tag() + " TreeExplainer" : esc(m.explain)) : "–"}</td></tr>`; }).join("") + "</tbody></table>" +
     (D.xai && !D.xai.shap ? `<p class="note warn">SHAP explanations are off: install the <code>shap</code> Python package and restart NetCheck.</p>` : "");
@@ -357,15 +362,23 @@ async function load(force) {
   b.disabled = false; b.classList.remove("spin");
 }
 $("#btnIns").onclick = () => load(true);
+document.querySelectorAll("[data-jump]").forEach(b => b.onclick = () => {
+  document.querySelector(b.dataset.jump)?.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start"});
+});
 $("#fcChart").addEventListener("click", e => {  // click a forecast hour -> "Why this forecast?" shows it
   const r = e.target.closest("[data-i]"), j = r ? fcXs[+r.dataset.i] : -1;
   if (j >= 0) { fcSel = j; renderFcWhy(); $("#fcWhy").scrollIntoView({block: "nearest", behavior: "smooth"}); }
 });
 document.querySelectorAll("[data-share]").forEach(b => b.onclick = () => { shareKey = b.dataset.share;
   document.querySelectorAll("[data-share]").forEach(x => x.classList.toggle("on", x === b)); render(); });
-$("#planForm").onsubmit = async e => { e.preventDefault();
-  await api("/api/settings", {method: "POST", body: JSON.stringify({quota_gb: parseFloat($("#planGb").value) || null, billing_day: parseInt($("#planDay").value) || 1})});
-  load(true); };
+$("#planForm").onsubmit = async e => {
+  e.preventDefault();
+  try {
+    await api("/api/settings", {method: "POST", body: JSON.stringify({quota_gb: parseFloat($("#planGb").value) || null, billing_day: parseInt($("#planDay").value) || 1})});
+    NC.toast("Data plan saved");
+    load(true);
+  } catch (err) { NC.toast("Couldn't save data plan: " + err.message, {tone: "error"}); }
+};
 // redraw at the real width whenever the section's size changes (window resize, panel open/close)
 let rt, lastW = 0;
 new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w === lastW) return; lastW = w;

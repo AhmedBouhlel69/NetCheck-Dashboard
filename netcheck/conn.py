@@ -9,18 +9,13 @@ import psutil
 import requests
 
 from .dnsmini import timed_query
-from .scanner import local_network, run, wifi_link
+from .scanner import local_network, ping_cmd, ping_times, run, wifi_link
 
 _pool = ThreadPoolExecutor(max_workers=8)
 
 
 def ping_stats(host: str, count: int = 10) -> dict:
-    out = run(["ping", "-n", str(count), "-w", "1500", host], timeout=count * 2 + 5)
-    times = []
-    for line in out.splitlines():
-        if "ttl=" in line.lower():
-            m = re.search(r"[=<]\s*(\d+)\s*ms", line)
-            times.append(float(m.group(1)) if m else 0.5)
+    times = ping_times(run(ping_cmd(host, count, 1500), timeout=count * 2 + 5))
     res = {"host": host, "sent": count, "received": len(times),
            "loss_pct": round(100 * (count - len(times)) / count, 1)}
     if times:
@@ -158,14 +153,20 @@ def _down(cap: int, seconds: float) -> dict:
 
 
 def _up(cap: int, seconds: float) -> dict:
-    payload = b"0" * 2_000_000
     total, t0 = 0, time.perf_counter()
-    while total < cap and time.perf_counter() - t0 < seconds:
-        try:
-            requests.post("https://speed.cloudflare.com/__up", data=payload, timeout=15)
-            total += len(payload)
-        except requests.RequestException:
-            break
+    sess = requests.Session()
+    try:
+        while total < cap and time.perf_counter() - t0 < seconds:
+            size = min(2_000_000, max(65536, cap - total))
+            try:
+                r = sess.post("https://speed.cloudflare.com/__up", data=b"0" * size, timeout=15)
+                if not r.ok:
+                    break
+                total += size
+            except requests.RequestException:
+                break
+    finally:
+        sess.close()
     el = time.perf_counter() - t0
     return {"mbps": round(total * 8 / el / 1e6, 2) if el else 0, "bytes": total, "seconds": round(el, 1)}
 

@@ -21,7 +21,7 @@ RULE_NAME = "NetCheck-PhoneView"
 TOKEN_DAYS = 30
 LOCAL_HOSTS = {"127.0.0.1", "::1"}
 # what a logged-in phone may do besides GET
-PHONE_POSTS = {"/api/test", "/api/lan/logout"}
+PHONE_POSTS = {"/api/test", "/api/lan/logout", "/api/analyst/ask"}
 PHONE_GET_BLOCKED = ("/api/router/raw", "/api/app", "/api/lan/status")
 
 
@@ -51,9 +51,11 @@ class Lan:
         return p
 
     def new_pin(self) -> str:
-        self.hist.put("lan_pin", f"{secrets.randbelow(10 ** 6):06d}")
-        self.revoke_all()
-        return self.pin()
+        with self.lock:
+            p = f"{secrets.randbelow(10 ** 6):06d}"
+            self.hist.put("lan_pin", p)
+            self.hist.put("lan_tokens", "{}")
+            return p
 
     def _tokens(self) -> dict:
         try:
@@ -64,7 +66,8 @@ class Lan:
         return {k: v for k, v in t.items() if v > now}
 
     def revoke_all(self):
-        self.hist.put("lan_tokens", "{}")
+        with self.lock:
+            self.hist.put("lan_tokens", "{}")
 
     # ---- PIN login ----
     def login(self, ip: str, pin: str) -> tuple[str | None, str | None]:
@@ -94,9 +97,10 @@ class Lan:
 
     def logout(self, token: str | None):
         if token:
-            t = self._tokens()
-            t.pop(_h(token), None)
-            self.hist.put("lan_tokens", json.dumps(t))
+            with self.lock:
+                t = self._tokens()
+                t.pop(_h(token), None)
+                self.hist.put("lan_tokens", json.dumps(t))
 
     # ---- request rules ----
     def gate(self, client: str, method: str, path: str, token: str | None) -> str | None:
@@ -130,9 +134,12 @@ class Lan:
 
     def stop(self):
         with self.lock:
-            if self.server:
-                self.server.should_exit = True
-            self.server = None
+            srv, th = self.server, self.thread
+            if srv:
+                srv.should_exit = True
+            self.server, self.thread = None, None
+        if th and th.is_alive() and th is not threading.current_thread():
+            th.join(timeout=3)
 
     def watch(self, app, gateway_mac):
         """Keep the listener open only while enabled AND on the router it was enabled on."""

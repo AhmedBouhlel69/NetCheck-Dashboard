@@ -332,12 +332,13 @@ def speed(c: Ctx) -> Answer:
     a = Answer(f"Latest speed: {s0['down_mbps']} Mb/s down, {s0['up_mbps']} Mb/s up", "good" if (s0["down_mbps"] or 0) >= 10 else "warning")
     r = s0.get("radio") or {}
     a.say(f"Measured {when(s0['at'])}" + (f", while the link was {'5G paired' if r.get('endc') else '4G only'}" if r else "") + ".")
-    if len(sp) > 1:
+    if len(sp) > 1 and downs:
         best, worst_ = max(sp, key=lambda s: s["down_mbps"] or 0), min(sp, key=lambda s: s["down_mbps"] or 0)
-        a.say(f"Over {plural(len(sp), 'test')} in {W.during(w)}: typically {np.median(downs):.1f} Mb/s down and {np.median(ups):.1f} up; "
+        up_txt = f" and {np.median(ups):.1f} up" if ups else ""
+        a.say(f"Over {plural(len(sp), 'test')} in {W.during(w)}: typically {np.median(downs):.1f} Mb/s down{up_txt}; "
               f"best {best['down_mbps']} ({when(best['at'])}), slowest {worst_['down_mbps']} ({when(worst_['at'])}).")
     if other:
-        so = d.speeds(other)
+        so = [s for s in d.speeds(other) if s.get("down_mbps") is not None]
         if so:
             a.say(f"{other.label.capitalize()}: typically {np.median([s['down_mbps'] for s in so]):.1f} Mb/s down over {plural(len(so), 'test')}.")
     if any(s.get("auto") for s in sp):
