@@ -27,6 +27,8 @@ KIND_LABEL = {"down": "Internet down (router fine, mobile network not answering)
 
 
 class History:
+    HEALTH_EXTRA = ("mem_total", "mem_avail", "swap_used", "uptime", "load5", "load15")
+
     def __init__(self, path=DB):
         self.db = open_db(path)
         self.lock = threading.Lock()
@@ -47,6 +49,11 @@ class History:
             CREATE INDEX IF NOT EXISTS idx_incidents_start ON incidents(start);
             CREATE INDEX IF NOT EXISTS idx_incidents_end ON incidents(end);
             """)
+            # router_health gained memory, swap, uptime and the 5/15-min load (2026-12-06): add missing columns
+            have = {r[1] for r in self.db.execute("PRAGMA table_info(router_health)")}
+            for col in self.HEALTH_EXTRA:
+                if col not in have:
+                    self.db.execute(f"ALTER TABLE router_health ADD COLUMN {col} REAL")
             # an incident still open when NetCheck stopped ends at the last sample taken before the stop
             for iid, start in self.db.execute("SELECT id, start FROM incidents WHERE end IS NULL").fetchall():
                 last = self.db.execute("SELECT MAX(ts) FROM quality WHERE ts >= ?", (start,)).fetchone()[0]
@@ -195,11 +202,20 @@ class History:
         return out
 
     # ---- router health (one row per ~30 s: slowest connection-table read, failures, load, connections) ----
-    def add_health(self, row: tuple):
+    def add_health(self, row: tuple, extra: dict | None = None):
+        """row: ts, ct_ms, ct_ok, ct_fail, ct_entries, ct_interval, load1, conn_count, conn_max; extra: HEALTH_EXTRA values."""
+        cols = ("ts", "ct_ms", "ct_ok", "ct_fail", "ct_entries", "ct_interval", "load1", "conn_count", "conn_max") + self.HEALTH_EXTRA
+        vals = tuple(row) + tuple((extra or {}).get(c) for c in self.HEALTH_EXTRA)
         with self.lock:
-            self.db.execute("INSERT OR REPLACE INTO router_health VALUES (?,?,?,?,?,?,?,?,?)", row)
+            self.db.execute(f"INSERT OR REPLACE INTO router_health ({','.join(cols)}) VALUES ({','.join('?' * len(cols))})", vals)
             self.db.execute("DELETE FROM router_health WHERE ts < ?", (row[0] - 30 * 86400,))
             self.db.commit()
+
+    def health_full(self, since: float) -> list[dict]:
+        cols = ("ts", "ct_ms", "ct_ok", "ct_fail", "ct_entries", "ct_interval", "load1", "conn_count", "conn_max") + self.HEALTH_EXTRA
+        with self.lock:
+            rows = self.db.execute(f"SELECT {','.join(cols)} FROM router_health WHERE ts >= ? ORDER BY ts", (since,)).fetchall()
+        return [dict(zip(cols, r)) for r in rows]
 
     def health(self, since: float) -> list[tuple]:
         with self.lock:

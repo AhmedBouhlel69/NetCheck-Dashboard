@@ -468,6 +468,12 @@ form.login .full { grid-column: span 2; }
   transition: border-color .14s ease, color .14s ease, background .14s ease; }
 .jump-pill:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); color: var(--text); background: var(--surface-3); }
 .ins-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.stab-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.stab-chips .tile { padding: 9px 12px; min-width: 150px; }
+.stab-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.stab-list li { display: grid; grid-template-columns: 12px 1fr; gap: 8px; align-items: start; line-height: 1.45; }
+.stab-list li .dot { margin-top: 5px; }
+.stab-gaps { margin-top: 12px; } .stab-gaps summary { cursor: pointer; font-size: 13px; color: var(--text-2); }
 .ins-grid .panel { min-width: 0; border-top: 1px solid var(--line); padding-top: 14px; scroll-margin-top: calc(var(--hdr-h, 60px) + 16px); }
 .ins-grid .panel.wide { grid-column: span 2; }
 @media (max-width: 1100px) { .ins-grid { grid-template-columns: 1fr; } .ins-grid .panel.wide { grid-column: span 1; } }
@@ -1034,6 +1040,7 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
       <div class="panel"><h3>Router responsiveness, last 24 h <span id="rhLegend"></span></h3><div class="chart" id="rhChart"></div>
         <p class="sub" id="rhMeta" style="margin:6px 0 0"></p></div>
       <div class="panel"><h3>Recent alerts <a class="sub" href="#settings" style="margin-left:auto">Notification settings →</a></h3><div id="relAlerts"></div></div>
+      <div class="panel wide"><h3>Stability: why things stopped <span class="sub">last 30 days</span></h3><div id="relStab"><p class="sub">Reading the router and Windows logs…</p></div></div>
     </div>
   </section>
 </div>

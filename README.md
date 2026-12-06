@@ -100,6 +100,18 @@ SINR is the number to optimize: below 0 dB, interference is as strong as the sig
 - **Automatic recovery (off by default).** Restarts the router after 5–30 minutes of "Internet down" while the router still answers. Once per outage, at most every 2 hours, and logged and notified.
 - **Router session recovery.** If the router forgets NetCheck's login, NetCheck logs in again by itself, with a backoff. It stops if the router rejects the saved password. If the router is unreachable at startup, it keeps retrying in the background.
 
+## Stability (why things stop)
+A gap in the history can mean four different things. NetCheck now tells them apart (Reliability page → *Stability*, `/api/stability`):
+- **NetCheck itself.** Uncaught errors in any thread and hard crashes are written to `data/crash.log`. A heartbeat every minute plus a clean-shutdown marker (Quit, Restart, Ctrl+C) show whether the last run crashed, was killed, or went down with the PC.
+- **The PC.** Sleep, resume, shutdown, boot and unexpected shutdowns, with the blue-screen code if there was one. These come from the Windows System event log (journalctl on Linux) and need no admin rights.
+- **The router.** Its uptime is read every minute; a restart is labelled *requested* (Reboot button or automatic recovery), *on its own after strain* (low memory, high load, failed reads just before), or *on its own with no warning*.
+- **Every gap in the 30-s samples** gets a cause: PC asleep, PC off, PC froze/crashed, NetCheck closed, NetCheck stopped unexpectedly, or not running.
+
+Router health now also records memory available, swap, uptime and the 5/15-minute load (`/api/router/health/full`, 30 days), plus storage every 10 minutes.
+
+## Traffic history (30 days and more)
+`traffic_daily` rolls `dest_hourly` up to one row per day, device and service, with a category (video & music, social, messaging & calls, gaming, Google/Apple/Microsoft, content networks, other websites…). It's kept 400 days; `usage_daily` does the same for per-device download/upload. `/api/traffic?days=30` gives totals by category, service and device, a daily series, the change vs the previous period, and how much of the WAN total the per-service numbers cover (about 77%: the router's hardware offload hides the rest).
+
 ## Weekly audit (SLA & QoS)
 A report card for each week (Monday to Sunday, ISO week such as `2026-W49`), built only from what NetCheck already records.
 - **KPIs, each with a target and a warning limit** (editable under **Targets**; defaults below). Met = full weight, close = half, missed = 0; the weighted share is the score, graded A ≥ 90, B ≥ 80, C ≥ 70, D ≥ 60, F below. **SLA met** needs every KPI tagged SLA to be met.
@@ -211,6 +223,7 @@ Checked on this network: an 8 MB test download was credited as 8.82 MB to this P
 - `netcheck/analyst/`, `netcheck/static/analyst.js`: the Analyst (understanding questions, reading the data, writing answers, Explain, briefings, the report) and its side panel
 - `netcheck/static/glossary.js`, `glossary.json`: plain-language explanations of every word, abbreviation and sign (shared with the Analyst), and the Help page
 - `netcheck/explain.py`, `netcheck/static/xai.js`: explanations (SHAP and exact decompositions) and how the page shows them
+- `netcheck/stability.py`: crash log, heartbeat, PC power events, router restarts, gap labels; `netcheck/traffic.py`: daily traffic rollup and categories
 - `netcheck/audit.py`, `netcheck/static/audit.js`: the weekly audit (KPIs, targets, scoring, findings, saved weeks, printable report and CSV) and its page
 - `netcheck/history.py`: 30-s quality samples, outage detector and log, uptime, speed-test history, router health, settings
 - `netcheck/lan.py`, `netcheck/appctl.py`, `netcheck_service.pyw`: phone view (PIN, rules, listener), start at logon (Windows scheduled task or systemd user service), quit, background launcher

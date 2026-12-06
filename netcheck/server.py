@@ -30,6 +30,8 @@ from .lan import Lan
 from .history import History
 from .ml import Insights
 from .notify import Notifier, fmt_dur
+from .stability import Stability
+from .traffic import Traffic
 from .identify import classify, is_random_mac, norm_mac, vendor_for
 from .router import CREDS_ENCRYPTED, Router, RouterTimeout, UbusError, forget_credentials, load_credentials, save_credentials
 from .usage import UsageTracker
@@ -51,6 +53,12 @@ lan = Lan(qhist)
 behavior = Behavior()
 control = Control(router)
 audit = Audit(qhist)
+stability = Stability(qhist)
+stability.install_crash_hooks()   # uncaught errors in any thread and hard crashes -> data/crash.log
+stability.start_run()             # also works out how the previous run ended
+traffic = Traffic(behavior.db, behavior.lock)
+SNAPSHOT_EVERY_S = 600
+ROLLUP_EVERY_S = 3600
 STARTED = time.time()
 
 
@@ -137,8 +145,12 @@ def _record_health(now: float):
     if now - h["since"] < HEALTH_EVERY_S:
         return
     count, mx = router.conntrack_count()
-    load = (state.get("router_system") or {}).get("load") or [None]
-    qhist.add_health((now, h["max_ms"] or None, h["ok"], h["fail"], h["entries"], poll["ct_interval"], load[0], count, mx))
+    sysinfo = state.get("router_system") or {}
+    load = sysinfo.get("load") or [None]
+    qhist.add_health((now, h["max_ms"] or None, h["ok"], h["fail"], h["entries"], poll["ct_interval"], load[0], count, mx),
+                     {"mem_total": sysinfo.get("mem_total"), "mem_avail": sysinfo.get("mem_avail"), "swap_used": sysinfo.get("swap_used"),
+                      "uptime": sysinfo.get("uptime_s"), "load5": load[1] if len(load) > 1 else None,
+                      "load15": load[2] if len(load) > 2 else None})
     poll["health"] = {"since": now, "max_ms": 0, "ok": 0, "fail": 0, "entries": None}
 
 
@@ -208,6 +220,11 @@ def _router_poll_once_locked():
             state["router_error"] = router.last_error or info.get("detail") or "Couldn't read the connection table"
     if not state["router_system"] or now - state.get("system_at", 0) > 60:
         state["router_system"], state["system_at"] = router.system(), now
+        if state["router_system"].get("read_at"):
+            try:
+                stability.observe_router(state["router_system"].get("uptime_s"), state["router_system"]["read_at"])
+            except Exception as e:
+                print("stability (router) error:", e)
     _record_health(now)
     state.update(router_clients=clients, router_wan=wan, router_polled=now)
 
@@ -353,6 +370,31 @@ def check_behavior():
                               key=f"beh-{mac}-{f['id']}-{time.strftime('%Y-%m-%d')}")
 
 
+def stability_loop():
+    """Heartbeat every minute; router processes and storage every 10 minutes; daily traffic rollup every hour."""
+    last_snap = last_roll = 0.0
+    while True:
+        now = time.time()
+        try:
+            stability.beat()
+        except Exception as e:
+            print("heartbeat error:", e)
+        if now - last_snap >= SNAPSHOT_EVERY_S and router.logged_in and router.expired_since is None:
+            last_snap = now
+            try:
+                stability.router_snapshot(router)
+            except Exception as e:
+                print("router snapshot error:", e)
+        if now - last_roll >= ROLLUP_EVERY_S:
+            last_roll = now
+            try:
+                behavior.flush(now)
+                traffic.rollup()
+            except Exception as e:
+                print("traffic rollup error:", e)
+        time.sleep(60)
+
+
 def monitor_loop():
     last_flags = 0.0
     while True:
@@ -393,6 +435,7 @@ async def lifespan(app):
     threading.Thread(target=qhist.loop, args=(state,), daemon=True).start()
     threading.Thread(target=insights_loop, daemon=True).start()
     threading.Thread(target=audit_loop, daemon=True, name="audit").start()
+    threading.Thread(target=stability_loop, daemon=True, name="stability").start()
     threading.Thread(target=auto_speed_loop, daemon=True).start()
     threading.Thread(target=radio_loop, daemon=True).start()
     threading.Thread(target=auto_recover_loop, daemon=True).start()
@@ -401,6 +444,7 @@ async def lifespan(app):
     task = asyncio.create_task(scan_loop())
     yield
     task.cancel()
+    stability.mark_clean("shutdown")  # Ctrl+C / a normal server stop
     lan.stop()
     try:
         behavior.flush(time.time(), force=True)
@@ -904,6 +948,53 @@ def router_health(hours: int = 24):
     return {"series": list(buckets.values()), "relogins": router.relogins, "last_relogin": router.last_relogin}
 
 
+@app.get("/api/router/health/full")
+def router_health_full(days: int = 30):
+    """Memory, swap, uptime and load next to the responsiveness figures, in 15-minute buckets, plus the latest
+    process and storage snapshot."""
+    rows = qhist.health_full(time.time() - max(1, min(days, 30)) * 86400)
+    buckets: dict[int, dict] = {}
+    for r in rows:
+        t = int(r["ts"] // 900) * 900
+        b = buckets.setdefault(t, {"t": t, "ms": None, "fail": 0, "load": None, "mem_avail": None, "mem_total": r["mem_total"],
+                                   "swap_used": None, "conns": None, "conn_max": r["conn_max"], "uptime": None})
+        if r["ct_ms"] is not None:
+            b["ms"] = max(b["ms"] or 0, r["ct_ms"])
+        b["fail"] += r["ct_fail"] or 0
+        for k, src in (("load", "load1"), ("conns", "conn_count"), ("uptime", "uptime"), ("swap_used", "swap_used")):
+            if r[src] is not None:
+                b[k] = r[src] if b[k] is None else max(b[k], r[src])
+        if r["mem_avail"] is not None:
+            b["mem_avail"] = r["mem_avail"] if b["mem_avail"] is None else min(b["mem_avail"], r["mem_avail"])
+        b["mem_total"] = r["mem_total"] or b["mem_total"]
+    sysinfo = state.get("router_system") or {}
+    return {"series": list(buckets.values()), "now": {k: sysinfo.get(k) for k in ("uptime_s", "load", "mem_total", "mem_avail",
+                                                                               "mem_used_pct", "swap_used", "model", "firmware")},
+            "snapshot": stability.last_snapshot(), "boot_ts": float(qhist.get("router_boot_ts", 0) or 0) or None}
+
+
+@app.get("/api/stability")
+def stability_report(days: int = 30):
+    """Why things stopped: NetCheck crashes and clean stops, PC sleep / shutdown / crashes, router restarts, and every
+    gap in the history labelled with its cause."""
+    days = max(1, min(days, 90))
+    hit = _stab_cache.get(days)
+    if hit and time.time() - hit[0] < 300:
+        return hit[1]
+    res = stability.summary(days)  # reads the Windows event log: ~3 s, so cached for 5 minutes
+    _stab_cache[days] = (time.time(), res)
+    return res
+
+
+_stab_cache: dict = {}
+
+
+@app.get("/api/traffic")
+def traffic_report(days: int = 30, mac: str | None = None):
+    """Where the traffic goes: by category, service and device, with a daily series (from the daily rollup)."""
+    return traffic.report(max(1, min(days, 365)), _device_names(), norm_mac(mac) if mac else None)
+
+
 @app.get("/api/router/raw")
 def router_raw(obj: str, method: str, params: str = "{}"):
     """Read-only exploration helper (e.g. to find the modem's 4G/5G signal data)."""
@@ -982,6 +1073,8 @@ async def opt_apply(req: ActionReq):
     if req.id not in known:
         raise HTTPException(400, "Run the analysis first")
     res = await asyncio.to_thread(optimize.apply, req.id, known[req.id], router)
+    if res["ok"] and req.id == "reboot":
+        qhist.put("last_manual_reboot", time.time())  # so the restart is recorded as requested, not unexpected
     if not res["ok"]:
         raise HTTPException(500, res["output"])
     return res
@@ -1176,6 +1269,7 @@ async def app_autostart(req: OnReq):
 
 @app.post("/api/app/quit")
 def app_quit():
+    stability.mark_clean("quit")
     lan.stop()
     try:
         behavior.flush(time.time(), force=True)
@@ -1187,6 +1281,7 @@ def app_quit():
 
 @app.post("/api/app/restart")
 def app_restart(request: Request):
+    stability.mark_clean("restart")
     lan.stop()
     try:
         behavior.flush(time.time(), force=True)

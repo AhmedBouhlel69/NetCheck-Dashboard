@@ -390,10 +390,14 @@ class Router:
         if avail is None and mem.get("free") is not None:
             avail = mem["free"] + (mem.get("buffered") or 0) + (mem.get("cached") or 0)
         used_pct = round(100 * (1 - avail / mem["total"])) if mem.get("total") and avail is not None else None
+        swap = i.get("swap") or {}
         return {"model": b.get("model"), "hostname": b.get("hostname"),
                 "firmware": (b.get("release") or {}).get("description"), "uptime_s": i.get("uptime"),
                 "load": [round(x / 65536, 2) for x in i.get("load", [])],
-                "mem_used_pct": max(0, min(100, used_pct)) if used_pct is not None else None}
+                "mem_used_pct": max(0, min(100, used_pct)) if used_pct is not None else None,
+                "mem_total": mem.get("total"), "mem_avail": avail,
+                "swap_used": (swap["total"] - swap["free"]) if swap.get("total") is not None and swap.get("free") is not None else None,
+                "read_at": time.time() if i else None}
 
 
 def _wan6(dump: list[dict]) -> dict:

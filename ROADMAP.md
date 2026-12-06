@@ -58,3 +58,6 @@ Revised 2026-11-27 after checking live data and what the router's `admin` accoun
 - `netcheck.sh` starts, stops and installs NetCheck (systemd user service); `requirements.txt` lists the packages.
 - Linux paths in `scanner.py` (ping, `ip -j`, `/proc/net/arp`, `nmcli`), `notify-send` notifications, owner-only credential file. Optimize's PC tweaks stay Windows-only.
 - Tested against recorded Linux command output, not yet on a Linux machine.
+
+## Next features, phase 1 (done 2026-12-06)
+Stability tracking (NetCheck crashes, PC sleep/shutdown/crashes from the event log, router restarts from uptime, every gap labelled), router memory/swap/uptime history, and a 400-day daily traffic rollup with categories. The plan for phases 2–4 is in `docs/NEXT_FEATURES_PLAN.md`.

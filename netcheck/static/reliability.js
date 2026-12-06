@@ -134,6 +134,41 @@ function renderHealth() {
     (H.relogins ? ` Router session renewed automatically ${H.relogins}× since NetCheck started.` : "") : "";
 }
 
+// ---------- stability: router restarts, PC crashes and sleep, NetCheck crashes, and every gap labelled ----------
+const hrs = s => s >= 3600 ? `${(s / 3600).toFixed(s >= 36000 ? 0 : 1)} h` : `${Math.round(s / 60)} min`;
+const GAP_DOT = {pc_crash: "critical", netcheck_crash: "critical", pc_off: "", pc_sleep: "", netcheck_stopped: "", not_running: "", unknown: "warning"};
+function renderStab(S) {
+  const el = $("#relStab"); if (!el) return;
+  const C = S.counts, G = S.gap_seconds || {};
+  const chip = (label, val, sub, tone = "") => `<div class="tile"><div class="sub">${label}</div><div class="big" style="font-size:19px;${tone ? `color:var(--${tone})` : ""}">${val}</div><div class="sub">${sub}</div></div>`;
+  const notRec = Object.entries(G).sort((a, b) => b[1] - a[1]);
+  const LBL = {pc_crash: "PC froze or crashed", pc_off: "PC off", pc_sleep: "PC asleep", netcheck_stopped: "NetCheck closed",
+    netcheck_crash: "NetCheck stopped unexpectedly", not_running: "NetCheck not running", unknown: "unknown"};
+  const items = [
+    ...(S.events || []).filter(e => e.source === "router" && e.kind === "reboot").map(e => ({ts: e.ts, dot: (e.data.cause || "").startsWith("unexpected") ? "serious" : "", text: `<b>Router restarted.</b> ${esc(e.detail)}`})),
+    ...(S.pc_crashes || []).map(c => ({ts: c.ts, dot: "critical", text: `<b>This PC ${c.bugcheck ? "crashed (blue screen)" : "froze, crashed or lost power"}.</b> ${esc(c.why || "")}`})),
+    ...(S.events || []).filter(e => e.source === "netcheck").map(e => ({ts: e.ts, dot: "critical", text: `<b>NetCheck stopped unexpectedly.</b> ${esc(e.detail)}`})),
+  ].sort((a, b) => b.ts - a.ts);
+  el.innerHTML = `<div class="stab-chips">
+      ${chip("Router restarts", C.router_reboots, `${C.router_requested} requested · ${C.router_unexpected} on its own`, C.router_unexpected ? "serious" : "")}
+      ${chip("PC crashes", C.pc_crashes, C.pc_bluescreens ? `${C.pc_bluescreens} with a blue screen` : "freezes or power loss", C.pc_crashes ? "critical" : "")}
+      ${chip("NetCheck crashes", C.netcheck_crashes, "tracked from now on", C.netcheck_crashes ? "critical" : "")}
+      ${chip("Not recorded", hrs(notRec.reduce((a, [, v]) => a + v, 0)), notRec.slice(0, 2).map(([k, v]) => `${LBL[k] || k} ${hrs(v)}`).join(" · ") || "nothing missing")}
+    </div>
+    ${items.length ? `<ul class="stab-list">${items.slice(0, 10).map(i => `<li><span class="dot ${i.dot}"></span><div>${i.text} <span class="sub">${esc(when(i.ts))}</span></div></li>`).join("")}</ul>`
+      : `<p class="sub">No crashes or router restarts in the last 30 days.</p>`}
+    ${(S.gaps || []).length ? `<details class="stab-gaps"><summary>Every gap in the history, explained (${S.gaps.length})</summary>
+      <table style="margin-top:8px"><thead><tr><th>From</th><th class="num">Lasted</th><th>Why</th></tr></thead><tbody>${S.gaps.slice(0, 30).map(g =>
+        `<tr><td>${esc(when(g.start))}</td><td class="num">${hrs(g.duration_s)}</td><td><span class="dot ${GAP_DOT[g.label] ?? ""}" style="display:inline-block;margin-right:6px"></span>${esc(g.text)}</td></tr>`).join("")}</tbody></table></details>` : ""}
+    <p class="note">PC events come from the Windows event log (sleep, shutdown, unexpected shutdown with its blue-screen code). Router restarts come from its uptime,
+      read every minute; NetCheck crashes are written to <code>data/crash.log</code>.</p>`;
+}
+async function loadStab() {
+  try { renderStab(await api("/api/stability?days=30")); } catch (e) { $("#relStab").innerHTML = `<p class="sub">Couldn't read stability: ${esc(e.message)}</p>`; }
+  clearTimeout(loadStab.t); loadStab.t = setTimeout(loadStab, 300000);
+}
+loadStab();
+
 async function load() {
   try {
     R = await api("/api/reliability"); render(); NC.publish("reliability", R);
