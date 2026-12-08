@@ -20,9 +20,9 @@ try { days = +(localStorage.getItem("nc_tf_days") || 30) || 30; } catch {}
 // ---------- right now ----------
 function renderLive() {
   if (!L) return;
-  const devIcon = d => NC.deviceIcon(d.type);
+  const devIcon = d => NC.deviceIcon(d);
   $("#tfTopDev").innerHTML = L.devices.length ? L.devices.map(d => `<div class="tf-tile" data-tip="${esc(`<b>${esc(d.name)}</b><br>↓ ${esc(fmtRate(d.down_bps))} · ↑ ${esc(fmtRate(d.up_bps))}${d.top_service ? `<br>Busiest app: ${esc(svcName(d.top_service))}` : ""}`)}">
-      <div class="tf-ic" aria-hidden="true">${devIcon(d)}${d.top_service ? (NC.brandIcon(d.top_service, "badge") || `<span class="badge">${esc(letter(d.top_service))}</span>`) : ""}</div>
+      ${NC.deviceTile(d, "tf-ic", d.top_service ? (NC.brandIcon(d.top_service, "badge") || `<span class="badge">${esc(letter(d.top_service))}</span>`) : "")}
       <div class="v">${esc(fmtRate(d.down_bps))}</div><div class="n">${esc(d.name)}</div></div>`).join("")
     : `<p class="sub" style="grid-column:1/-1">Nothing is downloading right now${typeof liveState !== "undefined" && !liveState.router?.logged_in ? " (log in to the router to see per-device speeds)" : ""}.</p>`;
   $("#tfTopApps").innerHTML = L.apps.length ? L.apps.map(a => { const c = svcCat[a.service];

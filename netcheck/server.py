@@ -1,5 +1,6 @@
 """NetCheck - local dashboard for your internet connection and the devices on your Wi-Fi."""
 import asyncio
+import collections
 import ipaddress
 import socket
 import threading
@@ -118,6 +119,7 @@ def check_alerts(ins: dict):
             notifier.send("usage_spike", f"{a['name']} is using a lot of data",
                           f"{_fmt_bytes(a['bytes'])} in the hour from {a['t']}, about {ratio}× its usual {_fmt_bytes(a['typical'])}.",
                           key=f"spike-{a['mac']}-{int(a['ts'])}")
+WAN_HIST = collections.deque(maxlen=120)  # (time, download B/s, upload B/s) every ~5 s while the router is read
 state = {"scan": None, "scanning": False, "test": None, "testing": False, "speed": None, "speeding": False,
          "router_clients": [], "router_leases": {}, "router_wan": {}, "router_system": {},
          "router_polled": None, "router_error": None, "wan_prev": None, "wan_rate": {},
@@ -182,6 +184,8 @@ def _router_poll_once_locked():
         dd = wan["rx_bytes"] - prev[1] if wan["rx_bytes"] >= prev[1] else wan["rx_bytes"]
         du = wan["tx_bytes"] - prev[2] if wan["tx_bytes"] >= prev[2] else wan["tx_bytes"]
         state["wan_rate"] = {"down_bps": dd / el, "up_bps": du / el}
+        if not WAN_HIST or now - WAN_HIST[-1][0] >= 4.5:  # one point every ~5 s: the last 10 minutes, for the top bar's line
+            WAN_HIST.append((round(now, 1), round(dd / el), round(du / el)))
         tracker._add("WAN", dd, du, now)
     if wan.get("rx_bytes") is not None:
         state["wan_prev"] = (now, wan["rx_bytes"], wan["tx_bytes"])
@@ -566,7 +570,7 @@ def phone_page():
 def live():
     net = scanner.local_network()
     return {"pc": conn.pc_traffic(), "adapter": {k: net.get(k) for k in ("alias", "ip", "gateway", "speed", "mac")},
-            "wan": state["router_wan"], "wan_rate": state["wan_rate"], "router_system": state["router_system"],
+            "wan": state["router_wan"], "wan_rate": state["wan_rate"], "wan_hist": list(WAN_HIST), "router_system": state["router_system"],
             "wan_usage": tracker.totals().get("WAN"), "coverage": state["coverage"],
             "platform": "windows" if scanner.IS_WIN else sys.platform, "creds_encrypted": CREDS_ENCRYPTED,
             "router": {"logged_in": router.logged_in, "host": router.host, "user": router.username,

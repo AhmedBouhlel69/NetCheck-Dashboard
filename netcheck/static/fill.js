@@ -89,7 +89,8 @@ function connection() {
 const buf = [];
 function onLive(L) {
   const w = L?.wan_rate; if (!w || w.down_bps == null) return;
-  buf.push({t: Date.now(), d: w.down_bps, u: w.up_bps}); while (buf.length > 150) buf.shift();
+  if (L.wan_hist?.length) { buf.length = 0; for (const [t, d, u] of L.wan_hist) buf.push({t: t * 1000, d, u}); }  // the server keeps the last 10 minutes
+  else { buf.push({t: Date.now(), d: w.down_bps, u: w.up_bps}); while (buf.length > 150) buf.shift(); }
   renderLive();
 }
 function liveChart(id, metaId) {

@@ -276,6 +276,17 @@ const DEV_PATHS = {
   speaker: '<rect x="6" y="2.5" width="12" height="19" rx="3"/><circle cx="12" cy="14" r="3.4"/><path d="M12 6.5h.01"/>',
   router: '<rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 16.5h.01M11 16.5h.01"/><path d="M8.5 9.5a5 5 0 0 1 7 0M6 7a8.5 8.5 0 0 1 12 0"/>',
   server: '<rect x="4" y="3.5" width="16" height="7" rx="1.5"/><rect x="4" y="13.5" width="16" height="7" rx="1.5"/><path d="M8 7h.01M8 17h.01"/>',
+  desktop: '<rect x="6.5" y="2.5" width="11" height="19" rx="2"/><path d="M6.5 7.5h11M10 17.5h4"/><circle cx="12" cy="5" r=".6"/>',
+  console: '<rect x="2.5" y="8" width="19" height="8.5" rx="2.6"/><path d="M6.2 12.25h3.6M14.6 11.5h.01M17.6 13h.01"/>',
+  streamer: '<rect x="3.5" y="7.5" width="17" height="9" rx="2.8"/><path d="M10.4 10.3v3.4l2.9-1.7z"/>',
+  thermostat: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5l3.2-3.2M12 3.7v1.6M7.6 5.8l.8 1.2M16.4 5.8l-.8 1.2"/>',
+  plug: '<rect x="5.5" y="3" width="13" height="18" rx="3.2"/><path d="M9.5 8.2V5.5M14.5 8.2V5.5"/><circle cx="12" cy="14.2" r="2.6"/>',
+  board: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><rect x="7" y="9" width="4.2" height="4.2" rx=".7"/><path d="M14.2 9.2h2.6M14.2 11.6h2.6M14.2 14h2.6"/>',
+  reader: '<rect x="5.5" y="3" width="13" height="18" rx="1.8"/><path d="M8.5 7.8h7M8.5 11h7M8.5 14.2h4.2"/>',
+  car: '<path d="M4.6 15.2l1.5-4.6a2.2 2.2 0 0 1 2.1-1.5h7.6a2.2 2.2 0 0 1 2.1 1.5l1.5 4.6"/><rect x="3" y="15.2" width="18" height="4.3" rx="1.8"/><circle cx="7.4" cy="17.4" r="1"/><circle cx="16.6" cy="17.4" r="1"/>',
+  appliance: '<rect x="4.5" y="2.8" width="15" height="18.4" rx="2.4"/><circle cx="12" cy="13.2" r="4.3"/><path d="M7.4 6.4h2.4M15.4 6.4h.01"/>',
+  robot: '<circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="3.6"/><path d="M12 3.4v2.2"/>',
+  voip: '<path d="M5.2 4.2h3.6l1.6 4.1-2.1 1.6a10.2 10.2 0 0 0 6 6l1.6-2.1 4.1 1.6v3.6a2 2 0 0 1-2.2 2A15.8 15.8 0 0 1 3.2 6.4a2 2 0 0 1 2-2.2z"/>',
   unknown: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.6a2.6 2.6 0 1 1 3.6 2.4c-.7.3-1.1.9-1.1 1.6v.4M12 17.3v.2"/>',
 };
 const DEV_KIND = {"This PC": "laptop", "Computer": "laptop", "Computer (Windows)": "laptop", "Mac": "laptop", "Linux / server": "server",
@@ -283,8 +294,128 @@ const DEV_KIND = {"This PC": "laptop", "Computer": "laptop", "Computer (Windows)
   "Phone / laptop (private MAC)": "phone", "iPad": "tablet", "Smartwatch": "watch", "TV / media": "tv", "TV / Chromecast": "tv",
   "Printer": "printer", "Camera": "camera", "Smart-home / IoT": "bulb", "Game console": "game", "Amazon device": "speaker",
   "Router": "router", "Network gear": "router"};
-function deviceIcon(type) {
-  return `<svg viewBox="0 0 24 24" aria-hidden="true">${DEV_PATHS[DEV_KIND[type] || "unknown"]}</svg>`;
+// Vague types ("Unknown", "Computer", "Smart-home / IoT"...) are refined by what the device calls itself: its name, then its
+// maker. A specific type (iPad, Printer, Camera...) is kept as it is. The first matching rule wins.
+const DEV_GENERIC = new Set(["Unknown", "Computer", "Computer (Windows)", "Mac", "Phone / tablet", "Phone / laptop (private MAC)",
+  "Smart-home / IoT", "TV / media", "TV / Chromecast", "Game console", "Amazon device", "Apple device", "Android device", "Network gear",
+  "Linux / server", "This PC"]);
+const DEV_NAME_RULES = [
+  [/xbox|playstation|\bps[345]\b|nintendo|steam deck|\bgame ?console\b/, "console"],
+  [/roku|apple ?tv|fire ?tv|firestick|chromecast|nvidia shield|google tv|\bstreamer\b/, "streamer"],
+  [/nest (mini|hub)|google home|homepod|\becho\b|alexa|sonos|soundbar|\bspeaker\b/, "speaker"],
+  [/thermostat|ecobee|\btado\b|\bhive\b/, "thermostat"],
+  [/\bplug\b|smart ?plug|\bsocket\b|\bkasa\b|shelly|tapo p/, "plug"],
+  [/raspberry|\bpi\b|arduino|esp32|esp8266|pi-?hole|jetson/, "board"],
+  [/kindle|kobo|e-?reader/, "reader"],
+  [/\btesla\b|\bcar\b|vehicle|\bbmw\b|toyota|volkswagen|\bford\b/, "car"],
+  [/roomba|roborock|dreame|vacuum|\brobot\b/, "robot"],
+  [/washer|washing|dryer|fridge|refrigerator|dishwasher|\boven\b|family ?hub|lg thinq|appliance/, "appliance"],
+  [/yealink|grandstream|fanvil|polycom|\bvoip\b|desk ?phone/, "voip"],
+  [/synology|qnap|diskstation|\bnas\b/, "server"],
+  [/imac|mac ?mini|mac ?pro|desktop|\btower\b|\bpc\b/, "desktop"],
+  [/ipad|\btablet\b|galaxy tab/, "tablet"],
+  [/watch|fitbit|garmin/, "watch"],
+  [/doorbell|\bring\b|camera|\bcam\b|\bipc\b/, "camera"],
+  [/printer|epson|brother|laserjet|deskjet|officejet/, "printer"],
+  [/\btv\b|television|bravia|smart ?tv|webos|tizen/, "tv"],
+];
+const DEV_VENDOR_RULES = [
+  [/roku/, "streamer"], [/sonos/, "speaker"], [/nintendo|sony interactive/, "console"], [/tesla/, "car"],
+  [/raspberry/, "board"], [/synology|qnap/, "server"], [/ecobee/, "thermostat"], [/kobo|amazon kindle/, "reader"],
+];
+// every name a device is known by: the one shown, a name you gave it, its hostname and the names it announced
+const devNames = d => [d.custom_name, d.name, d.hostname, ...Object.values(d.names || {})].filter(Boolean).join(" ");
+function devKind(d) {
+  if (typeof d === "string") return DEV_KIND[d] || "unknown";
+  const type = d?.type || "", generic = DEV_GENERIC.has(type) || !type;
+  if (generic && d) {
+    const name = devNames(d), vendor = String(d.vendor || "");
+    const byName = DEV_NAME_RULES.find(([re]) => re.test(name.toLowerCase()));
+    if (byName) return byName[1];
+    const byVendor = DEV_VENDOR_RULES.find(([re]) => re.test(vendor.toLowerCase()));
+    if (byVendor) return byVendor[1];
+  }
+  return DEV_KIND[type] || "unknown";
+}
+function deviceIcon(d) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true">${DEV_PATHS[devKind(d)] || DEV_PATHS.unknown}</svg>`;
+}
+
+// The maker's logo, when it is known: from what the device calls itself, its type (an "iPhone / iPad" is Apple whatever its
+// private MAC says) or its network card's maker. Network-card makers (Intel, Realtek, AzureWave...) are not device brands and are skipped.
+const DEV_BRAND_NAME = [
+  [/iphone|ipad|macbook|imac|mac ?mini|airpods|apple/, "apple"], [/galaxy|samsung|\bs2[0-5]\b/, "samsung"], [/xiaomi|redmi|\bpoco\b/, "xiaomi"],
+  [/huawei/, "huawei"], [/\bhonor\b/, "honor"], [/oneplus/, "oneplus"], [/oppo/, "oppo"], [/\bvivo\b/, "vivo"], [/pixel|nest|chromecast/, "google"],
+  [/android/, "android"], [/irobot|roomba/, "irobot"], [/wyze/, "wyze"], [/\bring\b/, "ring"], [/arlo/, "arlo"], [/imou|dahua/, "imou"],
+  [/playstation|\bps[45]\b/, "playstation"], [/roku/, "roku"], [/sonos/, "sonos"], [/raspberry/, "raspberrypi"], [/\btesla\b/, "tesla"],
+];
+const DEV_BRAND_TYPE = {"iPhone": "apple", "iPhone / iPad": "apple", "iPad": "apple", "Apple device": "apple", "Mac": "apple", "Android device": "android"};
+const DEV_BRAND_VENDOR = [
+  [/apple/, "apple"], [/samsung/, "samsung"], [/xiaomi/, "xiaomi"], [/huawei/, "huawei"], [/\bhonor\b/, "honor"], [/oneplus/, "oneplus"],
+  [/motorola/, "motorola"], [/nokia/, "nokia"], [/oppo/, "oppo"], [/\bvivo\b/, "vivo"], [/huacheng|imou|dahua/, "imou"], [/netgear/, "netgear"],
+  [/mikrotik|routerboard/, "mikrotik"], [/cisco/, "cisco"], [/google|nest labs/, "google"], [/sony interactive/, "playstation"], [/roku/, "roku"], [/sonos/, "sonos"],
+  [/tp-?link/, "tplink"], [/ubiquiti/, "ubiquiti"], [/synology/, "synology"], [/\bdell\b/, "dell"], [/hewlett|\bhp\b/, "hp"], [/lenovo/, "lenovo"],
+  [/\bacer\b/, "acer"], [/asustek/, "asus"], [/raspberry/, "raspberrypi"], [/tesla/, "tesla"], [/philips/, "philipshue"],
+];
+// The operating system of a computer or router, from what NetCheck knows: this PC's own platform, the type, the names it
+// announced and the ports it answers on (445, 135, 139 and 3389 are Windows; 22 alone is Linux). No logo for Windows is
+// in the Simple Icons set (Microsoft asked for its logos to be removed), so it gets a plain "window" pictogram.
+const DEV_COMPUTER = new Set(["This PC", "Computer", "Computer (Windows)", "Mac", "Linux / server", "Unknown", "Phone / laptop (private MAC)"]);
+function devOS(d) {
+  const type = d.type || "", name = devNames(d).toLowerCase(), ports = (d.ports || []).map(Number), live = window.NC?.data?.live;
+  if (d.is_self || type === "This PC") { const p = live?.platform || ""; return p === "windows" ? "p-windows" : p === "darwin" ? "macos" : p ? "linux" : null; }
+  if (type === "Router" || d.is_gateway) return /openwrt/i.test(live?.router_system?.firmware || "") ? "openwrt" : null;
+  if (!DEV_COMPUTER.has(type)) return null;
+  if (type === "Computer (Windows)") return "p-windows";
+  if (type === "Mac") return "macos";
+  if (type === "Linux / server") return /ubuntu/.test(name) ? "ubuntu" : /debian/.test(name) ? "debian" : "linux";
+  if (/ubuntu/.test(name)) return "ubuntu";
+  if (/debian/.test(name)) return "debian";
+  if (/openwrt/.test(name)) return "openwrt";
+  if (/\blinux\b|\bkali\b|\bfedora\b|\barch\b/.test(name)) return "linux";
+  if (/\bwin(dows)?\b|desktop-[a-z0-9]+|laptop-[a-z0-9]+/.test(name)) return "p-windows";
+  if (ports.some(p => [3389, 445, 135, 139].includes(p))) return "p-windows";
+  if (ports.includes(22)) return "linux";
+  return null;
+}
+function deviceBrand(d) {
+  if (!d || typeof d === "string") return DEV_BRAND_TYPE[d] || null;
+  const os = devOS(d); if (os) return os;
+  const name = devNames(d).toLowerCase(), vendor = String(d.vendor || "").toLowerCase();
+  const hit = DEV_BRAND_NAME.find(([re]) => re.test(name)) || (DEV_BRAND_TYPE[d.type] && [null, DEV_BRAND_TYPE[d.type]]) || DEV_BRAND_VENDOR.find(([re]) => re.test(vendor));
+  return hit ? hit[1] : null;
+}
+// Pictograms for what has no logo in the set (drawn here; one filled path each). They only say what kind of thing it is.
+const NC_PICTO = {
+  "p-windows": {t: "Windows", c: "0078D4", d: "M4.5 4h15A1.5 1.5 0 0 1 21 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5v-13A1.5 1.5 0 0 1 4.5 4zM4.9 8.5v9.6h14.2V8.5zM6.6 5.7a.8.8 0 1 0 0 1.6.8.8 0 0 0 0-1.6zm3 0a.8.8 0 1 0 0 1.6.8.8 0 0 0 0-1.6z", rule: "evenodd"},
+  "p-cloud": {t: "Cloud", c: "FF9900", d: "M6.5 19A4.5 4.5 0 0 1 6 10.05 6.5 6.5 0 0 1 18.6 9.4 4.8 4.8 0 0 1 17.5 19z"},
+  "p-cart": {t: "Shopping", c: "FF9900", d: "M3 3h2.2l.5 2H20a1 1 0 0 1 .97 1.25l-1.7 6A1 1 0 0 1 18.3 13H8.1l.4 1.5H18V16H7.2a1 1 0 0 1-.97-.75L4.2 4.5H3zM8 18a1.6 1.6 0 1 0 0 3.2A1.6 1.6 0 0 0 8 18zm9 0a1.6 1.6 0 1 0 0 3.2A1.6 1.6 0 0 0 17 18z"},
+  "p-shield": {t: "VPN", c: "4C6EF5", d: "M12 2.5 4.5 5.6v5.9c0 4.5 3.1 8.1 7.5 10 4.4-1.9 7.5-5.5 7.5-10V5.6zM10.6 15.4 7.9 12.7l1.1-1.1 1.6 1.6 4.4-4.4 1.1 1.1z", rule: "evenodd"},
+  "p-bulb": {t: "Smart home", c: "F5B301", d: "M12 2a6.5 6.5 0 0 0-3.6 11.9c.5.4.8 1 .8 1.6V17h5.6v-1.5c0-.6.3-1.2.8-1.6A6.5 6.5 0 0 0 12 2zM9.2 18.5h5.6V20a2 2 0 0 1-2 2h-1.6a2 2 0 0 1-2-2z"},
+};
+const brandData = slug => (window.NC_BRAND_ICONS || {})[slug] || NC_PICTO[slug] || null;
+const brandGlyph = c => { const [r, g, b] = [0, 2, 4].map(i => parseInt(c.slice(i, i + 2), 16) / 255); return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.6 ? "#111" : "#fff"; };
+// Logos that are wordmarks (much wider than tall: ASUS, imou, OPPO...) are unreadable in a small square, so a device with one of
+// those is shown as its silhouette on its kind's colour instead. Measured once per logo.
+const _wide = new Map();
+function brandIsWide(slug, d) {
+  if (_wide.has(slug)) return _wide.get(slug);
+  let wide = false;
+  try {
+    const NSV = "http://www.w3.org/2000/svg", svg = document.createElementNS(NSV, "svg"), path = document.createElementNS(NSV, "path");
+    svg.setAttribute("viewBox", "0 0 24 24"); svg.style.cssText = "position:absolute;width:0;height:0;visibility:hidden";
+    path.setAttribute("d", d); svg.appendChild(path); document.body.appendChild(svg);
+    const bb = path.getBBox(); wide = bb.height > 0 && bb.width / bb.height > 2.1; svg.remove();
+  } catch {}
+  _wide.set(slug, wide); return wide;
+}
+// A tile for a device: its maker's logo (or its operating system's) on the brand colour, or, with no readable logo, the
+// silhouette on a tint of its kind, so no tile is left grey. `base` is the tile's class (dev-ic, ico, tf-ic); `extra` goes inside
+// it (an app badge).
+function deviceTile(d, base = "dev-ic", extra = "") {
+  const slug = deviceBrand(d), b = slug && brandData(slug);
+  if (!b || brandIsWide(slug, b.d)) return `<span class="${base}" data-k="${devKind(d)}" aria-hidden="true">${deviceIcon(d)}${extra}</span>`;
+  return `<span class="${base} brand" aria-hidden="true" style="background:#${b.c};color:${brandGlyph(b.c)}" title="${escH(b.t)}"><svg viewBox="0 0 24 24"><path d="${b.d}"${b.rule ? ` fill-rule="${b.rule}"` : ""}/></svg>${extra}</span>`;
 }
 
 // ---------- brand tiles for apps and services (logos in brand-icons.js; a letter tile when there's none) ----------
@@ -293,7 +424,11 @@ const SERVICE_SLUG = {"YouTube": "youtube", "Google (incl. YouTube)": "google", 
   "Spotify": "spotify", "Discord": "discord", "Telegram": "telegram", "Steam": "steam", "PlayStation": "playstation",
   "Epic Games": "epicgames", "Riot Games": "riotgames", "iCloud Private Relay": "icloud", "Apple": "apple", "Xiaomi": "xiaomi",
   "Samsung": "samsung", "Huawei / Honor": "huawei", "Akamai (CDN, many apps)": "akamai", "Fastly (CDN, many apps)": "fastly",
-  "Cloudflare": "cloudflare"};
+  "Cloudflare": "cloudflare",
+  // no logo in the set for these (Microsoft and Amazon asked for theirs to be removed): a pictogram of what they are
+  "Microsoft": "p-windows", "Amazon": "p-cart", "Amazon Web Services (many apps)": "p-cloud", "Amazon CloudFront (CDN, many apps)": "p-cloud",
+  "Edgio (CDN, many apps)": "p-cloud", "Tuya (smart home)": "p-bulb", "VPN provider": "p-shield", "VPN (IPsec)": "p-shield", "VPN (L2TP)": "p-shield",
+  "VPN (PPTP)": "p-shield", "VPN (OpenVPN)": "p-shield", "VPN (WireGuard)": "p-shield", "Tor": "torproject", "BitTorrent": "bittorrent"};
 const DOMAIN_SLUG = {"github.com": "github", "githubusercontent.com": "github", "githubassets.com": "github", "reddit.com": "reddit",
   "redd.it": "reddit", "redditmedia.com": "reddit", "twitch.tv": "twitch", "ttvnw.net": "twitch", "jtvnw.net": "twitch",
   "wikipedia.org": "wikipedia", "wikimedia.org": "wikipedia", "zoom.us": "zoom", "adguard-dns.com": "adguard", "adguard.com": "adguard",
@@ -311,6 +446,43 @@ const DOMAIN_SLUG = {"github.com": "github", "githubusercontent.com": "github", 
   "facebook.com": "facebook", "fbcdn.net": "meta", "whatsapp.net": "whatsapp", "netflix.com": "netflix", "spotify.com": "spotify",
   "tiktok.com": "tiktok", "snapchat.com": "snapchat", "discord.com": "discord", "telegram.org": "telegram", "steampowered.com": "steam",
   "apple.com": "apple", "icloud.com": "icloud", "samsung.com": "samsung", "xiaomi.com": "xiaomi", "cloudflare.com": "cloudflare"};
+// more domains for the logos added with Simple Icons 16.40.0 (exact host or any subdomain, first match wins)
+Object.assign(DOMAIN_SLUG, {
+  "roblox.com": "roblox", "rbxcdn.com": "roblox", "kick.com": "kick", "vimeo.com": "vimeo", "vimeocdn.com": "vimeo",
+  "dailymotion.com": "dailymotion", "dmcdn.net": "dailymotion", "shazam.com": "shazam", "tinder.com": "tinder", "gotinder.com": "tinder",
+  "airbnb.com": "airbnb", "muscache.com": "airbnb", "uber.com": "uber", "ubercdn.com": "uber", "ubereats.com": "ubereats",
+  "booking.com": "bookingdotcom", "bstatic.com": "bookingdotcom", "ebay.com": "ebay", "ebaystatic.com": "ebay",
+  "etsy.com": "etsy", "etsystatic.com": "etsy", "ikea.com": "ikea", "trello.com": "trello", "figma.com": "figma",
+  "docker.com": "docker", "docker.io": "docker", "gitlab.com": "gitlab", "stackoverflow.com": "stackoverflow", "sstatic.net": "stackoverflow",
+  "medium.com": "medium", "wordpress.com": "wordpress", "wp.com": "wordpress", "shopify.com": "shopify", "myshopify.com": "shopify",
+  "stripe.com": "stripe", "revolut.com": "revolut", "wise.com": "wise", "transferwise.com": "wise", "binance.com": "binance",
+  "coinbase.com": "coinbase", "vinted.com": "vinted", "vinted.net": "vinted", "bitdefender.com": "bitdefender", "kaspersky.com": "kaspersky",
+  "mcafee.com": "mcafee", "avast.com": "avast", "avg.com": "avast", "malwarebytes.com": "malwarebytes", "nvidia.com": "nvidia",
+  "ubisoft.com": "ubisoft", "ubi.com": "ubisoft", "battle.net": "battledotnet", "crunchyroll.com": "crunchyroll", "vrv.co": "crunchyroll",
+  "tidal.com": "tidal", "tidalhifi.com": "tidal", "pandora.com": "pandora", "plex.tv": "plex", "plex.direct": "plex", "jellyfin.org": "jellyfin",
+  "kodi.tv": "kodi", "videolan.org": "vlcmediaplayer", "meet.google.com": "googlemeet", "drive.google.com": "googledrive",
+  "maps.google.com": "googlemaps", "maps.googleapis.com": "googlemaps", "play.google.com": "googleplay", "photos.google.com": "googlephotos",
+  "calendar.google.com": "googlecalendar", "docs.google.com": "googledocs", "waze.com": "waze", "fitbit.com": "fitbit", "strava.com": "strava",
+  "garmin.com": "garmin", "bsky.app": "bluesky", "bsky.social": "bluesky", "joinmastodon.org": "mastodon", "quora.com": "quora",
+  "flickr.com": "flickr", "staticflickr.com": "flickr", "behance.net": "behance", "dribbble.com": "dribbble", "bitbucket.org": "bitbucket",
+  "atlassian.net": "jira", "vercel.app": "vercel", "vercel.com": "vercel", "netlify.app": "netlify", "netlify.com": "netlify",
+  "digitalocean.com": "digitalocean", "ovh.com": "ovh", "ovh.net": "ovh", "hetzner.com": "hetzner", "hetzner.de": "hetzner",
+  "namecheap.com": "namecheap", "godaddy.com": "godaddy", "tailscale.com": "tailscale", "tailscale.io": "tailscale", "wireguard.com": "wireguard",
+  "openvpn.net": "openvpn", "torproject.org": "torproject", "archlinux.org": "archlinux", "kali.org": "kalilinux",
+  "raspberrypi.com": "raspberrypi", "raspberrypi.org": "raspberrypi", "oneplus.com": "oneplus", "oneplus.net": "oneplus",
+  "duckduckgo.com": "duckduckgo", "ddg.gg": "duckduckgo", "vivaldi.com": "vivaldi", "paramountplus.com": "paramountplus",
+  "audible.com": "audible", "tripadvisor.com": "tripadvisor", "expedia.com": "expedia", "trivago.com": "trivago", "ryanair.com": "ryanair",
+  "easyjet.com": "easyjet", "vodafone.com": "vodafone", "kakao.com": "kakaotalk", "kakaocdn.net": "kakaotalk", "threads.net": "threads",
+  "bereal.com": "bereal", "substack.com": "substack", "substackcdn.com": "substack", "rockstargames.com": "rockstargames",
+  "dota2.com": "dota2", "leagueoflegends.com": "leagueoflegends", "itch.io": "itchdotio", "humblebundle.com": "humblebundle",
+  "roku.com": "roku", "sonos.com": "sonos", "meethue.com": "philipshue", "tp-link.com": "tplink", "tplinkcloud.com": "tplink",
+  "ui.com": "ubiquiti", "ubnt.com": "ubiquiti", "synology.com": "synology", "synology.me": "synology", "asus.com": "asus",
+  "dell.com": "dell", "hp.com": "hp", "lenovo.com": "lenovo", "acer.com": "acer", "intel.com": "intel", "amd.com": "amd",
+  "amazon.com": "p-cart", "media-amazon.com": "p-cart", "amazonvideo.com": "p-cart", "a2z.com": "p-cart", "amazonaws.com": "p-cloud",
+  "cloudfront.net": "p-cloud", "microsoft.com": "p-windows", "windows.com": "p-windows", "windowsupdate.com": "p-windows", "office.com": "p-windows",
+  "live.com": "p-windows", "msn.com": "p-windows", "msedge.net": "p-windows", "oppo.com": "oppo", "vivo.com": "vivo", "imou.com": "imou",
+  "razer.com": "razer", "corsair.com": "corsair", "arduino.cc": "arduino", "tesla.com": "tesla", "motorola.com": "motorola", "nokia.com": "nokia",
+});
 function brandSlug(service) {
   const s = String(service || "");
   if (SERVICE_SLUG[s]) return SERVICE_SLUG[s];
@@ -319,15 +491,13 @@ function brandSlug(service) {
   return null;
 }
 function brandIcon(service, cls = "tf-ic") {
-  const b = (window.NC_BRAND_ICONS || {})[brandSlug(service)];
+  const b = brandData(brandSlug(service));
   if (!b) return null;
-  const [r, g, bl] = [0, 2, 4].map(i => parseInt(b.c.slice(i, i + 2), 16) / 255);
-  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * bl, glyph = lum > 0.6 ? "#111" : "#fff";
-  return `<div class="${cls} brand" style="background:#${b.c};color:${glyph}" title="${escH(b.t)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${b.d}"/></svg></div>`;
+  return `<div class="${cls} brand" style="background:#${b.c};color:${brandGlyph(b.c)}" title="${escH(b.t)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${b.d}"${b.rule ? ` fill-rule="${b.rule}"` : ""}/></svg></div>`;
 }
 
 window.NC = {
-  deviceIcon, brandIcon,
+  deviceIcon, deviceTile, deviceBrand, brandIcon, devKind,
   data,
   publish(key, value) { data[key] = value; for (const f of subs) { try { f(key, value); } catch (e) { console.error(e); } } },
   on(f) { subs.push(f); },
@@ -375,6 +545,8 @@ const TAB = {connection: "Connection", "connection/speed": "Speed test", "connec
   settings: "NetCheck app", "settings/notifications": "Notifications", "settings/appearance": "Appearance"};
 const ALL_TABS = GROUPS.flatMap(g => g.tabs);
 const groupOf = m => GROUPS.find(g => g.mods.includes(m)) || GROUPS[0];
+// every page, for the search in the top bar: its address, its name and the group it is in
+window.NC.pages = () => GROUPS.flatMap(g => g.tabs.map(id => ({id, label: TAB[id] || g.label, group: g.label, first: id === g.tabs[0]})));
 const badgeState = {};
 const RANK = {critical: 4, serious: 3, warning: 2, accent: 1, good: 0, "": 0};
 const lastTab = {};

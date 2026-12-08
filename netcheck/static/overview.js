@@ -65,7 +65,7 @@ function today() {
 function tops() {
   const T = H.tops || {devices: [], apps: []};
   $("#hmDev").innerHTML = T.devices.length ? T.devices.slice(0, 4).map(d => `<div class="hm-devrow">
-      <span class="dev-ic">${NC.deviceIcon(d.type)}</span>
+      ${NC.deviceTile(d, "dev-ic")}
       <span class="nm"><b>${esc(d.name)}${d.is_self ? ' <span class="sub" style="font-weight:400">(this PC)</span>' : ""}</b><span>${d.top_service ? "busiest: " + esc(svcName(d.top_service)) : esc(d.type || "")}</span></span>
       <span class="sp">${esc(fmtRate(d.down_bps))}</span></div>`).join("") +
       (T.devices.some(d => d.type === "Unknown" || /^[0-9A-F]{2}:/.test(d.name)) ? `<a href="#devices" style="font-size:12.5px;text-decoration:none;display:inline-block;padding-block:6px">Name the unknown device →</a>` : "")

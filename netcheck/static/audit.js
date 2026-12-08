@@ -20,7 +20,7 @@ const pill = s => `<span class="st-pill ${s}">${STATUS[s] || s}</span>`;
 const durTxt = s => s == null ? "–" : s < 90 ? `${Math.round(s)} s` : fmtDur(s);
 const when = ts => new Date(ts * 1000).toLocaleString([], {weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
 // the server still writes findings about this PC (crashes, freezes); this app is about the router, so they are not shown
-const PC_TEXT = /PC.*(froze|crash|lost power)|For the PC crashes/i;
+const PC_TEXT = /\bPC\b.*(froze|crash|lost power)|For the PC crashes/i;
 const slaTxt = v => v === true ? ["pass", "SLA met"] : v === false ? ["fail", "SLA not met"] : ["nodata", "Not judged"];
 
 // ---- sections added 2026-12-06 (weeks saved earlier don't have them, so each one only shows when present) ----

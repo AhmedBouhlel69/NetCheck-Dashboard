@@ -154,25 +154,78 @@
 body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.48 system-ui, "Segoe UI", -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; text-wrap: pretty; }
 h1, h2, h3, .hm-title { text-wrap: balance; }
-header { display: flex; align-items: center; gap: 12px 18px; padding: 11px 24px;
+/* ---- the top bar: brand over the sidebar's column, the state of the internet, the line rate, the router's reset. One row, one height. ---- */
+header { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 24px 0 0;
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   -webkit-backdrop-filter: blur(12px) saturate(1.15); backdrop-filter: blur(12px) saturate(1.15);
-  border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 10; flex-wrap: wrap; }
-.brand { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; color: var(--text); flex: none; }
+  border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 10; }
+.hdr-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); flex: 0 0 236px; padding-left: 22px; }  /* 236px = the sidebar: the mark sits over the nav icons and the next item over the page's left edge */
+@media (min-width: 901px) and (max-width: 1200px) { .hdr-brand { flex-basis: 64px; padding: 0; justify-content: center; margin-right: -4px; }
+  .hdr-brand h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
 .brand-mark { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: #fff;
   background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 62%, #6e5ce6));
   box-shadow: 0 2px 8px -2px color-mix(in srgb, var(--accent) 55%, transparent); flex: none; }
 .brand-mark svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 header h1 { font-size: 16.5px; margin: 0; font-weight: 700; letter-spacing: -.018em; }
-.hdr-status { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px; border-radius: 999px;
-  background: var(--surface-2); border: 1px solid var(--line); color: var(--text-2); font-size: 12px; font-weight: 500;
-  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* every item in the bar is 36px tall with the same corner */
+.hdr-status { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 12px;
+  background: var(--surface-2); border: 1px solid var(--line); color: var(--text-2); font-size: 13px; font-weight: 500; white-space: nowrap; text-decoration: none; }
 .hdr-status:empty { display: none; }
-.hdr-status .dot { width: 7px; height: 7px; }
-.livebar { display: flex; gap: 10px 18px; margin-left: auto; flex-wrap: wrap; align-items: center; }
-.live-item { display: grid; gap: 1px; }
-.livebar .k { color: var(--muted); font-size: 12px; display: inline-flex; align-items: center; gap: 3px; }
-.livebar .v { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 13px; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.hdr-status .dot { width: 8px; height: 8px; }
+/* the verdict: the Home status in one pill, tinted by how things are (topbar.js sets data-level) */
+.hdr-verdict { --c: var(--muted); display: inline-flex; flex: none; align-items: center; gap: 10px; height: 36px; padding: 0 14px 0 13px; border-radius: 12px;
+  text-decoration: none; color: var(--text); white-space: nowrap;
+  background: color-mix(in srgb, var(--c) 8%, var(--surface-2)); border: 1px solid color-mix(in srgb, var(--c) 30%, var(--line));
+  transition: border-color .15s ease, background .15s ease; }
+.hdr-verdict:empty { display: none; }
+.hdr-verdict:hover { border-color: color-mix(in srgb, var(--c) 60%, var(--line)); }
+.hdr-verdict[data-level="good"] { --c: var(--good); } .hdr-verdict[data-level="warning"] { --c: var(--warning); }
+.hdr-verdict[data-level="serious"] { --c: var(--serious); } .hdr-verdict[data-level="critical"] { --c: var(--critical); }
+.hdr-verdict b { font-size: 13.5px; font-weight: 650; }
+.hdr-verdict .m { color: var(--text-2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.hdr-verdict .dot { width: 9px; height: 9px; flex: none; }
+@media (prefers-reduced-motion: no-preference) {  /* the one moving thing in the bar: the dot breathes while things are fine */
+  .hdr-verdict[data-level="good"] .dot { animation: hdr-breathe 2.8s ease-in-out infinite; }
+}
+@keyframes hdr-breathe { 0%, 100% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 20%, transparent); } 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--good) 6%, transparent); } }
+/* search: the middle of the bar. Jump to a page or a device (search.js, Ctrl K) */
+.hdr-search { position: relative; flex: 0 1 440px; min-width: 220px; margin: 0 auto; }
+.hdr-search input { width: 100%; height: 36px; min-block-size: 36px; padding: 0 70px 0 38px; border-radius: 12px; font-size: 13.5px;
+  background: var(--surface-2); border: 1px solid var(--line); color: var(--text); transition: border-color .15s ease, background .15s ease; }
+.hdr-search input::placeholder { color: var(--muted); }
+.hdr-search input:hover { border-color: var(--line-2); }
+.hdr-search input:focus { background: var(--surface); border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.hs-glass { position: absolute; left: 12px; top: 50%; width: 16px; height: 16px; margin-top: -8px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; pointer-events: none; }
+.hdr-search:focus-within .hs-glass { stroke: var(--accent); }
+.hdr-search kbd { position: absolute; right: 8px; top: 50%; margin-top: -10px; font: 600 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--text-2);
+  padding: 5px 7px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line-2); pointer-events: none; }
+.hdr-search input:focus ~ kbd { opacity: 0; }
+.hs-list { position: absolute; top: 44px; left: 0; right: 0; z-index: 40; max-height: min(60vh, 460px); overflow: auto; padding: 6px; border-radius: 14px;
+  background: var(--surface); border: 1px solid var(--line-2); box-shadow: var(--shadow-hover); }
+.hs-list[hidden] { display: none; }
+.hs-group { padding: 8px 10px 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.hs-item { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 6px 10px; border-radius: 9px; cursor: pointer; }
+.hs-item.on { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+.hs-t { font-size: 13.5px; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hs-s { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hs-ic { width: 26px; height: 26px; border-radius: 8px; flex: none; display: grid; place-items: center; background: var(--surface-2); border: 1px solid var(--line); }
+.hs-ic svg { width: 15px; height: 15px; fill: none; stroke: var(--text-2); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.hs-ic.brand { border-color: transparent; } .hs-ic.brand > svg { fill: currentColor; stroke: none; width: 16px; height: 16px; }
+.hs-ic[data-k] { background: color-mix(in srgb, var(--k) 17%, var(--surface-2)); border-color: color-mix(in srgb, var(--k) 38%, var(--line)); }
+.hs-ic[data-k] svg { stroke: color-mix(in srgb, var(--k) 62%, var(--text)); }
+.hs-empty { padding: 16px 12px; font-size: 13px; color: var(--text-2); }
+@media (max-width: 1280px) { .hdr-search { flex-basis: 300px; } .hdr-search kbd { display: none; } .hdr-search input { padding-right: 12px; } }
+/* the line rate: the router's traffic with the last few minutes beside it, then this PC's own */
+.hdr-pulse { display: inline-flex; align-items: center; gap: 10px; height: 36px; padding: 0 16px; border-radius: 12px;
+  background: var(--surface-2); border: 1px solid var(--line); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hdr-pulse .k { color: var(--muted); font-size: 12px; }
+.hdr-pulse .v { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 13px; }
+.hdr-pulse .sep { width: 1px; height: 16px; background: var(--line-2); margin: 0 6px; }
+.spark { width: 120px; height: 24px; display: block; overflow: visible; }
+.spark .area { fill: var(--down); opacity: .18; } .spark .line { fill: none; stroke: var(--down); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.spark .base { stroke: var(--line-2); stroke-width: 1; stroke-dasharray: 2 3; } .spark .now { fill: var(--down); }
+@media (max-width: 1280px) { .hdr-pulse .pc { display: none; } }
+@media (max-width: 1080px) { .spark { display: none; } }
 .rate-d { color: var(--down-text); font-weight: 700; margin-right: 1px; }
 .rate-u { color: var(--up-text); font-weight: 700; margin-right: 1px; }
 a { color: var(--accent); text-underline-offset: 2px; }
@@ -263,12 +316,12 @@ html[data-input="pointer"] :is(.mod-title, .grp-title):focus { outline: none; }
   .an-fab.an-fab { display: none; }  /* it covered page actions on a phone: "Ask the Analyst" is in the More sheet instead (nav.js) */
 }
 @media (max-width: 900px) {
-  header { position: static; padding: 10px 14px; gap: 8px 10px; }
-  .hdr-status { font-size: 12px; padding: 3px 8px; }
-  .hdr-actions { margin-left: auto; }
-  .livebar { order: 3; width: 100%; margin-left: 0; padding-top: 8px; border-top: 1px solid var(--line);
-    display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
-  .hdr-actions { order: 2; margin-left: auto; border-left: 0 !important; padding-left: 0 !important; }
+  header { position: static; padding: 10px 14px; gap: 8px 10px; flex-wrap: wrap; }
+  .hdr-brand { flex: none; padding: 0; }
+  .hdr-search { order: 4; flex: 1 1 100%; margin: 0; }
+  .hdr-pulse { order: 3; width: 100%; margin-left: 0; justify-content: space-between; }
+  .hdr-pulse .pc { display: inline; } .hdr-pulse .sep { display: none; } .spark { display: none; }
+  .hdr-actions { order: 2; margin-left: auto; }
   .shell { grid-template-columns: minmax(0, 1fr); }
   .modnav { top: 0; height: auto; flex-direction: row; gap: 4px; padding: 8px 14px; overflow-x: auto; z-index: 9;
     background: color-mix(in srgb, var(--surface) 95%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
@@ -612,6 +665,27 @@ form.login .full { grid-column: span 2; }
 .hm-devrow .sp { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
 .dev-ic { width: 38px; height: 38px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); display: grid; place-items: center; flex: none; }
 .dev-ic svg { width: 19px; height: 19px; fill: none; stroke: var(--text-2); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* a device tile showing its maker's logo, with the device's own silhouette as a small badge */
+.dev-ic.brand, .name .ico.brand { position: relative; border-color: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent); }
+.dev-ic.brand > svg, .name .ico.brand > svg { fill: currentColor; stroke: none; }
+.dev-ic.brand > svg { width: 21px; height: 21px; } .name .ico.brand > svg { width: 17px; height: 17px; }
+/* a device with no logo: its silhouette in a colour for its kind, so no tile is left grey */
+[data-k] { --k: #94a3b8; }
+[data-k="laptop"], [data-k="desktop"], [data-k="voip"] { --k: #3b82f6; }
+[data-k="phone"], [data-k="tablet"] { --k: #14b8a6; }
+[data-k="watch"] { --k: #ec4899; }
+[data-k="tv"], [data-k="streamer"] { --k: #8b5cf6; }
+[data-k="game"], [data-k="console"], [data-k="board"] { --k: #22c55e; }
+[data-k="camera"], [data-k="car"] { --k: #ef4444; }
+[data-k="router"], [data-k="thermostat"] { --k: #f97316; }
+[data-k="bulb"], [data-k="plug"] { --k: #eab308; }
+[data-k="speaker"] { --k: #f59e0b; }
+[data-k="appliance"] { --k: #06b6d4; }
+[data-k="printer"], [data-k="server"], [data-k="robot"] { --k: #64748b; }
+[data-k="reader"] { --k: #a16207; }
+.dev-ic[data-k], .name .ico[data-k], .tf-ic[data-k] { background: color-mix(in srgb, var(--k) 17%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--k) 38%, var(--line)); }
+.dev-ic[data-k] svg, .name .ico[data-k] svg, .tf-ic[data-k] > svg { stroke: color-mix(in srgb, var(--k) 62%, var(--text)); }
 .hm-appgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .hm-radio { display: grid; gap: 6px; padding: 4px 0 10px; } .hm-radio + .hm-radio { border-top: 1px solid var(--line); padding-top: 12px; }
 .hm-radio .b { display: flex; align-items: baseline; gap: 8px; } .hm-radio .b b { font-size: 17px; }
@@ -957,7 +1031,8 @@ table.xchecks tr.hit td { background: color-mix(in srgb, var(--warning) 12%, tra
 .hdr-reboot { text-decoration: none; color: var(--text); font-variant-numeric: tabular-nums; }
 .hdr-reboot[hidden] { display: none; }
 .hdr-actions { display: flex; align-items: center; }
-.hdr-round { position: relative; display: inline-grid; place-items: center; width: 40px; height: 40px; min-block-size: 40px; padding: 0;
+.hdr-actions:not(:has(> :not([hidden]))) { display: none; }  /* nothing in it (no router login yet) */
+.hdr-round { position: relative; display: inline-grid; place-items: center; width: 36px; height: 36px; min-block-size: 36px; padding: 0;
   border-radius: 50%; color: var(--critical); cursor: pointer;
   background: color-mix(in srgb, var(--critical) 9%, var(--surface)); border: 1.5px solid color-mix(in srgb, var(--critical) 50%, var(--line));
   transition: color .15s ease, border-color .15s ease, background .15s ease, box-shadow .15s ease, transform .15s ease; }
@@ -1152,17 +1227,27 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
 <body>
 <a href="#mainContent" class="skip-link visually-hidden">Skip to main content</a>
 <header>
-  <a href="#overview" class="brand">
+  <a href="#overview" class="hdr-brand">
     <span class="brand-mark" aria-hidden="true">
       <svg viewBox="0 0 24 24"><path d="M3 13h4l2.8-7 4.4 12 2.8-5H21"/></svg>
     </span>
     <h1>NetCheck</h1>
   </a>
-  <span id="hdrStatus" class="hdr-status" data-noterm></span>
+  <a href="#connection" id="hdrStatus" class="hdr-verdict" data-noterm></a>
   <a href="#connection" id="hdrReboot" class="hdr-status hdr-reboot" hidden data-noterm></a>
-  <div class="livebar" data-noterm>
-    <div class="live-item"><div class="k">This PC <span class="xinfo" tabindex="0" data-tip="This PC's own traffic, from Windows' counters for its network adapter, every 3 s.">i</span></div><div class="v" id="pcRate">–</div></div>
-    <div class="live-item"><div class="k">Whole network <span class="xinfo" tabindex="0" data-tip="Every device together: the router's internet (WAN) byte counters, read every 5 s. Needs the router login.">i</span></div><div class="v" id="wanRate">log in to router</div></div>
+  <div class="hdr-search" data-noterm>
+    <svg class="hs-glass" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+    <input id="hdrSearch" type="text" role="combobox" aria-expanded="false" aria-controls="hdrSearchList" aria-autocomplete="list" autocomplete="off" spellcheck="false"
+      placeholder="Search pages and devices" aria-label="Search pages and devices">
+    <kbd aria-hidden="true">Ctrl K</kbd>
+    <div id="hdrSearchList" class="hs-list" role="listbox" aria-label="Results" hidden></div>
+  </div>
+  <div class="hdr-pulse" role="group" aria-label="Live traffic" tabindex="0" data-noterm
+    data-tip="<b>Network</b>: every device together, from the router's internet counters (every 5 s), with the last few minutes of download beside it. Needs the router login.<br><b>This PC</b>: this PC's own traffic, from its network adapter (every 3 s).">
+    <span class="k">Network</span><span class="v" id="wanRate">log in to router</span>
+    <svg class="spark" id="wanSpark" viewBox="0 0 120 24" aria-hidden="true"></svg>
+    <span class="sep pc" aria-hidden="true"></span>
+    <span class="k pc">This PC</span><span class="v pc" id="pcRate">–</span>
   </div>
   <div class="hdr-actions" data-noterm>
     <button type="button" id="btnHdrReboot" class="hdr-round" hidden data-tip="Reboot the router. Every device loses internet for about 2 minutes." aria-label="Reboot router">
@@ -1707,10 +1792,10 @@ $("#btnTest").onclick = runTest;
 let liveState = {};
 const rateHtml = (d, u) => `<span><span class="rate-d">↓</span>${esc(fmtRate(d))}</span><span><span class="rate-u">↑</span>${esc(fmtRate(u))}</span>`;
 async function refreshLive() {
-  try { liveState = await api("/api/live"); NC.setStatus("server", null); }
+  try { liveState = await api("/api/live"); NC.setStatus("server", null); NC.hdrDown?.(false); }
   catch {
     if (!NC.restarting) {
-      $("#hdrStatus").innerHTML = `<span class="dot critical"></span><span>Server not responding</span>`;
+      NC.hdrDown?.(true);  // the top bar says so (topbar.js)
       NC.setStatus("server", {level: "muted", text: "NetCheck not responding"});
     }
     return;
@@ -1720,8 +1805,6 @@ async function refreshLive() {
   $("#wanRate").innerHTML = L.router.logged_in
     ? (L.wan_rate.down_bps != null ? rateHtml(L.wan_rate.down_bps, L.wan_rate.up_bps) : `<span class="sub">measuring…</span>`)
     : `<a href="#connection" style="font-size:12px;font-weight:500">Log in to router</a>`;
-  const stText = [L.adapter.alias, L.adapter.ip || "offline"].filter(Boolean).join(" · ") + (L.scanning ? " · scanning…" : "");
-  $("#hdrStatus").innerHTML = `<span class="dot ${ok ? "good" : "critical"}"></span><span>${esc(stText)}</span>`;
   renderRouter();
   syncRebootBtn();
   NC.publish("live", L);
@@ -1909,7 +1992,7 @@ function renderDevices() {
     const tip = `<b>${esc(name)}</b> today<br>↓ ${fmtB(tdD)} download<br>↑ ${fmtB(tdU)} upload`;
     const isOpen = openMac === d.mac;
     const row = `<tr class="dev ${d.online ? "" : "offline"} ${isOpen ? "is-open" : ""}" data-mac="${esc(d.mac)}" data-online="${d.online ? 1 : 0}" data-ip="${esc(d.ip || "")}">
-      <td data-value="${esc(name)}"><div class="name"><span class="ico" aria-hidden="true">${NC.deviceIcon(d.type)}</span><div>${esc(name)}
+      <td data-value="${esc(name)}"><div class="name">${NC.deviceTile(d, "ico")}<div>${esc(name)}
         ${d.is_self ? '<span class="tag">you</span>' : ""}${d.online ? "" : '<span class="tag">offline</span>'}${window.DC ? DC.tags(d) : ""}
         <div class="sub">${esc(d.vendor || (d.random_mac ? "private (randomized) MAC" : "unknown maker"))}</div></div></div></td>
       <td ${d.type_why ? `data-tip="${esc(`<b>${esc(d.type)}</b><br>Because ${esc(d.type_why)}.`)}"` : ""}>${esc(d.type)}</td>
@@ -2148,6 +2231,8 @@ $("#btnOpt").onclick = () => { optMsg = {}; runOpt(); };
 <script src="/static/mobile.js"></script>
 <script src="/static/speedtest.js"></script>
 <script src="/static/fill.js"></script>
+<script src="/static/topbar.js"></script>
+<script src="/static/search.js"></script>
 <script src="/static/qr.js"></script>
 <script src="/static/app.js"></script>
 <script src="/static/overview.js"></script>
