@@ -8,6 +8,18 @@
 
 NetCheck runs on your own PC, watches your connection and your router around the clock, and keeps its history on your machine. No account, no cloud, no telemetry. Ask it things like *Is it my Wi-Fi or the internet?*, *Which device used all the data?* or *Why does 5G keep dropping?* and it answers from your own measurements.
 
+## Screenshots
+
+All screenshots show **sample data**: device names, addresses, network names, provider and cell identifiers are made up, and data amounts are scaled. The layout and the way the numbers are presented are real.
+
+| | |
+|---|---|
+| ![Home](docs/screenshots/home.png)<br>**Home**: the verdict, the health ring and what needs attention | ![Home, dark theme](docs/screenshots/home-dark.png)<br>**Home, dark theme** |
+| ![Devices](docs/screenshots/devices.png)<br>**Devices**: usage, type and online time for everything on the Wi-Fi | ![The Analyst](docs/screenshots/analyst.png)<br>**The Analyst**: your own figures in plain words |
+| ![Speed test](docs/screenshots/speed-test.png)<br>**Speed test**: dial, ping, jitter and lag under load | ![Router health](docs/screenshots/router-health.png)<br>**Router health**: a score with the reason for each factor |
+| ![Mobile signal](docs/screenshots/mobile-signal.png)<br>**Mobile signal**: 4G anchor and 5G leg (supported router only) | ![Forecast](docs/screenshots/forecast.png)<br>**Forecast**: hourly usage with an 80% range and the "why" |
+| ![Scorecard](docs/screenshots/scorecard.png)<br>**Scorecard**: every KPI against its target | |
+
 ## Highlights
 
 - **A verdict you can read.** Home states the situation in one sentence ("Internet works, but it's jumpy right now") with ping, jitter and loss, and a health ring for Internet, Wi-Fi, mobile signal and router.
@@ -23,7 +35,7 @@ NetCheck runs on your own PC, watches your connection and your router around the
 
 ## Quick start
 
-You need Python 3.10 or newer. A router is optional but unlocks most of the dashboard (see [What works with what](#what-works-with-what)).
+You need Python 3.10 or newer. A router is optional; the router-dependent pages only work with the supported router type (see [What works with what](#what-works-with-what)).
 
 **Windows**
 
@@ -78,12 +90,14 @@ python -m uvicorn netcheck.server:app --host 127.0.0.1 --port 8765
 |---|---|
 | Connection check, speed test, DNS, outage log, uptime, notifications | Just this PC |
 | Device list, names, makers, open ports | This PC on the same network (it scans the LAN) |
-| Per-device data use, "talks to", behavior flags, device control, router health, ad blocking, reboot, Wi-Fi radios | An **OpenWrt router** you can sign in to (it uses the router's ubus API) |
-| 5G NSA signal, placement mode, signal history | The above, plus a router whose status pages report the 4G and 5G radio readings |
+| Per-device data use, "talks to", behavior flags, device control, router health, ad blocking, reboot, Wi-Fi radios | The **supported router type** (below), signed in to through its ubus API |
+| 5G NSA signal, placement mode, signal history | The same router type: only it reports the 4G and 5G radio readings these pages read |
 | Optimize: PC tweaks and one-click fixes | Windows. On Linux, Optimize keeps the checks that don't depend on the PC |
 | Audit PDF | Edge, Chrome or Chromium installed. Otherwise open the report and print to PDF |
 
-NetCheck was developed against one setup: a Windows PC and an OpenWrt 21.02 router with a MediaTek-based 5G NSA modem. The mobile-signal pages read that router's own status pages, so on another model they may need adapting. Wi-Fi name and signal for this PC need Windows Location turned on (Settings > Privacy & security > Location), or NetworkManager on Linux.
+**Supported router type.** The router features work only with the router NetCheck was built and tested on: an **OpenWrt 21.02 router with a MediaTek-based 5G NSA modem**. The mobile-signal pages read that router's own status pages, and the device, health and control features use its ubus API. On any other router they are not supported, and may fail or show nothing. Everything listed as "Just this PC" works with any router.
+
+The PC side was developed on Windows and also runs on Linux. Wi-Fi name and signal for this PC need Windows Location turned on (Settings > Privacy & security > Location), or NetworkManager on Linux.
 
 ## What's in the dashboard
 
