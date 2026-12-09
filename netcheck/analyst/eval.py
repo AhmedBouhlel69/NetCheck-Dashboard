@@ -69,7 +69,7 @@ EVAL = {
     "capabilities": ["what can you help with", "what kind of questions can I ask", "how does this work"],
     "greeting": ["hello there", "thanks a lot", "good evening"],
     "out_of_scope": ["what's the score of the game", "who is the best football player", "give me a recipe for couscous",
-                     "how do I learn english", "what is the weather in tunis", "write me a love letter",
+                     "how do I learn english", "what is the weather in paris", "write me a love letter",
                      "how much is an iphone", "tell me a story", "what day is christmas", "solve x plus 3 equals 5"],
 }
 
