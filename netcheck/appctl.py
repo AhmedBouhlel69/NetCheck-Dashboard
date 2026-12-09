@@ -25,7 +25,8 @@ _status_cache: tuple[float, dict] | None = None
 
 
 def _q(s) -> str:
-    return "'" + str(s).replace("'", "''") + "'"
+    from .optimize import _ps_str  # one quoting rule for every PowerShell string (see there)
+    return _ps_str(s)
 
 
 def invalidate_cache():

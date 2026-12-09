@@ -649,8 +649,13 @@ def _elevated(script: str, timeout: float = 90) -> dict:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+_PS_QUOTES = "'‘’‚‛"  # PowerShell treats all four as a single quote, not just the ASCII one
+
+
 def _ps_str(s: str) -> str:
-    return "'" + str(s).replace("'", "''") + "'"
+    """A PowerShell single-quoted literal. Every quote-like character is doubled, so a Wi-Fi or adapter name that
+    contains one (for example a curly apostrophe) can't end the string and run as a command."""
+    return "'" + "".join(c * 2 if c in _PS_QUOTES else c for c in str(s)) + "'"
 
 
 def apply(action_id: str, params: dict, router=None) -> dict:

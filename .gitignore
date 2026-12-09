@@ -13,3 +13,17 @@ __pycache__/
 # local backups and per-machine settings
 .backup/
 .claude/settings.local.json
+
+# per-machine tooling, editor files, secrets and exports: never commit
+.claude/
+.impeccable/
+.idea/
+.vscode/
+.env
+.env.*
+venv/
+*.bundle
+*.pdf
+*.pem
+*.key
+.DS_Store

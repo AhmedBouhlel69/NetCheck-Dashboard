@@ -88,7 +88,7 @@ How it works and its limits:
 - A device using a private (randomized) MAC that changes it looks like a new device and escapes a block. Turn that off for your network on the device (iPhone: Wi-Fi > ⓘ > Private Wi-Fi Address; Android: Wi-Fi > network > Privacy > Use device MAC).
 
 ## Mobile link (5G NSA)
-Your line is 5G NSA: a 4G anchor (band 20, 800 MHz) plus a 5G leg (n3, 1810 MHz). The router labels it "4G". NetCheck reads the router's own status endpoint every 15 s and shows:
+A 5G NSA line is a 4G anchor (for example band 20, 800 MHz) plus a 5G leg (for example n3, 1810 MHz). Some routers label it "4G". NetCheck reads the router's own status endpoint every 15 s and shows:
 - each leg's SINR, RSRP and RSRQ with grades, whether the 5G leg is paired (EN-DC), CQI, modulation and bandwidth;
 - a 24-hour SINR chart, with periods of "4G only" shaded and events marked (5G leg dropped, 4G anchor changed cell);
 - latency and packet loss compared between radio states (5G paired vs. 4G only, SINR above vs. below 0 dB);
@@ -227,7 +227,7 @@ SHAP is optional: without the `shap` package the models still run and the page l
 
 ## How per-device data is measured
 A PC on Wi-Fi can't see other devices' traffic, so NetCheck reads the router (OpenWrt ubus API):
-1. Per-station Wi-Fi byte counters, if the router's driver provides them (yours doesn't: MediaTek `mtkwifi`).
+1. Per-station Wi-Fi byte counters, if the router's driver provides them (some drivers, such as MediaTek `mtkwifi`, don't).
 2. Otherwise the router's connection table: byte growth of every internet connection, summed per device every 5 s, and capped by what the router's internet link actually carried in the same window. Download/upload is split ~90/10 because the table gives one total per connection.
 
 Checked on this network: an 8 MB test download was credited as 8.82 MB to this PC while the router's link moved 8.81 MB.
@@ -259,7 +259,23 @@ Checked on this network: an 8 MB test download was credited as 8.82 MB to this P
 - `netcheck/static/mobile.js`, `reliability.js`, `insights.js`, `app.js`: the Mobile signal, Reliability, Insights and Settings pages
 - `netcheck/static/speedtest.js`: the Speed test page (the live dial, results, lag under load, history); `netcheck/static/fill.js`: the stat strips and charts on the other pages
 
-External services used: ipinfo.io (public IP), api.macvendors.com (only the first 3 bytes of a MAC), speed.cloudflare.com (speed test, only when you click it).
+## Privacy, security and license
+
+**What leaves your PC.** NetCheck runs locally; the Analyst and all the models run on your machine, with no accounts and no telemetry. It contacts these services:
+- `ipinfo.io`: your public IP, provider and city, when you press "Run check" on the Connection page.
+- `api.macvendors.com`: only the first 3 bytes of a device's MAC (its maker), automatically for each new device the scan finds. Results are cached in `data/vendors.json`.
+- `speed.cloudflare.com`: the speed test and the Optimize load test, only when you start one (or when you switch on the scheduled speed test, which is off by default).
+- Public resolvers and sites used as probes in the background: it pings `1.1.1.1` and `8.8.8.8`, and falls back to `https://www.google.com/generate_204` before calling something an outage. The DNS benchmark in Optimize queries Cloudflare, Google, Quad9 and AdGuard.
+
+**What stays on your PC.** Everything else, including usage history, device names and MAC addresses, the router login and reports, lives in `data/` (never commit or share it; it is in `.gitignore`).
+
+**Who can reach it.** The dashboard listens on `127.0.0.1` only and refuses other websites and unknown host names (it has no login, so anyone using this PC's browser or local processes can use it, including the router actions you've given it). Phone view is off by default. When on, it opens port 8766 behind a 6-digit PIN, but over plain HTTP: the PIN and its cookie cross your Wi-Fi unencrypted, so only use it on a network you trust, and press "New PIN" if a phone is lost.
+
+**Router access.** NetCheck logs in to your router with the account you give it and can reboot it, change firewall rules for device control, and change DNS blocking, each through the router's rollback safety net. Many routers use self-signed certificates, so NetCheck doesn't verify them. Use it on a network you control.
+
+**Found a vulnerability?** See `SECURITY.md`.
+
+**License.** MIT, see `LICENSE`. Third-party notices (the Simple Icons logos) are in `THIRD_PARTY_NOTICES.md`; brand names and logos belong to their owners.
 
 Wi-Fi name/signal for this PC needs Windows Location turned on (Settings > Privacy & security > Location), or NetworkManager on Linux.
 "# netcheck" 
