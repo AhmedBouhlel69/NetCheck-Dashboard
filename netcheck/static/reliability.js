@@ -27,17 +27,21 @@ function render() {
   const tile = (k, label) => { const u = U[k] || {}, p = u.pct;
     const val = p == null ? "–" : (p >= 99.95 && p < 100 ? p.toFixed(2) : p.toFixed(1)) + "%";
     const sub = p == null ? "not enough data yet" : `${u.outages} outage${u.outages === 1 ? "" : "s"} · down ${durTxt(u.down_s)}`;
-    return `<div class="tile" data-tip="Uptime = time the internet wasn't down ÷ time watched<br>Watched for ${esc(fmtDur(u.observed_s))}, down for ${esc(durTxt(u.down_s))}${u.degraded_s ? `<br>Bad-connection time: ${esc(durTxt(u.degraded_s))} (counts as up)` : ""}<br>Time NetCheck wasn't running, and time this PC was off the Wi-Fi, don't count">
-      <div class="sub">Internet uptime, ${label}</div><div class="big">${val}</div><div class="sub">${sub}</div></div>`; };
+    const g = p == null ? null : NC.zoneOf(p, 99.9, 99, true, 100), tn = g ? NC.toneOf(g.level) : "";
+    return `<div class="tile"${tn ? ` data-tone="${tn}"` : ""} data-tip="Uptime = time the internet wasn't down ÷ time watched<br>Watched for ${esc(fmtDur(u.observed_s))}, down for ${esc(durTxt(u.down_s))}${u.degraded_s ? `<br>Bad-connection time: ${esc(durTxt(u.degraded_s))} (counts as up)` : ""}<br>Time NetCheck wasn't running, and time this PC was off the Wi-Fi, don't count">
+      <div class="st"><span class="sub">Internet uptime, ${label}</span>${tn ? `<b>${NC.LV_WORD[tn]}</b>` : ""}</div><div class="big">${val}</div><div class="sub">${sub}</div>${g ? NC.gauge(g, false) : ""}</div>`; };
   $("#relTiles").innerHTML = tile("24h", "24 h") + tile("7d", "7 days") + tile("30d", "30 days");
 
   // outage log
   const inc = R.incidents || [];
-  $("#relInc").innerHTML = inc.length ? `<table><thead><tr><th>When</th><th>What</th><th class="num">Lasted</th><th class="num">Worst</th></tr></thead><tbody>` +
+  const sev = {down: "critical", wifi: "serious", degraded: "warning"};
+  $("#relInc").innerHTML = inc.length ? `<div class="inc-list">` +
     inc.slice(0, 10).map(i => { const [c, l] = KIND[i.kind] || ["", i.kind];
-      return `<tr data-tip="${esc(`<b>${esc(i.label)}</b>` + radioTip(i.radio) + (KIND_WHY[i.kind] ? `<br>${KIND_WHY[i.kind]}` : ""))}"><td>${esc(when(i.start))}</td><td><span class="dot ${c}" style="display:inline-block;margin-right:6px"></span>${esc(l)}${i.ongoing ? ' <span class="tag">now</span>' : ""} ${radioTag(i.radio)}</td>
-        <td class="num">${durTxt(i.duration_s)}</td><td class="num">${i.worst_rtt == null ? "–" : i.worst_rtt >= 2000 ? "no reply" : Math.round(i.worst_rtt) + " ms"}${i.max_loss ? `<div class="sub">${Math.round(i.max_loss)}% loss</div>` : ""}</td></tr>`; }).join("") +
-    `</tbody></table>${inc.length > 10 ? `<p class="sub">+ ${inc.length - 10} more in the CSV export</p>` : ""}`
+      return `<div class="inc" data-tone="${sev[i.kind] || ""}" data-tip="${esc(`<b>${esc(i.label)}</b>` + radioTip(i.radio) + (KIND_WHY[i.kind] ? `<br>${KIND_WHY[i.kind]}` : ""))}">
+        <span class="dot ${c}"></span>
+        <div class="w"><b>${esc(l)}</b>${i.ongoing ? ' <span class="tag">now</span>' : ""} ${radioTag(i.radio)}<div class="sub">${esc(when(i.start))}</div></div>
+        <div class="n"><b>${durTxt(i.duration_s)}</b><div class="sub">${i.worst_rtt == null ? "no latency data" : i.worst_rtt >= 2000 ? "no reply" : "worst " + Math.round(i.worst_rtt) + " ms"}${i.max_loss ? ` · ${Math.round(i.max_loss)}% loss` : ""}</div></div></div>`; }).join("") +
+    `</div>${inc.length > 10 ? `<p class="sub">+ ${inc.length - 10} more in the CSV export</p>` : ""}`
     : `<p class="sub" style="margin:8px 0">No outages recorded in the last 30 days.</p>`;
   $("#relInc").innerHTML += `<p class="note" style="margin-top:10px">“Internet down” is counted only when 1.1.1.1, 8.8.8.8 and an HTTPS check all fail while the router still answers.
     “Bad connection” means 90 s or more of ≥50% packet loss or latency over 400 ms.</p>`;
@@ -99,7 +103,7 @@ function render() {
 
 function renderAlerts() {
   const al = R.alerts || [];
-  $("#relAlerts").innerHTML = al.length ? `<ul class="alerts">${al.map(a => `<li><span class="dot ${CAT_DOT[a.category] ?? ""}"></span><div><b>${esc(a.title)}</b> <span class="sub">${esc(ago(a.ts))}</span>
+  $("#relAlerts").innerHTML = al.length ? `<ul class="alerts">${al.map(a => `<li data-tone="${CAT_DOT[a.category] ?? ""}"><span class="dot ${CAT_DOT[a.category] ?? ""}"></span><div><b>${esc(a.title)}</b> <span class="sub">${esc(ago(a.ts))}</span>
       <div>${esc(a.body)}</div>${a.error ? `<div class="err">Windows notification failed: ${esc(a.error)}</div>` : !a.toast ? '<div class="sub">logged only (notification off for this type)</div>' : ""}</div></li>`).join("")}</ul>`
     : `<p class="sub" style="margin:8px 0">No alerts yet.</p>`;
 }

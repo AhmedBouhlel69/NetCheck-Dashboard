@@ -53,11 +53,11 @@ function attention() {
 
 function today() {
   const T = H.today, U = T.uptime || {}, dns = T.dns;
-  const tile = (k, v, s, href) => `<a class="hm-stat" href="${href}" style="text-decoration:none;color:inherit"><span class="k">${k}</span><span class="v">${v}</span><span class="s">${s}</span></a>`;
+  const tile = (k, v, s, href, g) => `<a class="hm-stat" href="${href}"${g && g.level ? ` data-tone="${NC.toneOf(g.level)}"` : ""} style="text-decoration:none;color:inherit"><span class="k">${k}</span><span class="v">${v}</span><span class="s">${s}</span>${g ? NC.gauge(g, false) : ""}</a>`;
   $("#hmToday").innerHTML =
     tile("Data today", T.down != null ? esc(fmtB((T.down || 0) + (T.up || 0))) : "–", T.down != null ? `↓ ${esc(fmtB(T.down))} · ↑ ${esc(fmtB(T.up))}` : "log in to the router", "#traffic") +
     tile("Devices online", T.devices_online, `of ${T.devices_known} known`, "#devices") +
-    tile("Uptime, 24 h", pct(U.pct), U.pct == null ? "not enough data yet" : `${plural(U.outages || 0, "outage")}${U.down_s ? ` · ${U.down_s < 90 ? Math.round(U.down_s) + " s" : fmtDur(U.down_s)}` : ""}`, "#reliability") +
+    tile("Uptime, 24 h", pct(U.pct), U.pct == null ? "not enough data yet" : `${plural(U.outages || 0, "outage")}${U.down_s ? ` · ${U.down_s < 90 ? Math.round(U.down_s) + " s" : fmtDur(U.down_s)}` : ""}`, "#reliability", U.pct == null ? null : NC.zoneOf(U.pct, 99.9, 99, true, 100)) +
     tile("Ad &amp; malware blocking", !dns ? "–" : dns.paused_until ? "Paused" : dns.enabled ? "On" : "Off",
       !dns ? "log in to the router" : dns.enabled && dns.domains_est ? `about ${Math.round(dns.domains_est / 1000).toLocaleString()},000 domains` : dns.enabled ? "lists loading" : "turn on in Router", "#router");
 }
@@ -89,14 +89,15 @@ function radios() {
 
 function cards() {
   const C = H.cards || {}, A = C.audit, R = C.router, P = C.plan, AL = C.alert;
+  const gradeTone = g => ({A: "good", B: "good", C: "warning", D: "warning", F: "critical"})[g] || "";
   const gradeCol = g => g === "A" || g === "B" ? "var(--good-text)" : g === "C" || g === "D" ? "var(--warning-text)" : "var(--critical-text)";
-  const card = (href, k, big, s, tip) => `<a class="hm-card" href="${href}"${tip ? ` data-tip="${esc(tip)}"` : ""}><span class="k">${k}</span>${big}<span class="s">${s}</span></a>`;
+  const card = (href, k, big, s, tip, tone) => `<a class="hm-card" href="${href}"${tone ? ` data-tone="${tone}"` : ""}${tip ? ` data-tip="${esc(tip)}"` : ""}><span class="k">${k}</span>${big}<span class="s">${s}</span></a>`;
   $("#hmCards").innerHTML =
-    (A ? card("#audit", "Last week's audit", `<div style="display:flex;gap:10px;align-items:baseline"><span class="big" style="color:${gradeCol(A.grade)}">${esc(A.grade)}</span><b>${Math.round(A.score)}/100</b></div>`,
-        A.sla_met ? "SLA met" : `SLA not met${A.misses?.length ? ": " + esc([...new Set(A.misses.map(m => m.split(",")[0].replace(/ \(.*\)$/, "").toLowerCase()))].slice(0, 2).join(" and ")) : ""}`)
+    (A ? card("#audit", "Last week's audit", `<div class="hm-split">${NC.ring(Math.round(A.score), gradeTone(A.grade), {size: 66, label: "", stroke: 11})}<div><span class="big" style="color:${gradeCol(A.grade)}">${esc(A.grade)}</span><div class="sub">${Math.round(A.score)} out of 100</div></div></div>`,
+        A.sla_met ? "SLA met" : `SLA not met${A.misses?.length ? ": " + esc([...new Set(A.misses.map(m => m.split(",")[0].replace(/ \(.*\)$/, "").toLowerCase()))].slice(0, 2).join(" and ")) : ""}`, "", gradeTone(A.grade))
        : card("#audit", "Weekly audit", `<span class="big">–</span>`, "The first audit is saved after a full week")) +
-    (R ? card("#router", "Router health", `<div style="display:flex;gap:10px;align-items:baseline"><span class="big">${R.score ?? "–"}</span><b style="color:${R.level === "good" ? "var(--good-text)" : R.level === "fair" ? "var(--warning-text)" : "var(--critical-text)"}">${R.level ? R.level[0].toUpperCase() + R.level.slice(1) : ""}</b></div>`,
-        `Up ${R.uptime_s != null ? esc(fmtDur(R.uptime_s)) : "–"}${R.mem_avail ? ` · ${Math.round(R.mem_avail / 2 ** 20)} MB memory free` : ""}`)
+    (R ? card("#router", "Router health", `<div class="hm-split">${NC.ring(R.score, R.level, {size: 66, label: "", stroke: 11})}<div><b class="hm-lvl" style="color:${R.level === "good" ? "var(--good-text)" : R.level === "fair" ? "var(--warning-text)" : "var(--critical-text)"}">${R.level ? R.level[0].toUpperCase() + R.level.slice(1) : ""}</b><div class="sub">out of 100</div></div></div>`,
+        `Up ${R.uptime_s != null ? esc(fmtDur(R.uptime_s)) : "–"}${R.mem_avail ? ` · ${Math.round(R.mem_avail / 2 ** 20)} MB memory free` : ""}`, "", NC.toneOf(R.level) === "good" ? "" : NC.toneOf(R.level))
        : card("#connection", "Router health", `<span class="big">–</span>`, "Log in to the router")) +
     (P ? card("#insights", "This billing period", `<div style="display:flex;gap:8px;align-items:baseline"><span class="big">${esc(fmtB(P.used).split(" ")[0])}</span><b>${esc(fmtB(P.used).split(" ")[1] || "")}</b></div>`,
         P.quota_gb ? `of ${P.quota_gb} GB${P.quota_date ? ` · runs out ${esc(P.quota_date)} at this pace` : " · on track"}` : `No plan set · <span style="color:var(--accent)">set one for a forecast</span>`)

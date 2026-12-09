@@ -46,9 +46,10 @@ window.XAI = {
 
   // the rules behind a verdict, each with its measured value; the rows that set the verdict are highlighted
   checks(list) {
-    return `<table class="xchecks"><tbody>${list.map(c => `<tr class="${c.level !== "good" ? "hit" : ""}">
-      <td><span class="dot ${c.level}" style="display:inline-block"></span></td><td><b>${esc(c.label)}</b>${c.note ? `<div class="sub">${esc(c.note)}</div>` : ""}</td>
-      <td class="num">${esc(c.value)}</td><td class="sub">${esc(c.rule)}</td></tr>`).join("")}</tbody></table>`;
+    const W = {good: "OK", warning: "Unstable", serious: "Poor", critical: "Failed"};
+    return `<div class="fcards">${list.map(c => { const tn = NC.toneOf(c.level) || "good";
+      return `<div class="fc" data-tone="${tn}"><div class="hd"><span class="lb">${esc(c.label)}</span><span class="st">${W[c.level] || ""}</span></div>
+      <div class="val">${esc(c.value)}</div>${c.note ? `<div class="rule">${esc(c.note)}</div>` : ""}<div class="rule">${esc(c.rule)}</div></div>`; }).join("")}</div>`;
   },
   // the checks that weren't good, inline: "internet latency 118.5 ms · jitter 90.1 ms"
   checkText: list => (list || []).filter(c => c.level !== "good").map(c => `${esc(c.label.toLowerCase())} ${esc(c.value)}`).join(" · "),

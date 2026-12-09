@@ -5,8 +5,12 @@
 const D = NC.data;
 const f0 = v => v == null ? "–" : String(Math.round(v));
 const f1 = v => v == null ? "–" : (Math.round(v * 10) / 10).toFixed(1);
-const tile = (label, val, sub = "", tone = "", unit = "") =>
-  `<div class="tile"><div class="sub">${label}</div><div class="big"${tone ? ` style="color:var(--${tone})"` : ""}>${val}${unit ? `<small>${unit}</small>` : ""}</div><div class="sub">${sub || "&nbsp;"}</div></div>`;
+// g = {level, pos} from NC.zoneOf(value, good, fair, higherIsBetter, top): the tile gets its status word, a tint when it isn't good, and a gauge
+const tile = (label, val, sub = "", tone = "", unit = "", g = null) => {
+  const tn = g && g.level ? NC.toneOf(g.level) : "";
+  return `<div class="tile"${tn ? ` data-tone="${tn}"` : ""}>${tn ? `<div class="st"><span class="sub">${label}</span><b>${g.word || NC.LV_WORD[tn]}</b></div>` : `<div class="sub">${label}</div>`}<div class="big"${tone && !tn ? ` style="color:var(--${tone})"` : ""}>${val}${unit ? `<small>${unit}</small>` : ""}</div><div class="sub">${sub || "&nbsp;"}</div>${tn ? NC.gauge(g, false) : ""}</div>`;
+};
+const Z = NC.zoneOf;
 const put = (id, html) => { const el = $("#" + id); if (el) el.innerHTML = html; };
 const med = a => { const s = a.filter(v => v != null).sort((x, y) => x - y); return s.length ? s[s.length >> 1] : null; };
 const parseT = s => { const [d, t] = s.split(" "); const [y, m, dd] = d.split("-").map(Number); const [hh, mi] = t.split(":").map(Number); return new Date(y, m - 1, dd, hh, mi).getTime(); };
@@ -55,12 +59,12 @@ function connection() {
   const st = L.stats || {}, S = L.series || [], up = R?.uptime?.["24h"];
   const gw = med(S.map(p => p.rtt_gw));
   put("cnStats",
-    tile("Median ping", f0(st.median), "last 24 hours", "", "ms") +
-    tile("95th percentile", f0(st.p95), "1 reply in 20 is slower", st.p95 > 200 ? "warning-text" : "", "ms") +
-    tile("Jitter", f0(st.jitter), "average change between pings", st.jitter > 30 ? "warning-text" : "", "ms") +
-    tile("Packet loss", f1(st.loss), "of pings unanswered", st.loss > 1 ? "warning-text" : "", "%") +
-    tile("Availability", up ? (up.pct >= 99.95 && up.pct < 100 ? up.pct.toFixed(2) : up.pct.toFixed(1)) : f1(st.availability), up ? `${up.outages} outage${up.outages === 1 ? "" : "s"}, ${fmtDur(up.down_s)} down` : "", "", "%") +
-    tile("Wi-Fi hop", f1(gw), "PC to router, median", "", "ms"));
+    tile("Median ping", f0(st.median), "last 24 hours", "", "ms", Z(st.median, 80, 200)) +
+    tile("95th percentile", f0(st.p95), "1 reply in 20 is slower", "", "ms", Z(st.p95, 150, 300)) +
+    tile("Jitter", f0(st.jitter), "average change between pings", "", "ms", Z(st.jitter, 30, 60)) +
+    tile("Packet loss", f1(st.loss), "of pings unanswered", "", "%", Z(st.loss, 1, 10)) +
+    tile("Availability", up ? (up.pct >= 99.95 && up.pct < 100 ? up.pct.toFixed(2) : up.pct.toFixed(1)) : f1(st.availability), up ? `${up.outages} outage${up.outages === 1 ? "" : "s"}, ${fmtDur(up.down_s)} down` : "", "", "%", Z(up ? up.pct : st.availability, 99.9, 99, true, 100)) +
+    tile("Wi-Fi hop", f1(gw), "PC to router, median", "", "ms", Z(gw, 20, 100)));
   $("#cnLegend").innerHTML = `<span class="legend">${legend([["var(--accent)", "Internet ping"], ["var(--muted)", "Router (Wi-Fi hop)"], ["var(--critical)", "Packet loss"]])}</span>`;
   const wasOpen = $("#cnChart details")?.open;
   chart($("#cnChart"), {x: S.map(p => parseT(p.t)), lines: [{v: S.map(p => p.rtt), color: "var(--accent)", name: "ping", fill: true}, {v: S.map(p => p.rtt_gw), color: "var(--muted)", name: "router"}],
@@ -118,22 +122,31 @@ function share() {
 // ---------------------------------------------------------------- Mobile signal, Stability, Devices control, Settings
 function mobile() {
   const S = D.radio?.stats; if (!S) return;
-  put("mbStats", tile("On 5G", f1(S.paired_pct), "of the last 24 h", S.paired_pct < 50 ? "warning-text" : "", "%") + tile("4G signal", f1(S.lte_sinr), "SINR, median", "", "dB") + tile("5G signal", f1(S.nr_sinr), "SINR, median", "", "dB") +
-    tile("4G strength", f0(S.lte_rsrp), "RSRP, median", "", "dBm") + tile("Cell handovers", S.handovers, "changes of tower", "") + tile("5G drops", S.drops, "lost the 5G leg", S.drops ? "warning-text" : ""));
+  put("mbStats", tile("On 5G", f1(S.paired_pct), "of the last 24 h", "", "%", Z(S.paired_pct, 80, 50, true, 100)) + tile("4G signal", f1(S.lte_sinr), "SINR, median", "", "dB", Z(S.lte_sinr, 13, 0, true, 30)) + tile("5G signal", f1(S.nr_sinr), "SINR, median", "", "dB", Z(S.nr_sinr, 13, 0, true, 30)) +
+    tile("4G strength", f0(S.lte_rsrp), "RSRP, median", "", "dBm", Z(S.lte_rsrp, -90, -100, true, -70)) + tile("Cell handovers", S.handovers, "changes of tower", "") + tile("5G drops", S.drops, "lost the 5G leg", "", "", Z(S.drops, 0, 3)));
 }
 function stability() {
   const O = D.router_health; if (!O) return;
   const S = O.system || {}, rb = O.reboots || [], un = rb.filter(r => (r.cause || "").startsWith("unexpected")).length;
   put("stbStats", tile("Router uptime", S.uptime_s != null ? esc(fmtDur(S.uptime_s)) : "–", O.boot_ts ? `since ${new Date(O.boot_ts * 1000).toLocaleString([], {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"})}` : "") +
-    tile("Restarts, 30 days", rb.length, `${un} on its own`, un ? "warning-text" : "") + tile("Load", S.load ? f1(S.load[0]) : "–", "1-minute average") +
-    tile("Memory used", f0(S.mem_used_pct), "of " + (S.mem_total ? fmtB(S.mem_total) : "–"), S.mem_used_pct > 85 ? "warning-text" : "", "%") + tile("Swap in use", S.swap_used != null ? esc(fmtB(S.swap_used)) : "–", "memory spilling to storage"));
+    tile("Restarts, 30 days", rb.length, `${un} on its own`, "", "", Z(un, 0, 1)) + tile("Load", S.load ? f1(S.load[0]) : "–", "1-minute average") +
+    tile("Memory used", f0(S.mem_used_pct), "of " + (S.mem_total ? fmtB(S.mem_total) : "–"), "", "%", Z(S.mem_used_pct, 75, 90)) + tile("Swap in use", S.swap_used != null ? esc(fmtB(S.swap_used)) : "–", "memory spilling to storage", "", "", S.swap_used != null ? Z(S.swap_used / 2 ** 20, 16, 64) : null));
 }
 function control() {
   const V = D.devices, L = V?.devices; if (!L) return;
   const on = L.filter(d => d.online).length, bl = (V.control?.active || []).length, ws = L.filter(d => d.control?.watch).length, q = L.filter(d => d.control?.quarantined).length,
     sc = L.filter(d => (d.control?.schedules || []).length || d.control?.pause_until).length;
-  put("ctStats", tile("Online now", on, `of ${L.length} known`) + tile("Offline", L.length - on, "seen before") + tile("Blocked", bl, "no internet", bl ? "warning-text" : "") + tile("Paused or scheduled", sc, "limited by time") +
-    tile("Watched", ws, "alert on join or leave") + tile("Waiting for approval", q, "new devices held", q ? "warning-text" : ""));
+  const W = (level, word) => ({level, word, pos: null});
+  put("ctStats", tile("Online now", on, `of ${L.length} known`) + tile("Offline", L.length - on, "seen before") + tile("Blocked", bl, "no internet", "", "", bl ? W("critical", "Active") : null) + tile("Paused or scheduled", sc, "limited by time", "", "", sc ? W("warning", "Active") : null) +
+    tile("Watched", ws, "alert on join or leave") + tile("Waiting for approval", q, "new devices held", "", "", q ? W("warning", "Needs you") : null));
+  // the Devices tab: who is on, how busy, how many have a weak Wi-Fi link or a warning
+  const dn = L.filter(d => d.online), sig = dn.map(d => d.wifi?.signal).filter(v => v != null), weak = sig.filter(v => v < -75).length, fl = L.filter(d => (d.flags || []).some(f => f.level === "warning")).length;
+  const ld = dn.reduce((a, d) => a + (d.live?.down_bps || 0), 0), lu = dn.reduce((a, d) => a + (d.live?.up_bps || 0), 0), td = L.reduce((a, d) => a + (d.usage?.today_down || 0) + (d.usage?.today_up || 0), 0);
+  put("dvStats", tile("Online now", on, `of ${L.length} known`) + tile("Busy right now", fmtRate(ld + lu).replace(/ .*/, ""), `↓ ${fmtRate(ld)} · ↑ ${fmtRate(lu)}`, "", fmtRate(ld + lu).replace(/^\S+ /, "")) +
+    tile("Used today", esc(fmtB(td)), "all devices together") +
+    (sig.length ? tile("Wi-Fi signal", f0(Math.min(...sig)), weak ? `${weak} device${weak === 1 ? "" : "s"} weak · weakest shown` : "weakest device, dBm", "", "dBm", Z(Math.min(...sig), -67, -75, true, -40))
+      : tile("Offline", L.length - on, "seen before")) +
+    tile("Flagged", fl, fl ? "devices with a warning" : "nothing unusual", "", "", fl ? W("warning", "Check") : null));
 }
 // every device that has a rule on it: blocked, paused, on a schedule, watched or held for approval
 function rules() {
@@ -148,9 +161,12 @@ function rules() {
   const known = new Set(L.map(d => d.mac));
   (D.devices.control?.active || []).filter(m => !known.has(m)).forEach(m => R.push({d: {mac: m, ip: "", type: "Not seen on the network yet"}, tags: [["warning", "Blocked until approved"]]}));
   $("#ctRulesMeta").textContent = R.length ? `${R.length} device${R.length === 1 ? "" : "s"}` : "";
-  put("ctRules", R.length ? `<div class="table-wrap"><table><thead><tr><th>Device</th><th>Rule</th><th>Status</th><th class="num">Today</th></tr></thead><tbody>${R.map(({d, tags}) =>
-    `<tr><td><b>${esc(nm(d))}</b><span class="sub" style="display:block">${esc(d.ip || "")} · ${esc(d.type || "")}</span></td><td>${tags.map(([t, l]) => `<span class="tag" ${t ? `style="background:color-mix(in srgb, var(--${t}) 22%, var(--surface-2))"` : ""}>${esc(l)}</span>`).join(" ")}</td>
-      <td>${d.online ? "Online" : '<span class="sub">Offline</span>'}</td><td class="num">${d.usage ? esc(fmtB((d.usage.today_down || 0) + (d.usage.today_up || 0))) : "–"}</td></tr>`).join("")}</tbody></table></div>`
+  const rank = {critical: 2, warning: 1, "": 0};
+  put("ctRules", R.length ? `<div class="inc-list">${R.map(({d, tags}) => { const tn = tags.map(t => t[0]).sort((x, y) => rank[y] - rank[x])[0] || "";
+    return `<div class="inc" data-tone="${tn}"><span class="dot ${tn || "good"}"></span>
+      <div class="w"><b>${esc(nm(d))}</b><div class="sub">${esc(d.ip || "")}${d.ip && d.type ? " · " : ""}${esc(d.type || "")}</div>
+        <div class="rule-tags">${tags.map(([t, l]) => `<span class="tag" ${t ? `style="background:color-mix(in srgb, var(--${t}) 22%, var(--surface-2))"` : ""}>${esc(l)}</span>`).join(" ")}</div></div>
+      <div class="n"><b>${d.usage ? esc(fmtB((d.usage.today_down || 0) + (d.usage.today_up || 0))) : "–"}</b><div class="sub">${d.online ? "online · today" : "offline"}</div></div></div>`; }).join("")}</div>`
     : `<p class="sub" style="margin:4px 0">No device has a rule. Open a device on the Devices tab to pause it, block it or give it a schedule.</p>`);
 }
 // Optimize: what the analysis will look at, with the reading for each one right now
@@ -164,10 +180,10 @@ function optimize() {
   const lag = lastSpeed ? Math.max(lastSpeed.load_down_ms || 0, lastSpeed.load_up_ms || 0) : 0;
   const dns = T?.dns?.filter(d => d.ok).sort((a, b) => a.ms - b.ms);
   const top = devs.filter(d => d.usage).sort((a, b) => (b.usage.today_down + b.usage.today_up) - (a.usage.today_down + a.usage.today_up))[0];
-  put("opStats", tile("Mobile link", worst ? worst[1].grades.sinr[0].toUpperCase() + worst[1].grades.sinr.slice(1) : "–", worst ? `${worst[0]} signal ${f0(worst[1].sinr)} dB SINR` : "log in to the router", worst ? tone(worst[1].grades.sinr) : "") +
-    tile("Lag under load", lag ? f0(lag) : "–", lag ? `ms at worst, from the last speed test` : "run a speed test", lag > 150 ? "critical" : lag > 60 ? "warning-text" : lag ? "good-text" : "", lag ? "ms" : "") +
+  put("opStats", tile("Mobile link", worst ? worst[1].grades.sinr[0].toUpperCase() + worst[1].grades.sinr.slice(1) : "–", worst ? `${worst[0]} signal ${f0(worst[1].sinr)} dB SINR` : "log in to the router", "", "", worst ? Z(worst[1].sinr, 13, 0, true, 30) : null) +
+    tile("Lag under load", lag ? f0(lag) : "–", lag ? `ms at worst, from the last speed test` : "run a speed test", "", lag ? "ms" : "", lag ? Z(lag, 60, 150) : null) +
     tile("Fastest DNS", dns?.length ? f0(dns[0].ms) : "–", dns?.length ? dns[0].server : "run the connection check", "", dns?.length ? "ms" : "") +
-    tile("Router health", H ? f0(H.score) : "–", H ? `${H.level}` : "log in to the router", H ? tone(H.level === "fair" ? "fair" : H.level) : "") +
+    tile("Router health", H ? f0(H.score) : "–", H ? `${H.level}` : "log in to the router", "", "", H ? {level: H.level, pos: null} : null) +
     tile("Busiest device today", top ? esc(fmtB(top.usage.today_down + top.usage.today_up)) : "–", top ? esc(top.custom_name || top.hostname || top.mac) : "") +
     tile("Data this month", M ? esc(fmtB(M.used)) : "–", M ? `expected ${esc(fmtB(M.projected))} by ${esc(M.period_end)}` : ""));
 }

@@ -496,8 +496,51 @@ function brandIcon(service, cls = "tf-ic") {
   return `<div class="${cls} brand" style="background:#${b.c};color:${brandGlyph(b.c)}" title="${escH(b.t)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${b.d}"${b.rule ? ` fill-rule="${b.rule}"` : ""}/></svg></div>`;
 }
 
+
+// ---- shared status visuals: the Router-health look (ring, tinted cards, three-zone gauge) used across the pages ----
+// level words: good | fair/warning | poor/critical/serious (all accepted); a tone is one of good | warning | serious | critical
+const TONE = {good: "good", pass: "good", fair: "warning", warning: "warning", warn: "warning", serious: "serious", poor: "critical", critical: "critical", fail: "critical",
+  excellent: "good"};
+const toneOf = lv => TONE[lv] || "";
+const LV_WORD = {good: "Good", warning: "Fair", serious: "Poor", critical: "Poor"};
+// where a value sits on a three-zone bar (left good, middle fair, right poor), 0..1; each zone is a third of the bar
+function zone(value, good, fair, hib = false, top = null) {
+  if (value == null || isNaN(value)) return null;
+  let z, t;
+  if (hib) {
+    top = top ?? good * 3;
+    if (value >= good) { z = 0; t = 1 - Math.min(1, (value - good) / Math.max(top - good, 1e-9)); }
+    else if (value >= fair) { z = 1; t = (good - value) / Math.max(good - fair, 1e-9); }
+    else { z = 2; t = Math.min(1, (fair - value) / Math.max(Math.abs(fair), 1e-9)); }
+  } else if (value <= good) { z = 0; t = good ? value / good : .5; }
+  else if (value <= fair) { z = 1; t = (value - good) / Math.max(fair - good, 1e-9); }
+  else { z = 2; t = Math.min(1, (value - fair) / Math.max(Math.abs(fair), 1e-9)); }
+  return (z + Math.min(Math.max(t, 0), 1)) / 3;
+}
+// the level of a value against the same limits
+function zoneLevel(value, good, fair, hib = false) {
+  if (value == null || isNaN(value)) return "";
+  return hib ? (value >= good ? "good" : value >= fair ? "warning" : "critical") : (value <= good ? "good" : value <= fair ? "warning" : "critical");
+}
+// {level, pos} for a tile or card: NC.gauge(NC.zoneOf(v, good, fair, hib, top))
+const zoneOf = (v, good, fair, hib, top) => ({level: zoneLevel(v, good, fair, hib), pos: zone(v, good, fair, hib, top)});
+function gauge(g, ends = true) {
+  if (!g || g.pos == null) return "";
+  const p = Math.min(.96, Math.max(.04, g.pos)) * 100, tn = toneOf(g.level) || "good", lv = tn === "good" ? "good" : tn === "warning" ? "fair" : "poor";
+  return `<div class="gz" data-level="${lv}" style="--p:${p.toFixed(1)}%" aria-hidden="true"><i></i><i></i><i></i><b></b></div>` +
+    (ends ? `<div class="gz-ends" aria-hidden="true"><span>good</span><span>poor</span></div>` : "");
+}
+// a ring with the score in the middle; size in px
+function ring(score, level, {size = 132, label = "out of 100", stroke = 9} = {}) {
+  const C = 2 * Math.PI * 52, sc = Math.max(0, Math.min(100, score ?? 0)), tn = toneOf(level) || "";
+  return `<div class="ring" data-tone="${tn}" style="--rs:${size}px;--rw:${stroke}" role="img" aria-label="${score ?? "No"} out of 100${level ? ", " + (LV_WORD[tn] || level) : ""}">
+    <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="trk" cx="60" cy="60" r="52"/><circle class="arc" cx="60" cy="60" r="52" stroke-dasharray="${(C * sc / 100).toFixed(1)} ${C.toFixed(1)}"/></svg>
+    <div class="num"><b>${score ?? "–"}</b>${label ? `<span>${label}</span>` : ""}</div></div>`;
+}
+
 window.NC = {
   deviceIcon, deviceTile, deviceBrand, brandIcon, devKind,
+  zone, zoneLevel, zoneOf, gauge, ring, toneOf, LV_WORD,
   data,
   publish(key, value) { data[key] = value; for (const f of subs) { try { f(key, value); } catch (e) { console.error(e); } } },
   on(f) { subs.push(f); },
@@ -543,6 +586,39 @@ const TAB = {connection: "Connection", "connection/speed": "Speed test", "connec
   audit: "Audit", "audit/kpis": "Scorecard", "audit/detail": "Latency & incidents", "audit/traffic": "Traffic & stability", "audit/weeks": "Week by week", insights: "Forecast", "insights/lag": "Lag & latency", "insights/usage": "Usage patterns", "insights/models": "Devices & models",
   help: "Guide", "help/signs": "Colours & signs", "help/words": "Words",
   settings: "NetCheck app", "settings/notifications": "Notifications", "settings/appearance": "Appearance"};
+// the one-line description under each page's title (a page with several tabs describes the tab you are on, not the whole group)
+const TAB_SUB = {
+  connection: "Run a check of your internet right now: ping, jitter, loss, DNS and your public address, with the last 24 hours behind it.",
+  "connection/speed": "Download, upload and ping, how much the line lags while it's busy, and every earlier test. It uses real mobile data.",
+  "connection/router": "The router you're signed in to: its model, uptime, line rate and who used the data.",
+  mobile: "Your 5G NSA link: the 4G anchor and the 5G leg, and where to put the router.",
+  "mobile/history": "Whether the radio explains the lag, and every 5G drop and tower change.",
+  reliability: "When the internet failed and for how long, and the alerts you were sent.",
+  "reliability/stability": "Router restarts and how responsive the router has been.",
+  optimize: "Find what slows your connection and fix it with one click. Every change can be undone.",
+  devices: "Everything on your Wi-Fi, how much data each device uses and what it talks to. Click a row for details.",
+  "devices/control": "Who is blocked, paused or on a schedule, and the rules for new devices.",
+  traffic: "The line rate live, and the devices and apps busiest this moment.",
+  "traffic/where": "Where your traffic goes: categories, apps and devices as a flow, and day-by-day bars.",
+  "traffic/breakdown": "The same traffic as tables, with the change against the period before.",
+  router: "A health score with the reason for each factor, and the router's Wi-Fi radios.",
+  "router/blocking": "Ad and malware blocking at the router's DNS: what's on, whether it works, and how to pause it.",
+  "router/history": "Memory, load and response time over the last 30 days, with every restart marked.",
+  audit: "The weekly report card: score, SLA verdict, findings and what to do about them.",
+  "audit/kpis": "Every KPI for the week against its target, compared with the week before.",
+  "audit/detail": "Latency by day and hour, and the week's incidents.",
+  "audit/traffic": "Data use for the week and how stable the router was.",
+  "audit/weeks": "Every week's score side by side.",
+  insights: "Data used so far, the forecast for the next day and your data plan.",
+  "insights/lag": "What is behind your lag, and how traffic slows your ping.",
+  "insights/usage": "When you use data, and the best time to game or call.",
+  "insights/models": "Unusual activity, device groups and what the models learned.",
+  help: "What the pages in NetCheck are for, and where to find them.",
+  "help/signs": "What the colours, dots and signs in NetCheck mean.",
+  "help/words": "Plain-language meanings of the words and abbreviations used here.",
+  settings: "How NetCheck runs on this PC and phone view.",
+  "settings/notifications": "Which events send a Windows notification, and automatic router recovery.",
+  "settings/appearance": "Theme and how the pages look."};
 const ALL_TABS = GROUPS.flatMap(g => g.tabs);
 const groupOf = m => GROUPS.find(g => g.mods.includes(m)) || GROUPS[0];
 // every page, for the search in the top bar: its address, its name and the group it is in
@@ -672,7 +748,7 @@ function show() {
       document.body.toggleAttribute("data-grouped", grouped);
       if (grouped) {
         const gt = document.getElementById("grpTitle"), crumb = document.createElement("span");
-        crumb.className = "grp-crumb"; crumb.textContent = TAB[id] || id;  // shown when the sidebar lists the pages (wide screens)
+        crumb.className = "grp-crumb"; crumb.textContent = TAB[id] === g.label ? "" : (TAB[id] || id);  // shown when the sidebar lists the pages (wide screens)
         gt.replaceChildren(g.label, crumb);
         document.getElementById("grpSub").textContent = g.sub || "";
         const tabs = document.getElementById("grpTabs"), seen = new Set();
@@ -684,6 +760,8 @@ function show() {
         if (cur && tabs.scrollWidth > tabs.clientWidth) tabs.scrollLeft += cur.getBoundingClientRect().left - tabs.getBoundingClientRect().left - (tabs.clientWidth - cur.offsetWidth) / 2;
       }
     }
+    const subEl = document.querySelector(`.module[data-mod="${name}"] .mod-head > .sub:not([id])`);
+    if (subEl) { if (!subEl.dataset.orig) subEl.dataset.orig = subEl.textContent; subEl.textContent = grouped && TAB_SUB[id] ? TAB_SUB[id] : subEl.dataset.orig; }
     const label = grouped ? `${TAB[id] || id} · ${g.label}` : g.label;
     baseTitle = name === "overview" ? "NetCheck" : `${label} · NetCheck`;
     applyStatus();

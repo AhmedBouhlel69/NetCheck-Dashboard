@@ -16,17 +16,27 @@ function renderHealth() {
   }
   const [dot, word] = LV[H.level] || ["", "–"];
   const boot = O.boot_ts ? `since ${when(O.boot_ts)}` : "";
+  const F = H.factors || [], cnt = lv => F.filter(f => f.level === lv).length;
+  const sum = !F.length ? "" : cnt("good") === F.length ? `All ${F.length} checks look good`
+    : `${cnt("good")} of ${F.length} checks good` + (cnt("fair") ? ` · ${cnt("fair")} fair` : "") + (cnt("poor") ? ` · ${cnt("poor")} poor` : "");
+    const split = l => { const m = /^(.*?)\s*\((.*)\)$/.exec(l); return m ? [m[1], m[2]] : [l, ""]; };
+  const valHtml = v => { const m = /^(.*?)\s*(\(.*\)|of .*|\(usual.*\)|of the limit)$/.exec(v); return m ? `${esc(m[1])} <small>${esc(m[2])}</small>` : esc(v); };
   el.innerHTML = `<div class="rt-top">
-      <div class="rt-score" data-tip="Average of the factors on the right: good counts 100, fair 60, poor 20. Overall it's poor if any factor is poor, and fair with two fair factors or a score under 85.">
-        <div class="sub">Health score</div>
-        <div class="big">${H.score ?? "–"}<span class="sub" style="font-size:15px;font-weight:500">/100</span></div>
-        <div><span class="dot ${dot}" style="display:inline-block;margin-right:7px"></span><b>${word}</b></div>
-        <div class="sub">Up for ${S.uptime_s != null ? esc(fmtDur(S.uptime_s)) : "–"} ${esc(boot)}</div>
-        <div class="sub">${esc(S.model || "")}${S.firmware ? " · " + esc(S.firmware) : ""}</div>
+      <div class="rt-score" data-level="${esc(H.level || "")}" data-tip="Average of the factors on the right: good counts 100, fair 60, poor 20. Overall it's poor if any factor is poor, and fair with two fair factors or a score under 85.">
+        ${NC.ring(H.score, H.level)}
+        <span class="rt-pill"><i></i>${word}</span>
+        <div class="rt-sum sub">${esc(sum)}</div>
+        <div class="rt-meta sub">
+          <span>Up for <b style="color:var(--text)">${S.uptime_s != null ? esc(fmtDur(S.uptime_s)) : "–"}</b> ${esc(boot)}</span>
+          <span>${esc(S.model || "")}${S.firmware ? " · " + esc(S.firmware) : ""}</span>
+        </div>
       </div>
-      <ul class="rt-factors">${(H.factors || []).map(f => `<li data-tip="${esc(`<b>${esc(f.label)}</b><br>${esc(f.why)}<br>Limits: ${esc(f.rule)}`)}">
-          <span class="dot ${(LV[f.level] || [""])[0]}"></span><span>${esc(f.label)}<span class="sub" style="display:block;font-size:11.5px">${esc(f.rule)}</span></span>
-          <span class="val">${esc(f.value)}</span></li>`).join("")}</ul>
+      <ul class="rt-factors">${F.map(f => { const [name, qual] = split(f.label), lv = LV[f.level] ? f.level : "";
+        return `<li data-level="${lv}" data-tip="${esc(`<b>${esc(f.label)}</b><br>${esc(f.why)}<br>Limits: ${esc(f.rule)}`)}">
+          <div class="hd"><span class="lb">${esc(name)}${qual ? `<small>${esc(qual)}</small>` : ""}</span><span class="st">${lv ? LV[lv][1] : ""}</span></div>
+          <div class="val">${valHtml(f.value)}</div>
+          ${NC.gauge({level: f.level, pos: f.pos})}
+        </li>`; }).join("")}</ul>
     </div>`;
   $("#rtMeta").textContent = O.storage?.ts ? `storage checked ${ago(O.storage.ts)}` : "";
   NC.publish("router_health", O);

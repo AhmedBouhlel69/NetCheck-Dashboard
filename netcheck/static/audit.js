@@ -59,13 +59,19 @@ function render() {
   $("#audOpen").href = `/api/audit/report.html?week=${encodeURIComponent(R.week)}`;
   $("#audCsv").href = `/api/audit/report.csv?week=${encodeURIComponent(R.week)}`;
   $("#audPdf").href = `/api/audit/report.pdf?week=${encodeURIComponent(R.week)}`;
-  const tile = k => `<div class="tile" data-tip="${esc(`<b>${esc(k.label)}</b><br>${esc(k.what)}<br>Target ${esc(tgt(k))}, close ${esc((k.better === "high" ? "≥ " : "≤ ") + fmt(k.warn, k.unit))}`)}">
-      <div class="sub">${esc(k.label)}</div><div class="big">${esc(k.note || fmt(k.value, k.unit))}</div><div class="sub">${pill(k.status)} target ${esc(tgt(k))}</div></div>`;
+  const tile = k => {
+    const hib = k.better === "high", tn = NC.toneOf(k.status), g = k.value != null && !k.note && tn ? {level: k.status, pos: NC.zone(k.value, k.target, k.warn, hib, k.unit === "%" ? 100 : k.target * 1.5)} : null;
+    return `<div class="tile"${tn ? ` data-tone="${tn}"` : ""} data-tip="${esc(`<b>${esc(k.label)}</b><br>${esc(k.what)}<br>Target ${esc(tgt(k))}, close ${esc((hib ? "≥ " : "≤ ") + fmt(k.warn, k.unit))}`)}">
+      <div class="st"><span class="sub">${esc(k.label)}</span>${tn ? `<b>${esc(STATUS[k.status] || "")}</b>` : ""}</div><div class="big">${esc(k.note || fmt(k.value, k.unit))}</div><div class="sub">target ${esc(tgt(k))}</div>${NC.gauge(g, false)}</div>`;
+  };
   const prev = R.prev && R.prev.score != null ? ` · last week ${Math.round(R.prev.score)} (${R.prev.grade})` : "";
-  const grade = `<div class="tile" data-tip="Weighted share of KPIs on target: met = full weight, close = half, missed = 0.<br>Grades: A ≥ 90, B ≥ 80, C ≥ 70, D ≥ 60, F below.">
-      <div class="sub">Overall score</div><div class="aud-grade ${esc(R.grade)}">${esc(R.grade)}</div>
-      <div class="sub">${R.score == null ? "not enough data" : Math.round(R.score) + "/100"}${esc(prev)}</div></div>`;
-  const sla = `<div class="tile" data-tip="Met only when every KPI tagged SLA is on target: ${esc(R.kpis.filter(k => k.sla).map(k => k.label).join(", "))}.">
+  const gTone = {A: "good", B: "good", C: "warning", D: "warning", F: "critical"}[R.grade] || "";
+  const grade = `<div class="tile aud-score"${gTone ? ` data-tone="${gTone}"` : ""} data-tip="Weighted share of KPIs on target: met = full weight, close = half, missed = 0.<br>Grades: A ≥ 90, B ≥ 80, C ≥ 70, D ≥ 60, F below.">
+      <div class="sub">Overall score</div>
+      <div class="aud-ring">${NC.ring(R.score == null ? null : Math.round(R.score), gTone, {size: 76, label: "", stroke: 11})}<div><div class="aud-grade ${esc(R.grade)}">${esc(R.grade)}</div>
+        ${R.score == null ? '<div class="sub">not enough data</div>' : ""}</div></div>
+      <div class="sub">${esc(prev.replace(/^ · /, "")) || "&nbsp;"}</div></div>`;
+  const sla = `<div class="tile"${slaC === "pass" ? ' data-tone="good"' : slaC === "fail" ? ' data-tone="critical"' : ""} data-tip="Met only when every KPI tagged SLA is on target: ${esc(R.kpis.filter(k => k.sla).map(k => k.label).join(", "))}.">
       <div class="sub">SLA verdict</div><div class="big">${pill(slaC).replace(STATUS[slaC] || slaC, slaL)}</div>
       <div class="sub">${R.kpis.filter(k => k.sla && k.status === "pass").length} of ${R.kpis.filter(k => k.sla).length} SLA KPIs met</div></div>`;
 

@@ -15,6 +15,27 @@ def _lvl(value, good, fair, higher_is_better=False):
     return "good" if value <= good else "fair" if value <= fair else "poor"
 
 
+def _pos(value, good, fair, higher_is_better=False, top=None):
+    """Where a value sits on a three-zone bar (left good, middle fair, right poor), 0 to 1. Each zone is a third of the bar."""
+    if value is None:
+        return None
+    if higher_is_better:
+        top = top or good * 3
+        if value >= good:
+            z, t = 0, 1 - min(1, (value - good) / max(top - good, 1e-9))
+        elif value >= fair:
+            z, t = 1, (good - value) / max(good - fair, 1e-9)
+        else:
+            z, t = 2, min(1, (fair - value) / max(fair, 1e-9))
+    elif value <= good:
+        z, t = 0, (value / good if good else .5)
+    elif value <= fair:
+        z, t = 1, (value - good) / max(fair - good, 1e-9)
+    else:
+        z, t = 2, min(1, (value - fair) / max(fair, 1e-9))
+    return round((z + min(max(t, 0), 1)) / 3, 3)
+
+
 def _mb(b):
     return f"{b / 2**20:.0f} MB" if b is not None else "–"
 
@@ -29,7 +50,7 @@ def health(sysinfo: dict, rows: list[dict], snapshot: dict | None, reboots: list
     if total and avail is not None:
         pct = 100 * avail / total
         f.append({"key": "memory", "label": "Free memory", "value": f"{_mb(avail)} of {_mb(total)} ({pct:.0f}%)",
-                  "rule": "25% or more good · 10–25% fair · under 10% poor", "level": _lvl(pct, 25, 10, True),
+                  "rule": "25% or more good · 10–25% fair · under 10% poor", "level": _lvl(pct, 25, 10, True), "pos": _pos(pct, 25, 10, True, 100),
                   "why": "When memory runs out the router drops connections, slows down or restarts."})
     load = (sysinfo.get("load") or [None])[0]
     loads = [r["load1"] for r in week if r["load1"] is not None]
@@ -37,38 +58,38 @@ def health(sysinfo: dict, rows: list[dict], snapshot: dict | None, reboots: list
         typ = statistics.median(loads)
         ratio = load / typ if typ else 1
         f.append({"key": "load", "label": "Load", "value": f"{load:.1f} (usual {typ:.1f})",
-                  "rule": "up to 1.3× its usual good · up to 1.8× fair · more poor", "level": _lvl(ratio, 1.3, 1.8),
+                  "rule": "up to 1.3× its usual good · up to 1.8× fair · more poor", "level": _lvl(ratio, 1.3, 1.8), "pos": _pos(ratio, 1.3, 1.8),
                   "why": "Compared with this router's own usual level: on MediaTek modem routers a load around 8 is normal "
                          "because the modem's driver threads count as load."})
     ms = sorted(r["ct_ms"] for r in day if r["ct_ms"] is not None)
     if ms:
         p95 = ms[min(len(ms) - 1, int(0.95 * len(ms)))]
         f.append({"key": "response", "label": "Response time (95th percentile, 24 h)", "value": f"{p95:.0f} ms",
-                  "rule": "up to 1 s good · up to 3 s fair · slower poor", "level": _lvl(p95, 1000, 3000),
+                  "rule": "up to 1 s good · up to 3 s fair · slower poor", "level": _lvl(p95, 1000, 3000), "pos": _pos(p95, 1000, 3000),
                   "why": "How long the router takes to answer NetCheck's biggest request. Slow answers mean it's overloaded."})
     if day:
         fails = sum(r["ct_fail"] or 0 for r in day)
         f.append({"key": "failures", "label": "Failed reads (24 h)", "value": str(fails),
-                  "rule": "0–2 good · up to 10 fair · more poor", "level": _lvl(fails, 2, 10),
+                  "rule": "0–2 good · up to 10 fair · more poor", "level": _lvl(fails, 2, 10), "pos": _pos(fails, 2, 10),
                   "why": "Requests the router didn't answer within 15 s."})
         peaks = [r["conn_count"] / r["conn_max"] * 100 for r in day if r["conn_count"] is not None and r["conn_max"]]
         if peaks:
             pk = max(peaks)
             f.append({"key": "conntrack", "label": "Connection table peak (24 h)", "value": f"{pk:.0f}% of the limit",
-                      "rule": "under 70% good · under 90% fair · more poor", "level": _lvl(pk, 70, 90),
+                      "rule": "under 70% good · under 90% fair · more poor", "level": _lvl(pk, 70, 90), "pos": _pos(pk, 70, 90),
                       "why": "Every open connection takes a slot; when the table fills, new connections fail."})
     own = [e for e in reboots if (e.get("data") or {}).get("cause", "").startswith("unexpected") and e["ts"] >= now - 7 * 86400]
     f.append({"key": "restarts", "label": "Restarts on its own (7 days)", "value": str(len(own)),
-              "rule": "0 good · 1 fair · 2 or more poor", "level": _lvl(len(own), 0, 1),
+              "rule": "0 good · 1 fair · 2 or more poor", "level": _lvl(len(own), 0, 1), "pos": _pos(len(own), 0, 1),
               "why": "Restarts NetCheck didn't ask for. Each one cuts the internet for every device for about 2 minutes."})
     swap = sysinfo.get("swap_used")
     if swap is not None:
         f.append({"key": "swap", "label": "Swap in use", "value": _mb(swap), "rule": "under 16 MB good · under 64 MB fair · more poor",
-                  "level": _lvl(swap / 2**20, 16, 64), "why": "Swap is used when memory is short; it's much slower than memory."})
+                  "level": _lvl(swap / 2**20, 16, 64), "pos": _pos(swap / 2**20, 16, 64), "why": "Swap is used when memory is short; it's much slower than memory."})
     if snapshot and snapshot.get("overlay_free") is not None:
         fr = snapshot["overlay_free"]
         f.append({"key": "storage", "label": "Free storage (settings partition)", "value": _mb(fr),
-                  "rule": "5 MB or more good · 1–5 MB fair · less poor", "level": _lvl(fr / 2**20, 5, 1, True),
+                  "rule": "5 MB or more good · 1–5 MB fair · less poor", "level": _lvl(fr / 2**20, 5, 1, True), "pos": _pos(fr / 2**20, 5, 1, True, 20),
                   "why": "Where the router keeps its settings and add-ons. When it's full, settings can't be saved."})
     known = [x for x in f if x["level"]]
     score = round(statistics.mean(LEVEL_SCORE[x["level"]] for x in known)) if known else None

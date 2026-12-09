@@ -109,9 +109,14 @@ function radioShap() {  // the latency drivers model's view (Insights): how much
 
 function renderCompare() {
   const c = D?.compare || [];
-  $("#mobCompare").innerHTML = (c.length ?`<table><thead><tr><th>When the link was…</th><th class="num">Time</th><th class="num">Median ping</th><th class="num">90% under</th><th class="num">Loss</th></tr></thead><tbody>` +
-    c.map(r => `<tr><td>${esc(r.label)}</td><td class="num">${r.share}%</td><td class="num">${r.median == null ? "–" : Math.round(r.median) + " ms"}</td>
-      <td class="num">${r.p90 == null ? "–" : Math.round(r.p90) + " ms"}</td><td class="num">${r.loss.toFixed(1)}%</td></tr>`).join("") + "</tbody></table>" +
+  const mm = (label, txt, g) => `<div class="mm"><span class="sub">${label}</span><b>${txt}</b>${NC.gauge(g, false)}</div>`;
+  const RANK = {good: 0, warning: 1, critical: 2};
+  $("#mobCompare").innerHTML = (c.length ? `<div class="mc-grid">` +
+    c.map(r => { const gp = NC.zoneOf(r.median, 80, 200), gl = NC.zoneOf(r.loss, 1, 10),
+        tn = [gp.level, gl.level].filter(Boolean).map(NC.toneOf).sort((x, y) => (RANK[y] ?? 0) - (RANK[x] ?? 0))[0] || "good";
+      return `<div class="fc mc" data-tone="${tn}"><div class="hd"><span class="lb">${esc(r.label)}</span><span class="st">${NC.LV_WORD[tn]}</span></div>
+        <div class="mc-time"><div class="du" role="img" aria-label="${r.share}% of the time"><i style="width:${Math.max(2, Math.min(100, r.share))}%;background:var(--accent)"></i><i style="flex:1;background:var(--line)"></i></div><span class="sub">${r.share}% of the time</span></div>
+        <div class="mc-m">${mm("Median ping", r.median == null ? "–" : Math.round(r.median) + " ms", r.median == null ? null : gp)}${mm("Packet loss", r.loss.toFixed(1) + "%", gl)}${mm("90% under", r.p90 == null ? "–" : Math.round(r.p90) + " ms", null)}</div></div>`; }).join("") + "</div>" +
     `<p class="sub" style="margin:8px 0 0">Each 30-s latency sample is matched to the radio reading taken just before it. A state shows up after 10+ minutes in it.</p>`
     : `<p class="sub" style="margin:8px 0">Compares latency and packet loss between radio states (5G paired vs. 4G only, weak vs. decent SINR) once there are 10+ minutes of each.</p>`) + radioShap();
 }
@@ -120,7 +125,7 @@ NC.on(k => { if (k === "insights" && D) renderCompare(); });  // the model view 
 function renderEvents() {
   const ev = (D?.events || []).slice().reverse().slice(0, 12);
   const dot = {"5g_lost": "warning", "5g_back": "good", cell: ""};
-  $("#mobEvents").innerHTML = ev.length ? `<ul class="anoms">${ev.map(e => `<li><span class="dot ${dot[e.kind] ?? ""}"></span><div>${esc(e.text)} <span class="sub">${esc(hm(new Date(e.t * 1000)))}</span></div></li>`).join("")}</ul>`
+  $("#mobEvents").innerHTML = ev.length ? `<ul class="anoms">${ev.map(e => `<li data-tone="${dot[e.kind] ?? ""}"><span class="dot ${dot[e.kind] ?? ""}"></span><div>${esc(e.text)} <span class="sub">${esc(hm(new Date(e.t * 1000)))}</span></div></li>`).join("")}</ul>`
     : `<p class="sub" style="margin:8px 0">No 5G drops or cell changes recorded in the last 24 h.</p>`;
 }
 

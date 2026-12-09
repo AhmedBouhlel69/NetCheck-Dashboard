@@ -62,8 +62,10 @@ function delta(v, ref, better) {
   const good = better === "high" ? p > 0 : p < 0;
   return `<span class="${good ? "st-up" : "st-down"}">${p > 0 ? "▲" : "▼"} ${Math.abs(p).toFixed(0)}%</span> <span class="sub">vs median</span>`;
 }
-function tile(label, val, unit, extra, cls = "") {
-  return `<div class="st-tile ${cls}"><div class="sub">${label}</div><div class="st-tv">${val}<small>${unit}</small></div><div class="st-td">${extra || "&nbsp;"}</div></div>`;
+// g = NC.zoneOf(...): adds the status word, a tint when it isn't good and the good/fair/poor gauge (same limits as the Connection page)
+function tile(label, val, unit, extra, cls = "", g = null) {
+  const tn = g && g.level ? NC.toneOf(g.level) : "";
+  return `<div class="st-tile ${cls}"${tn ? ` data-tone="${tn}"` : ""}>${tn ? `<div class="st-lb2"><span class="sub">${label}</span><b>${NC.LV_WORD[tn]}</b></div>` : `<div class="sub">${label}</div>`}<div class="st-tv">${val}<small>${unit}</small></div><div class="st-td">${extra || "&nbsp;"}</div>${tn ? NC.gauge(g, false) : ""}</div>`;
 }
 function grade(add) { return add < 30 ? ["A", "good"] : add < 60 ? ["B", "good"] : add < 150 ? ["C", "warning"] : add < 300 ? ["D", "serious"] : ["F", "critical"]; }
 const GRADE_TXT = {A: "Calls and games stay smooth even while the line is busy.", B: "Mostly smooth; a heavy download adds a small delay.",
@@ -81,7 +83,7 @@ function paintResult() {
   $("#stWhen").textContent = `${when(r.at)} · used ${fmtB(r.download.bytes + r.upload.bytes)}`;
   $("#stTiles").innerHTML =
     tile("Download", f1(d), "Mb/s", delta(d, md, "high"), "d") + tile("Upload", f1(u), "Mb/s", delta(u, mu, "high"), "u") +
-    tile("Ping", ms0(p.ms), "ms", delta(p.ms, mp, "low")) + tile("Jitter", ms0(p.jitter), "ms", `<span class="sub">spread between pings</span>`);
+    tile("Ping", ms0(p.ms), "ms", delta(p.ms, mp, "low"), "", NC.zoneOf(p.ms, 80, 200)) + tile("Jitter", ms0(p.jitter), "ms", `<span class="sub">spread between pings</span>`, "", NC.zoneOf(p.jitter, 30, 60));
   const base = p.ms, worst = Math.max(ld.down_ms || 0, ld.up_ms || 0);
   if (base != null && worst) {
     const add = worst - base, [g, tone] = grade(add), top = Math.max(base, ld.down_ms || 0, ld.up_ms || 0);
