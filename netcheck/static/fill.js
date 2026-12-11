@@ -201,8 +201,7 @@ async function blocking() {
   try {
     const B = await api("/api/dnsblock"), L = B.list || {}, st = !B.installed ? "Not set up" : B.paused_until ? "Paused" : B.enabled ? "On" : "Off";
     put("bkStats", tile("Blocking", st, B.paused_until ? `until ${new Date(B.paused_until * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}` : "at the router's DNS", B.enabled && !B.paused_until ? "good-text" : "warning-text") +
-      tile("Domains blocked", L.domains_est ? Math.round(L.domains_est).toLocaleString() : "–", "estimated, all lists") + tile("Block lists", (B.sources || []).length, "merged into one") +
-      tile("Strength", esc(B.preset ? B.preset[0].toUpperCase() + B.preset.slice(1) : "–"), "preset") + tile("Lists updated", L.updated ? esc(ago(L.updated)) : "–", B.cron ? "refreshed daily" : "") +
+      tile("Domains blocked", L.domains_est ? Math.round(L.domains_est).toLocaleString() : "–", "estimated, all lists") + tile("Lists updated", L.updated ? esc(ago(L.updated)) : "–", B.cron ? "refreshed daily" : "") +
       tile("Force router DNS", B.forcedns ? "Yes" : "No", B.forcedns ? "devices can't bypass it" : "devices may use their own DNS"));
   } catch {}
 }

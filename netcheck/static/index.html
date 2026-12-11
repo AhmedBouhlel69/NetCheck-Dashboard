@@ -680,6 +680,22 @@ form.login .full { grid-column: span 2; }
 .dns-tests { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
 .dns-tests .tag { font-variant-numeric: tabular-nums; }
 .dns-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+.dns-extras { display: flex; gap: 6px 18px; flex-wrap: wrap; align-items: center; margin: 12px 0 0; }
+.dns-extras > .sub { margin-right: -6px; }
+.dns-extras label { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; cursor: pointer; }
+.bk-lookup { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0 6px; }
+.bk-lookup input { flex: 1 1 260px; min-width: 0; max-width: 420px; }
+.bk-out { min-height: 1.4em; margin: 0 0 12px; font-size: 14px; }
+.bk-out b.v-blocked { color: var(--good-text, var(--good)); } .bk-out b.v-allowed { color: var(--text); } .bk-out b.v-missing, .bk-out b.v-unknown { color: var(--warning-text, var(--warning)); }
+.bk-cats { display: grid; gap: 14px; }
+.bk-cat h3 { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin: 0 0 6px; font-size: 14px; }
+.bk-cat h3 .sub { font-weight: 400; }
+.bk-bar { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--warning) 30%, var(--surface-2)); overflow: hidden; margin: 0 0 8px; max-width: 420px; }
+.bk-bar i { display: block; height: 100%; background: var(--good); }
+.bk-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.bk-chip { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: var(--surface-2); color: var(--text); font-variant-numeric: tabular-nums; }
+.bk-chip.ok::before { content: "✓ "; color: var(--good-text, var(--good)); }
+.bk-chip.bad { background: color-mix(in srgb, var(--warning) 26%, var(--surface-2)); } .bk-chip.bad::before { content: "✗ "; }
 /* ---- traffic page ---- */
 .tf-live { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 @media (max-width: 1000px) { .tf-live { grid-template-columns: 1fr; } }
@@ -1482,11 +1498,31 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
     <h2>Router health</h2>
     <div id="rtHealth"><div class="skel-wrap" aria-hidden="true"><div class="skel lg"></div><div class="skel md"></div><div class="skel sm"></div></div></div>
   </section>
+  <div class="tiles" id="bkKpis" data-v="blocking"></div>
   <div class="tiles" id="bkStats" data-v="blocking"></div>
   <section class="card span-12" id="rtDnsCard" data-v="blocking">
     <h2>Ad &amp; malware blocking <span class="sub" id="rtDnsMeta" style="text-transform:none;letter-spacing:0"></span>
       <span class="right"><button type="button" id="rtDnsTest">Test now</button></span></h2>
     <div id="rtDns"><p class="sub">Reading the router's block-list settings…</p></div>
+  </section>
+  <section class="card span-12" id="bkDomCard" data-v="blocking">
+    <h2>What the lists block <span class="sub" id="bkDomMeta" style="text-transform:none;letter-spacing:0"></span>
+      <span class="right"><button type="button" id="bkDomRun">Check again</button></span></h2>
+    <form class="bk-lookup" id="bkLookup" autocomplete="off">
+      <label class="sub" for="bkName">Is a site blocked?</label>
+      <input id="bkName" type="text" inputmode="url" placeholder="ads.example.com" spellcheck="false" maxlength="253" aria-describedby="bkLookupOut">
+      <button type="submit" class="primary" id="bkAsk">Check</button>
+    </form>
+    <p class="bk-out" id="bkLookupOut" role="status" aria-live="polite"></p>
+    <div id="bkDomains"><p class="sub">Looking up well-known ad, tracker and telemetry domains…</p></div>
+    <div id="bkCanary"></div>
+    <p class="note">The router keeps no log of what it blocked for NetCheck to read, so there is no "blocked today" count. These are live
+      lookups of well-known domains through the router's DNS, repeated every 30 minutes. A domain that gets through isn't a fault: no
+      single list covers everything.</p>
+  </section>
+  <section class="card span-12" id="bkByCard" data-v="blocking">
+    <h2>Devices going around it <span class="sub" id="bkByMeta" style="text-transform:none;letter-spacing:0"></span></h2>
+    <div id="bkBypass"></div>
   </section>
   <section class="card span-12" id="rtRadioCard" data-v="main">
     <h2>Radios <span class="sub" id="rtRadioMeta" style="text-transform:none;letter-spacing:0"></span></h2>

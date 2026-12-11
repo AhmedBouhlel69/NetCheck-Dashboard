@@ -32,7 +32,7 @@ from .history import History
 from .ml import Insights
 from .notify import Notifier, fmt_dur
 from .stability import Stability
-from .dnsblock import DnsBlock
+from .dnsblock import DnsBlock, PRESETS as DNS_PRESETS
 from .traffic import Traffic
 from .identify import classify, is_random_mac, norm_mac, vendor_for
 from .router import CREDS_ENCRYPTED, Router, RouterTimeout, UbusError, forget_credentials, load_credentials, save_credentials
@@ -215,6 +215,10 @@ def _router_poll_once_locked():
             ip_to_mac[d["ip"]] = d["mac"]  # live ARP beats possibly stale leases
         attributed = tracker.feed_conntrack(ct, ip_to_mac, lan_prefix, covered, now, dt, wan_delta)
         try:
+            dnsblock.note_flows(ct, ip_to_mac, lan_prefix, scanner.local_network().get("gateway"), now)
+        except Exception as e:
+            print("dns bypass feed error:", e)
+        try:
             behavior.feed(ct, tracker.last_growth, ip_to_mac, lan_prefix, now)
         except Exception as e:
             print("behavior feed error:", e)
@@ -387,7 +391,7 @@ def check_behavior():
 
 def stability_loop():
     """Heartbeat every minute; router processes and storage every 10 minutes; daily traffic rollup every hour."""
-    last_snap = last_roll = last_stab = 0.0
+    last_snap = last_roll = last_stab = last_cov = 0.0
     while True:
         now = time.time()
         try:
@@ -407,6 +411,22 @@ def stability_loop():
                                   key=f"dnsblock-resume-{int(now // 60)}")
             except Exception as e:
                 print("dns blocking resume error:", e)
+            try:
+                g = dnsblock.guard_tick(scanner.local_network().get("gateway"))
+                if g and g["state"] == "rolled_back":
+                    notifier.send("outage", "Ad blocking went back to the previous lists",
+                                  f"The bigger set was undone because {g['why']}.", key=f"dnsblock-rollback-{int(now // 60)}")
+            except Exception as e:
+                print("dns blocking check error:", e)
+        if now - last_cov >= 1800 and router.logged_in and router.expired_since is None:
+            last_cov = now
+            try:
+                gw = scanner.local_network().get("gateway")
+                cfg = dnsblock.config()
+                if gw and cfg["enabled"] and cfg["sources"] and not float(qhist.get("dnsblock_pause_until", 0) or 0) > now:
+                    dnsblock.coverage(gw)
+            except Exception as e:
+                print("dns coverage check error:", e)
         if now - last_snap >= SNAPSHOT_EVERY_S and router.logged_in and router.expired_since is None:
             last_snap = now
             try:
@@ -1054,12 +1074,44 @@ def dnsblock_status(check: bool = False):
     return dnsblock.status(gw, check=check)
 
 
+@app.get("/api/dnsblock/insights")
+async def dnsblock_insights(refresh: bool = False):
+    """What the block lists catch (live lookups of well-known trackers), how often that worked, and which devices send
+    their DNS around the router. The router keeps no per-query log for this account, so there is no 'blocked today' count."""
+    if not router.logged_in:
+        raise HTTPException(409, "Log in to the router first (Connection page).")
+    gw = scanner.local_network().get("gateway")
+    cov = dnsblock.last_cov
+    if gw and (refresh or not cov or time.time() - cov["at"] > 600):
+        cov = await asyncio.to_thread(dnsblock.coverage, gw)
+    cfg = dnsblock.config()
+    return {"coverage": cov, "history": dnsblock.cov_history(1), "history7": dnsblock.cov_history(7),
+            "bypass": dnsblock.bypass(_device_names(), cfg["forcedns"]), "forcedns": cfg["forcedns"],
+            "enabled": bool(cfg["enabled"] and cfg["sources"])}
+
+
+@app.get("/api/dnsblock/lookup")
+async def dnsblock_lookup(name: str):
+    """Is one domain blocked by the router? Read-only: two DNS lookups."""
+    if not router.logged_in:
+        raise HTTPException(409, "Log in to the router first (Connection page).")
+    gw = scanner.local_network().get("gateway")
+    if not gw:
+        raise HTTPException(409, "The router's address isn't known yet.")
+    try:
+        return await asyncio.to_thread(dnsblock.lookup, gw, name)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
 class DnsBlockReq(BaseModel):
     action: str                    # "on" | "off" | "pause" | "refresh"
     preset: str = "standard"
     forcedns: bool | None = None
     minutes: int = 30
     daily_refresh: bool | None = None
+    refresh: str | None = None     # "daily" | "weekly" | "off": how often the router downloads the lists again
+    extras: list[str] | None = None  # optional content lists: fakenews, gambling, porn, social
 
 
 @app.post("/api/dnsblock")
@@ -1070,13 +1122,13 @@ async def dnsblock_set(req: DnsBlockReq):
         raise HTTPException(409, "Log in to the router first (Connection page).")
     try:
         if req.action == "on":
-            res = await asyncio.to_thread(dnsblock.set_blocking, True, req.preset, req.forcedns)
-            if req.daily_refresh is not False:
-                res["daily_refresh"] = await asyncio.to_thread(dnsblock.set_daily_refresh, True)
+            res = await asyncio.to_thread(dnsblock.set_blocking, True, req.preset, req.forcedns, req.extras)
+            mode = req.refresh or ("off" if req.daily_refresh is False else DNS_PRESETS[req.preset]["refresh"])
+            res["refresh"] = await asyncio.to_thread(dnsblock.set_refresh, mode)
         elif req.action == "off":
             res = await asyncio.to_thread(dnsblock.set_blocking, False, req.preset, req.forcedns)
             qhist.put("dnsblock_pause_until", "")
-            res["daily_refresh"] = await asyncio.to_thread(dnsblock.set_daily_refresh, False)
+            res["refresh"] = await asyncio.to_thread(dnsblock.set_refresh, None)
         elif req.action == "pause":
             res = await asyncio.to_thread(dnsblock.pause, req.minutes)
         elif req.action == "refresh":
