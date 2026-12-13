@@ -629,10 +629,14 @@ const RANK = {critical: 4, serious: 3, warning: 2, accent: 1, good: 0, "": 0};
 const lastTab = {};
 try { Object.assign(lastTab, JSON.parse(sessionStorage.getItem("nc_last_tab") || "{}")); } catch {}
 const BADGE_WORD = {critical: "Problem right now", serious: "Serious issue", warning: "Needs a look", accent: "New"};
+// the word a status dot carries where there is room for it (the full sidebar and the page lists): urgency is said, not only coloured
+const BADGE_SHORT = {critical: "Problem", serious: "Issue", warning: "Check"};
 function paintOne(el, st) {
   if (!el) return;
   st = st || {text: "", level: "", tip: ""};
-  el.textContent = st.text; el.title = st.tip;
+  const word = !st.text && BADGE_SHORT[st.level];
+  if (word) el.innerHTML = `<span class="nbw">${word}</span>`; else el.textContent = st.text;
+  el.title = st.tip;
   // a dot with no number says nothing to a screen reader (a title on a bare span is not exposed): give it a name
   if (!st.text && st.level) { el.setAttribute("role", "img"); el.setAttribute("aria-label", st.tip || BADGE_WORD[st.level] || "Needs a look"); }
   else { el.removeAttribute("role"); el.removeAttribute("aria-label"); }
@@ -783,6 +787,9 @@ function show() {
   if (!first && !reduce && typeof document.startViewTransition === "function") {
     try {
       const vt = document.startViewTransition(apply);
+      // switching again before the animation ends skips it: `ready` then rejects (AbortError) while the page itself still
+      // updates and `finished` still resolves, so that rejection means nothing (errors in apply still surface via finished)
+      vt.ready.catch(() => {});
       vt.finished.finally(focusHeading);
       return;
     } catch {}

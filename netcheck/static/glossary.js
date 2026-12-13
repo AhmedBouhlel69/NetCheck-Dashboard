@@ -134,7 +134,7 @@ css.textContent = `abbr.term { text-decoration: underline dotted; text-decoratio
 abbr.term:hover { text-decoration-color: var(--accent); }
 abbr.term:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--text); border: 1px solid var(--line-2, var(--line)); border-radius: 8px;
-  padding: 7px 10px; font-size: 12px; line-height: 1.45; box-shadow: 0 8px 24px rgba(0,0,0,.22); display: none; z-index: 40;
+  padding: 7px 10px; font-size: 12px; line-height: 1.45; box-shadow: 0 8px 24px color-mix(in srgb, var(--ink) 22%, transparent); display: none; z-index: 40;
   white-space: normal; max-width: min(340px, calc(100vw - 16px)); }`;
 document.head.appendChild(css);
 

@@ -4,20 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#101110">
+<meta name="theme-color" content="#11110f">
 <title>NetCheck</title>
 <style>
 :root {
-  color-scheme: light dark;
-  --bg: #f5f5f2; --surface: #ffffff; --surface-2: #f0efe9; --line: #e3e2dc;
+  color-scheme: light dark; --ink: #211f17; --accent-2: #6e5ce6; --on-accent: #ffffff;
+  --bg: #f5f5f2; --surface: #fefefc; --surface-2: #f0efe9; --line: #e3e2dc;
   --text: #121211; --text-2: #52514c; --muted: #66655f; --track: #e6e5de;
   --down: #2370d1; --up: #df5d28; --good: #158f34; --warning: #d48c06; --serious: #d95d32; --critical: #cc3131; --accent: #1f66c4;
-  --good-text: #0f7a2a; --warning-text: #8f5d00;  /* status colours as text: the fill values above fail 4.5:1 on white */
+  --good-text: #0b6b23; --warning-text: #8f5d00;  /* status colours as text: the fill values above fail 4.5:1 on white */
   accent-color: var(--accent);
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #101110; --surface: #181918; --surface-2: #222321; --line: #2c2d2a;
-    --text: #f2f1ed; --text-2: #b9b8af; --muted: #9a9990; --track: #2b2c28; --down: #4c96f2; --up: #ef7746;
+  :root { --ink: #030201; --on-accent: #08182b; --bg: #11110f; --surface: #191917; --surface-2: #232321; --line: #2d2d2a;
+    --text: #f2f1ed; --text-2: #b9b8af; --muted: #a6a59c; --track: #2c2c28; --down: #4c96f2; --up: #ef7746;
     --good: #2fc45a; --warning: #f4b732; --serious: #f0865c; --critical: #ee5555; --accent: #4c96f2;
     --good-text: #2fc45a; --warning-text: #f4b732; }
 }
@@ -45,7 +45,7 @@ header .sub { margin-left: auto; }
 .g-excellent, .g-good { color: var(--good-text); } .g-fair { color: var(--warning-text); } .g-poor { color: var(--critical); }
 .chip { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); }
 button { font: inherit; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); }
-button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .kv { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; font-size: 14px; }
 .kv .v { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }

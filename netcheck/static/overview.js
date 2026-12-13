@@ -38,7 +38,7 @@ function hero() {
         <circle class="trk" cx="70" cy="70" r="56" fill="none" stroke-width="12"/>
         ${sc != null ? `<circle class="val" cx="70" cy="70" r="56" fill="none" stroke="${col}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(sc / 100 * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 70 70)"/>` : ""}
         <text x="70" y="75" text-anchor="middle" font-size="32" font-weight="700">${sc ?? "–"}</text>
-        <text x="70" y="96" text-anchor="middle" font-size="11.5" style="fill:var(--muted)">health</text>
+        <text x="70" y="96" text-anchor="middle" font-size="12" font-weight="500" style="fill:var(--muted)">health</text>
       </svg>
       <ul class="hm-parts">${H.parts.map(p => `<li><span class="dot ${p.level ? LVL[p.level] : ""}"></span><span class="n">${esc(p.label)}</span><span class="w">${p.level ? WORD[p.level] : "–"}</span></li>`).join("")}</ul>
     </div>`;

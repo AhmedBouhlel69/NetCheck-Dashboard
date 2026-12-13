@@ -3,7 +3,7 @@
 // Data: NC.data (home, live).
 (() => {
 const D = NC.data, el = document.getElementById("hdrStatus"), spark = document.getElementById("wanSpark");
-let down = false, shown = "";
+let down = false, shown = "", rebooting = "";
 const f0 = v => v == null ? "–" : String(Math.round(v));
 
 // ---------------------------------------------------------------- the verdict
@@ -20,11 +20,13 @@ function verdict() {
   const link = [ad.alias, ad.ip].filter(Boolean).join(" · ");
   const tip = `${link ? esc(link) + ", this PC's link. " : ""}Click for the connection check.`;
   if (down) return paint("critical", "NetCheck isn't answering", "", "If it was closed, start it again with NetCheck.bat.");
+  if (rebooting) return paint("warning", "Router restarting", `${rebooting} left`, "Devices reconnect by themselves once it's back.");
   if (L && !ad.ip) return paint("critical", "Offline", "this PC isn't on a network", tip);
   if (S?.tag) return paint(S.level || "", S.tag, [S.ping != null ? `${f0(S.ping)} ms` : "", S.loss != null ? `${f0(S.loss)}% loss` : ""].filter(Boolean).join(" · "), tip);
   paint("", "Checking…", "", tip);
 }
 NC.hdrDown = v => { if (down !== v) { down = v; verdict(); } };
+NC.hdrRebooting = t => { if (rebooting !== t) { rebooting = t; verdict(); } };  // index.html's reboot countdown, "m:ss" or ""
 
 // ---------------------------------------------------------------- the router's download, last few minutes
 const buf = [];
