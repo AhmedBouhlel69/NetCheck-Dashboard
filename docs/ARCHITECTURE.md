@@ -15,6 +15,7 @@ NetCheck is a FastAPI app (`netcheck/server.py`) that serves a static, build-fre
 | `data/` | Everything NetCheck stores. Never commit or share it. Created on first run |
 | `data/netcheck.db` | SQLite database |
 | `data/router.cred` | Remembered router login. Windows DPAPI-encrypted; mode 600 on Linux |
+| `data/router_tls.json` | The router's HTTPS certificate fingerprint, trusted at the first login |
 | `data/netcheck.log`, `data/crash.log` | Background log and crash log |
 | `data/optimizations.json` | Previous values for every applied Optimize fix, used by Undo |
 | `data/analyst_learned.json` | Topics the Analyst learned from your corrections |

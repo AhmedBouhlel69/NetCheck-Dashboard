@@ -95,6 +95,28 @@ def classify(cfg: dict) -> tuple[str, list[str]]:
     return "custom", extras
 
 
+SWAP_SLACK_MB = 4   # swap readings wobble by a few MB on their own
+
+
+def lighter(a: str, a_extras, b: str, b_extras) -> bool:
+    """True when set a is known to load no more than set b: no more names and no extra category it lacks, and not the same set."""
+    if a not in PRESETS or b not in PRESETS:
+        return False
+    same = a == b and set(a_extras or []) == set(b_extras or [])
+    return not same and PRESETS[a]["names"] <= PRESETS[b]["names"] and set(a_extras or []) <= set(b_extras or [])
+
+
+def rollback_target(prev, prev_extras, target: str, target_extras, strain: bool) -> tuple[str, list[str]]:
+    """Where the guard lands when a change fails. DNS breaking or everyday sites blocked: back to what worked before.
+    The router straining (memory, swap, slow lookups): never to a bigger set than the one that strained it, so the
+    previous set only when it's lighter, otherwise the smallest one."""
+    if prev not in PRESETS:      # it was off or unrecognised before: the smallest set is the safe place to land
+        return "standard", []
+    if not strain or lighter(prev, prev_extras, target, target_extras):
+        return prev, list(prev_extras or [])
+    return "standard", []
+
+
 # Well-known ad, tracker, telemetry and analytics domains, probed through the router's DNS to show what its lists catch.
 # The router can't tell NetCheck what it blocked for whom (no query log for this account), so this is what we can see:
 # live lookups. A domain that gets through isn't a fault: no single list covers everything.
@@ -347,12 +369,18 @@ class DnsBlock:
                     values[opt] = list(val)
         if forcedns is not None:
             values["adb_forcedns"] = "1" if forcedns else "0"
-        self.router.call("uci", "set", {"config": "adblock", "section": "global", "values": values})
-        if on:
-            for opt, val in (("adb_stb_sources", stb), ("adb_eng_sources", eng), ("adb_utc_sources", utc)):
-                if not val:  # a smaller preset must not keep an earlier one's category files
-                    self.router.try_call("uci", "delete", {"config": "adblock", "section": "global", "option": opt})
-        self._apply()
+        with self.router.uci_lock:  # shared with device control: same login session, same staged changes (router.py)
+            try:
+                self.router.call("uci", "set", {"config": "adblock", "section": "global", "values": values})
+                if on:
+                    for opt, val in (("adb_stb_sources", stb), ("adb_eng_sources", eng), ("adb_utc_sources", utc)):
+                        if not val:  # a smaller preset must not keep an earlier one's category files
+                            self.router.try_call("uci", "delete", {"config": "adblock", "section": "global", "option": opt})
+                self._apply()
+            except Exception:
+                # a failed change must not stay staged: the next firewall change in this session would commit it
+                self.router.try_call("uci", "revert", {"config": "adblock"})
+                raise
         self._restart()  # downloads the lists and reloads dnsmasq: a minute or three
 
     def set_blocking(self, on: bool, preset: str = "standard", forcedns: bool | None = None, extras=None,
@@ -369,7 +397,8 @@ class DnsBlock:
                 raise RuntimeError("The router's adblock package isn't installed")
             note = "Blocking is off; the router reloads its DNS in a few seconds."
             if on:
-                need, have = p.get("need_total_mb"), self.mem()["total_mb"]  # the lists keep roughly 17 MB of memory busy per 100,000 names
+                mem0 = self.mem()
+                need, have = p.get("need_total_mb"), mem0["total_mb"]  # the lists keep roughly 17 MB of memory busy per 100,000 names
                 if need and have is not None and have < need:
                     raise RuntimeError(f"The router has {have} MB of memory and the {p['label']} lists need a router with at least "
                                        f"{need} MB. Choose a smaller set.")
@@ -383,7 +412,7 @@ class DnsBlock:
                 self.h.put("dnsblock_pause_until", "")
                 if guard and (preset != "standard" or extras):
                     self.h.put("dnsblock_guard", json.dumps({"started": time.time(), "list_mtime": mtime0, "target": preset, "extras": extras,
-                                                              "prev": before[0], "prev_extras": before[1],
+                                                              "prev": before[0], "prev_extras": before[1], "swap0_mb": mem0["swap_mb"],
                                                               "min_avail_mb": 120, "max_swap_mb": 64, "max_lookup_ms": 65}))
                 else:
                     self.h.put("dnsblock_guard", "")
@@ -412,18 +441,21 @@ class DnsBlock:
             return None
         lst = self.list_size()
         loaded = bool(lst.get("bytes")) and (lst.get("updated") or 0) > (g.get("list_mtime") or 0)
-        why = "the lists did not finish loading"
+        why, strain = "the lists did not finish loading", False
         if loaded:
             chk, mem, cov = self.check(server), self.mem(), self.coverage(server)
             bad = cov["canary"]["blocked"]
+            swap, swap0 = mem.get("swap_mb"), g.get("swap0_mb")
             if not chk["working"]:
                 why = "DNS stopped answering normally"
             elif mem["avail_mb"] is not None and mem["avail_mb"] < g.get("min_avail_mb", 120):
-                why = f"the router has only {mem['avail_mb']} MB of memory left"
-            elif mem.get("swap_mb") is not None and mem["swap_mb"] >= g.get("max_swap_mb", 64):
-                why = f"the router started swapping memory to storage ({mem['swap_mb']} MB)"
+                why, strain = f"the router has only {mem['avail_mb']} MB of memory left", True
+            # Swap empties only as the router touches those pages again, so what was already there before the change says
+            # nothing about the new lists: only swap that grew since then counts.
+            elif swap is not None and swap >= g.get("max_swap_mb", 64) and (swap0 is None or swap > swap0 + SWAP_SLACK_MB):
+                why, strain = f"the router started swapping memory to storage ({swap} MB)", True
             elif chk.get("lookup_ms") is not None and chk["lookup_ms"] > g.get("max_lookup_ms", 65):
-                why = f"every new DNS lookup takes {chk['lookup_ms']} ms"
+                why, strain = f"every new DNS lookup takes {chk['lookup_ms']} ms", True
             elif len(bad) > 3:
                 why = f"{len(bad)} everyday sites were blocked ({', '.join(bad[:4])}…)"
             else:
@@ -435,11 +467,9 @@ class DnsBlock:
                 return {"state": "ok", "preset": g["target"]}
         if age > 900:
             self.h.put("dnsblock_guard", "")
-            if g.get("prev") in PRESETS:
-                self.set_blocking(True, g["prev"], extras=g.get("prev_extras") or [], guard=False)
-            else:  # it was off or unrecognised before: the smallest set is the safe place to land
-                self.set_blocking(True, "standard", guard=False)
-            return {"state": "rolled_back", "why": why, "to": g["prev"] if g.get("prev") in PRESETS else "standard"}
+            to, to_extras = rollback_target(g.get("prev"), g.get("prev_extras") or [], g["target"], g.get("extras") or [], strain)
+            self.set_blocking(True, to, extras=to_extras, guard=False)
+            return {"state": "rolled_back", "why": why, "to": to, "extras": to_extras}
         return None
 
     def pause(self, minutes: int) -> dict:

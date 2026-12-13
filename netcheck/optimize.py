@@ -367,16 +367,20 @@ def check_downloads(ctx: dict) -> dict:
 
 
 QOS_NAME = "NetCheck upload cap"
+NO_RECORD_UNDO = {"upload_cap"}  # undone by name alone: removing NetCheck's own policy needs no saved previous value
 
 
 def check_upload_cap(ctx: dict, loadtest: dict | None) -> dict:
+    # New-NetQosPolicy takes -ThrottleRateActionBitsPerSecond, but the policy object reports it as ThrottleRateAction
     cur = powershell_json(f"Get-NetQosPolicy -Name {_ps_str(QOS_NAME)} -ErrorAction SilentlyContinue | "
-                          "Select-Object Name, ThrottleRateActionBitsPerSecond")
+                          "Select-Object Name, ThrottleRateAction")
     title = "Upload cap for this PC"
-    if cur and cur.get("ThrottleRateActionBitsPerSecond"):
-        return finding("upload_cap", title, "good",
-                       f"Uploads from this PC are capped at {cur['ThrottleRateActionBitsPerSecond'] / 1e6:.1f} Mb/s, so a big upload "
-                       "from here can't fill your line.", ["Remove it with Undo if a large upload ever needs full speed."])
+    if cur and cur.get("ThrottleRateAction"):
+        f = finding("upload_cap", title, "good",
+                    f"Uploads from this PC are capped at {cur['ThrottleRateAction'] / 1e6:.1f} Mb/s, so a big upload "
+                    "from here can't fill your line.", ["Remove it with Undo if a large upload ever needs full speed."])
+        f["on_pc"] = True  # Undo works from the policy's name, even without a saved record
+        return f
     up = ctx.get("up_median")
     nums = (loadtest or {}).get("numbers") or {}
     bloat = (nums["up"] - nums["idle"]) if nums.get("up") is not None and nums.get("idle") is not None else None
@@ -537,6 +541,8 @@ def analyze(router, tracker, state) -> dict:
         key = f["id"] if f["id"] in applied else alias.get(f["id"])
         if not f["applied"] and key in applied:
             f["applied"], f["undo_id"] = applied[key], key
+        elif not f["applied"] and f.pop("on_pc", False):  # NetCheck's own change found on the PC, with no record of when
+            f["applied"], f["undo_id"] = {"at": None}, f["id"]
     order = {"serious": 0, "warning": 1, "info": 2, "good": 3}
     out.sort(key=lambda f: order[f["status"]])
     return {"findings": out, "at": time.time(), "took_s": round(time.time() - t0, 1)}
@@ -627,10 +633,15 @@ def _elevated(script: str, timeout: float = 90) -> dict:
     """Run a PowerShell script elevated (Windows shows the UAC prompt to the user). Returns {ok, output}."""
     if not IS_WIN:
         return {"ok": False, "output": "This change uses Windows tools, so it isn't available on Linux."}
-    tmp =Path(tempfile.mkdtemp(prefix="netcheck_"))
+    tmp = Path(tempfile.mkdtemp(prefix="netcheck_"))
     try:
         out = tmp / "out.txt"
         ps1 = tmp / "run.ps1"
+        # Created here, before the admin prompt, so this process owns it. mkdtemp's folder (Python 3.13+) lets in only its
+        # owner, SYSTEM and Administrators; a file the elevated script created would be owned by Administrators, and this
+        # (non-elevated) process couldn't read the result back even though the change went through. Overwriting an existing
+        # file keeps its owner.
+        out.write_text("", "utf-8")
         ps1.write_text(f"$ErrorActionPreference='Stop'\n$ncOut = {_ps_str(out)}\ntry {{\n" + script +
                        "\n'OK' | Out-File -Encoding utf8 -LiteralPath $ncOut\n} catch { ('ERR ' + $_.Exception.Message) | Out-File -Encoding utf8 -LiteralPath $ncOut }\n",
                        "utf-8-sig")
@@ -639,11 +650,17 @@ def _elevated(script: str, timeout: float = 90) -> dict:
                     "-ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',('\"' + $p + '\"')")
         p = subprocess.run(["powershell", "-NoProfile", "-Command", launcher], capture_output=True, timeout=timeout,
                            creationflags=NO_WINDOW)
-        if p.returncode != 0 or not out.exists():
-            err = p.stderr.decode("utf-8", "replace")
+        err = p.stderr.decode("utf-8", "replace")
+        if p.returncode != 0:
             return {"ok": False, "output": "Cancelled at the Windows admin prompt" if "canceled" in err.lower()
                     or "cancelled" in err.lower() else (err.strip()[:300] or "Didn't run")}
-        res = out.read_text("utf-8-sig").strip()
+        try:
+            res = out.read_text("utf-8-sig").strip()
+        except OSError as e:
+            return {"ok": False, "output": f"Windows may have made the change, but NetCheck couldn't read the result ({type(e).__name__}). "
+                                           "Run Analyze again to see the current state."}
+        if not res:
+            return {"ok": False, "output": err.strip()[:300] or "Didn't run"}
         return {"ok": res.startswith("OK"), "output": res}
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -721,6 +738,8 @@ def undo(action_id: str) -> dict:
     with _lock:
         applied = _applied()
         a = applied.get(action_id)
+        if not a and action_id in NO_RECORD_UNDO:
+            a = {"undo": {}}
         if not a:
             return {"ok": False, "output": "Nothing to undo"}
         u = a["undo"]

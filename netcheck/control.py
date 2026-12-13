@@ -283,21 +283,22 @@ class Control:
         self.router.call("uci", "confirm", {}, _timeout=15)
 
     def _write(self, want: set[str], exists: bool):
-        try:
-            if not want:
-                if exists:
-                    self.router.call("uci", "delete", {"config": "firewall", "section": RULE})
-            else:
-                values = {"name": RULE_NAME, "src": "lan", "dest": "wan", "proto": "all", "target": "REJECT",
-                          "enabled": "1", "src_mac": sorted(want)}
-                if not exists:
-                    self.router.call("uci", "add", {"config": "firewall", "type": "rule", "name": RULE, "values": values})
+        with self.router.uci_lock:  # shared with ad blocking: same login session, same staged changes (router.py)
+            try:
+                if not want:
+                    if exists:
+                        self.router.call("uci", "delete", {"config": "firewall", "section": RULE})
                 else:
-                    self.router.call("uci", "set", {"config": "firewall", "section": RULE, "values": values})
-            self._apply()
-        except Exception:
-            self._revert_firewall()
-            raise
+                    values = {"name": RULE_NAME, "src": "lan", "dest": "wan", "proto": "all", "target": "REJECT",
+                              "enabled": "1", "src_mac": sorted(want)}
+                    if not exists:
+                        self.router.call("uci", "add", {"config": "firewall", "type": "rule", "name": RULE, "values": values})
+                    else:
+                        self.router.call("uci", "set", {"config": "firewall", "section": RULE, "values": values})
+                self._apply()
+            except Exception:
+                self._revert_firewall()
+                raise
 
     def verify(self) -> set[str] | None:
         """Which MACs the firewall really refuses right now (iptables), whoever put them there."""
@@ -360,7 +361,7 @@ class Control:
     def unblock_router_rule(self, mac: str):
         """Take a MAC off the router's OWN block rule(s). The last MAC disables the rule instead of emptying it,
         because a block rule without MACs blocks every device."""
-        with self.sync_lock:
+        with self.sync_lock, self.router.uci_lock:
             _, _, vals = self._read_rules()
             changed = False
             try:

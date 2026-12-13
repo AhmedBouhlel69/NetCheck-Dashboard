@@ -1884,7 +1884,10 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const api = async (path, opts={}) => {
   const r = await fetch(path, {headers: {"Content-Type": "application/json"}, ...opts});
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.detail || r.statusText);
+  if (!r.ok) {  // detail is usually text; a few answers send {code, message, ...} for the page to act on
+    const d = j.detail, e = new Error((d && typeof d === "object" ? d.message : d) || r.statusText);
+    e.status = r.status; e.detail = d; throw e;
+  }
   return j;
 };
 const fmtB = b => { if (b == null) return "–"; const u = ["B","KB","MB","GB","TB"]; let i = 0; b = +b;
@@ -2058,9 +2061,26 @@ function renderRouter() {
     $("#loginForm").onsubmit = async e => {
       e.preventDefault(); const f = new FormData(e.target), btn = e.target.querySelector("button");
       btn.disabled = true; btn.classList.add("spin"); $("#loginErr").textContent = "";
+      const login = trust_cert => api("/api/router/login", {method: "POST", body: JSON.stringify({host: f.get("host"),
+        username: f.get("username"), password: f.get("password"), remember: !!f.get("remember"), trust_cert})});
       try {
-        await api("/api/router/login", {method: "POST", body: JSON.stringify({host: f.get("host"), username: f.get("username"),
-          password: f.get("password"), remember: !!f.get("remember")})});
+        try { await login(false); }
+        catch (err) {
+          if (err.detail?.code !== "cert_changed") throw err;
+          const d = err.detail;  // the router shows a different HTTPS certificate from the one NetCheck trusted before
+          const ok = await NC.confirm({
+            title: "The router's certificate changed",
+            sub: `Router at ${d.host}`,
+            body: (d.new ? `NetCheck trusted the certificate ${d.old} the first time. The router now shows ${d.new} instead. `
+                         : `The secure connection to the router failed, so NetCheck can't confirm it's the router it trusted before (${d.old}). `) +
+              "That's normal right after a reset, a firmware update or a new router. If none of those happened, another device on " +
+              "your network may be pretending to be the router: don't send it your password.",
+            okLabel: "Trust the new certificate",
+            tone: "danger",
+          });
+          if (!ok) throw err;
+          await login(true);
+        }
         routerFormShown = false; forceLoginForm = false; await refreshLive(); refreshDevices();
       } catch (err) { $("#loginErr").textContent = err.message; }
       btn.disabled = false; btn.classList.remove("spin");
@@ -2341,7 +2361,7 @@ function renderOpt() {
     let act = "";
     if (a && !(ap && f.status === "good")) act += `<button class="${f.status === "info" ? "" : "primary"}" data-act="${esc(a.id)}">${esc(a.label)}</button>
       <span class="sub">${esc(a.note || "")}${a.admin ? " Windows asks for admin permission." : ""}</span>`;
-    if (ap) act += `<span class="ok-msg">✓ Applied ${new Date(ap.at*1000).toLocaleDateString()}</span><button data-undo="${esc(f.undo_id || a?.id || f.id)}">Undo</button>`;
+    if (ap) act += `<span class="ok-msg">✓ ${ap.at ? "Applied " + new Date(ap.at*1000).toLocaleDateString() : "On"}</span><button data-undo="${esc(f.undo_id || a?.id || f.id)}">Undo</button>`;
     if (m) act += `<span class="${m.ok ? "ok-msg" : "err"}" style="text-align:right;max-width:240px">${esc(m.text)}</span>`;
     return `<div class="opt-row" data-tone="${cls}"><div class="st"><span class="dot ${cls}"></span>${label}</div>
       <div><div class="t">${esc(f.title)}</div><div>${esc(f.summary)}</div>

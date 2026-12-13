@@ -37,7 +37,8 @@ from .stability import Stability
 from .dnsblock import DnsBlock, PRESETS as DNS_PRESETS
 from .traffic import Traffic
 from .identify import classify, is_random_mac, norm_mac, vendor_for
-from .router import CREDS_ENCRYPTED, Router, RouterTimeout, UbusError, forget_credentials, load_credentials, save_credentials
+from .router import (CREDS_ENCRYPTED, CertChanged, Router, RouterTimeout, UbusError, forget_credentials, load_credentials,
+                     save_credentials, short_fp)
 from .usage import UsageTracker
 
 import requests
@@ -417,8 +418,10 @@ def stability_loop():
             try:
                 g = dnsblock.guard_tick(scanner.local_network().get("gateway"))
                 if g and g["state"] == "rolled_back":
-                    notifier.send("outage", "Ad blocking went back to the previous lists",
-                                  f"The bigger set was undone because {g['why']}.", key=f"dnsblock-rollback-{int(now // 60)}")
+                    label = DNS_PRESETS.get(g["to"], {}).get("label", g["to"])
+                    notifier.send("outage", "Ad blocking went back to a safer list",
+                                  f"The new set was undone because {g['why']}. Now using: {label}.",
+                                  key=f"dnsblock-rollback-{int(now // 60)}")
             except Exception as e:
                 print("dns blocking check error:", e)
         if now - last_cov >= 1800 and router.logged_in and router.expired_since is None:
@@ -968,6 +971,7 @@ class LoginReq(BaseModel):
     username: str = "root"
     password: str
     remember: bool = False
+    trust_cert: bool = False  # accept the router's new HTTPS certificate (after "the certificate changed")
 
 
 def _clean_router_host(raw: str) -> str:
@@ -982,7 +986,10 @@ async def router_login(req: LoginReq):
     host = _clean_router_host(req.host)
     user = req.username.strip()
     try:
-        await asyncio.to_thread(router.login, host, user, req.password)
+        await asyncio.to_thread(router.login, host, user, req.password, req.trust_cert)
+    except CertChanged as e:  # the page asks whether to trust the new certificate, then sends trust_cert
+        raise HTTPException(409, {"code": "cert_changed", "message": str(e), "host": e.host,
+                                  "old": short_fp(e.old), "new": short_fp(e.new)})
     except UbusError as e:
         raise HTTPException(401, str(e))
     except Exception as e:
