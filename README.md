@@ -106,7 +106,7 @@ The sidebar has eight groups; on a phone it becomes a bottom bar. Every page and
 | Group | What's there |
 |---|---|
 | **Home** | The one-sentence verdict, what needs attention, today's data, top devices and apps, last week's grade |
-| **Internet** | Connection, Speed test, Router login, Mobile signal, Signal history, Outages & alerts, Stability, Optimize |
+| **Internet** | Connection, Live monitor, Speed test, Router login, Mobile signal, Signal history, Outages & alerts, Stability, Optimize |
 | **Devices** | Every device, its activity and services, and Control (block, pause, schedule, approve new devices) |
 | **Traffic** | Right now, Where it goes (categories to apps to devices), Breakdown tables with change vs the period before |
 | **Router** | Health score, ad and malware blocking, last 30 days of memory, load and response time, every restart with its cause |

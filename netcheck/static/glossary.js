@@ -143,6 +143,7 @@ const GUIDE = [  // the pages of NetCheck by group: [label, address, what it's f
   ["Home", [["Home", "overview", "The state of your connection in one sentence, what needs attention, today's numbers and who is busy right now."]]],
   ["Internet", [
     ["Connection", "connection", "Tests the internet right now (“Run check”): ping, jitter, loss, DNS, your public address, with the last 24 hours behind it."],
+    ["Live monitor", "connection/live", "Ping, jitter, loss, DNS and this PC's throughput four times a second while the tab is open, what the connection is good enough for right now, and whether trouble is the Wi-Fi or beyond the router."],
     ["Speed test", "connection/speed", "Download, upload, ping and how much the line lags while it's busy, plus every earlier test. It uses real mobile data."],
     ["Router login", "connection/router", "Sign in to the router; its model, uptime, live line rate and who used the data."],
     ["Mobile signal", "mobile", "How well the router hears the tower: the 4G anchor and the 5G leg. Use Placement mode to find a better spot."],

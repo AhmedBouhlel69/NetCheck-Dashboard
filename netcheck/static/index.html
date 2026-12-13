@@ -1333,6 +1333,23 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
 .kvl { display: grid; gap: 0; }
 .kvl > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); font-size: 13px; }
 .kvl > div:last-child { border-bottom: 0; } .kvl b { font-variant-numeric: tabular-nums; }
+/* live monitor (Internet > Live monitor) */
+.lm-hero h2 { flex-wrap: wrap; row-gap: 8px; }
+.lm-ctl { display: inline-flex; gap: 8px; align-items: center; }
+.lm-ctl .seg { margin-left: 0; }
+.lm-state { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--text-2);
+  padding: 3px 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); }
+.lm-state i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.lm-state[data-on] i { background: var(--good); animation: lm-pulse 1.6s ease-in-out infinite; }
+@keyframes lm-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .lm-state[data-on] i { animation: none; } }
+.lm-tiles { margin-bottom: 0; }
+.lm-tiles .tile .big { transition: color .2s; }
+.lm-uses { display: grid; gap: 0; }
+.lm-uses > div { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); font-size: 13px; }
+.lm-uses > div:last-child { border-bottom: 0; }
+.lm-uses .nm { flex: 1; } .lm-uses b { font-size: 11px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
+.lm-uses .why { color: var(--text-2); font-size: 12px; }
 .quota { height: 10px; border-radius: 999px; background: var(--track); overflow: hidden; margin: 8px 0 4px; }
 .quota i { display: block; height: 100%; border-radius: 999px; background: var(--down); }
 .week-bars { display: flex; align-items: flex-end; gap: 10px; height: 150px; padding: 6px 4px 0; }
@@ -1466,6 +1483,19 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
     <section class="card panel"><h3>What this speed handles</h3><div id="stCap"></div></section>
     <section class="card panel"><h3>Scheduled tests</h3><div id="relAuto"></div></section>
   </div>
+
+  <section class="card span-12 lm-hero" id="lmHero" data-v="live">
+    <h2>Live monitor <span class="lm-state" id="lmState"><i></i><span>Starting…</span></span>
+      <span class="right lm-ctl"><span class="seg" role="group" aria-label="Chart range"><button type="button" data-lmw="60" class="on">1 min</button><button type="button" data-lmw="300">5 min</button><button type="button" data-lmw="600">10 min</button></span>
+      <button type="button" id="lmToggle">Pause</button></span></h2>
+    <div class="verdict" style="margin-bottom:14px"><span class="dot" id="lmDot"></span><span id="lmVerdict">Taking the first readings…</span></div>
+    <div class="tiles lm-tiles" id="lmTiles"></div>
+    <p class="sub" style="margin:12px 0 0">Four pings a second to the router and to 1.1.1.1, shown the moment they come back, a DNS lookup every 2 seconds, an HTTPS request every 5 and this PC's traffic. The numbers cover the last minute. It runs only while this tab is open and uses about 2 MB of mobile data an hour.</p>
+  </section>
+  <section class="card panel span-8" data-v="live"><h3>Latency, live <span id="lmLatLegend"></span></h3><div class="chart" id="lmLat"></div></section>
+  <section class="card panel sp4" data-v="live"><h3>Good enough for <span class="sub">last minute</span></h3><div id="lmUses"></div></section>
+  <section class="card panel span-8" data-v="live"><h3>Throughput, live <span class="sub" id="lmTputMeta"></span></h3><div class="chart" id="lmTput"></div></section>
+  <section class="card panel sp4" data-v="live"><h3>Last minute in detail</h3><div id="lmDetail"></div></section>
 
   <section class="card span-12" id="routerCard" data-v="router">
     <h2>Router <span class="right" id="routerBtns"></span></h2>
@@ -2382,6 +2412,7 @@ $("#btnOpt").onclick = () => { optMsg = {}; runOpt(); };
 <script src="/static/traffic.js"></script>
 <script src="/static/mobile.js"></script>
 <script src="/static/speedtest.js"></script>
+<script src="/static/livemon.js"></script>
 <script src="/static/fill.js"></script>
 <script src="/static/topbar.js"></script>
 <script src="/static/search.js"></script>

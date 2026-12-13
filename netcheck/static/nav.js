@@ -567,7 +567,7 @@ window.NC = {
 const GROUPS = [
   {id: "home", label: "Home", tabs: ["overview"]},
   {id: "internet", label: "Internet", sub: "How the connection is doing, the mobile signal behind it, its history, and what to tune.",
-   tabs: ["connection", "connection/speed", "connection/router", "mobile", "mobile/history", "reliability", "reliability/stability", "optimize"]},
+   tabs: ["connection", "connection/live", "connection/speed", "connection/router", "mobile", "mobile/history", "reliability", "reliability/stability", "optimize"]},
   {id: "devices", label: "Devices", tabs: ["devices", "devices/control"]},
   {id: "traffic", label: "Traffic", tabs: ["traffic", "traffic/where", "traffic/breakdown"]},
   {id: "router", label: "Router", tabs: ["router", "router/blocking", "router/history"]},
@@ -577,7 +577,7 @@ const GROUPS = [
   {id: "settings", label: "Settings", tabs: ["settings", "settings/notifications", "settings/appearance"]},
 ];
 for (const g of GROUPS) g.mods = [...new Set(g.tabs.map(t => t.split("/")[0]))];
-const TAB = {connection: "Connection", "connection/speed": "Speed test", "connection/router": "Router login",
+const TAB = {connection: "Connection", "connection/live": "Live monitor", "connection/speed": "Speed test", "connection/router": "Router login",
   mobile: "Mobile signal", "mobile/history": "Signal history",
   reliability: "Outages & alerts", "reliability/stability": "Stability", optimize: "Optimize",
   devices: "Devices", "devices/control": "Control",
@@ -589,6 +589,7 @@ const TAB = {connection: "Connection", "connection/speed": "Speed test", "connec
 // the one-line description under each page's title (a page with several tabs describes the tab you are on, not the whole group)
 const TAB_SUB = {
   connection: "Run a check of your internet right now: ping, jitter, loss, DNS and your public address, with the last 24 hours behind it.",
+  "connection/live": "Ping, jitter, loss, DNS and throughput four times a second, what the connection is good enough for right now, and where trouble comes from.",
   "connection/speed": "Download, upload and ping, how much the line lags while it's busy, and every earlier test. It uses real mobile data.",
   "connection/router": "The router you're signed in to: its model, uptime, line rate and who used the data.",
   mobile: "Your 5G NSA link: the 4G anchor and the 5G leg, and where to put the router.",

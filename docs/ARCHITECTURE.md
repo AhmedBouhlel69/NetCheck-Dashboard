@@ -45,4 +45,5 @@ NetCheck is a FastAPI app (`netcheck/server.py`) that serves a static, build-fre
 - `netcheck/static/index.html`: the dashboard shell (header, sidebar and tabs), shared helpers, and the Connection, Devices and Optimize pages
 - `netcheck/static/nav.js`, `overview.js`: page navigation, sidebar badges and the Overview page; `topbar.js`, `search.js`: the top bar (verdict, line-rate sparkline) and its search
 - `netcheck/static/mobile.js`, `reliability.js`, `insights.js`, `app.js`: the Mobile signal, Reliability, Insights and Settings pages
+- `netcheck/livemon.py`, `icmp.py`, `netcheck/static/livemon.js`: the Live monitor page. It pings four times a second only while a tab has it open, and streams each reply to the page (`/api/livemon/stream`)
 - `netcheck/static/speedtest.js`: the Speed test page (the live dial, results, lag under load, history); `netcheck/static/fill.js`: the stat strips and charts on the other pages

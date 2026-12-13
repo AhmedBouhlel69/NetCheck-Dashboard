@@ -51,6 +51,7 @@ function chart(el, c) {
   el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.label + (sum ? ". " + sum : ""))}">${s}</svg>`;
 }
 const legend = items => items.map(([col, t]) => `<span><i style="background:${col}"></i>${t}</span>`).join("");
+NC.chart = chart; NC.legend = legend;  // shared with livemon.js
 
 // ---------------------------------------------------------------- Connection: the last day in numbers, a latency chart, this month's data
 function connection() {

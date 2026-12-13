@@ -2,6 +2,7 @@
 import asyncio
 import collections
 import ipaddress
+import json
 import socket
 import threading
 import time
@@ -21,13 +22,14 @@ import os
 import sys
 
 from fastapi import Request
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from . import appctl, conn, optimize, radio, scanner, views
 from .audit import KPIS as AUDIT_KPIS, GROUPS as AUDIT_GROUPS, Audit, to_csv_rows as audit_csv, to_html as audit_html, to_pdf as audit_pdf
 from .behavior import Behavior
 from .control import Control, valid_mac
 from .lan import Lan
+from .livemon import LiveMonitor
 from .history import History
 from .ml import Insights
 from .notify import Notifier, fmt_dur
@@ -124,6 +126,7 @@ state = {"scan": None, "scanning": False, "test": None, "testing": False, "speed
          "router_clients": [], "router_leases": {}, "router_wan": {}, "router_system": {},
          "router_polled": None, "router_error": None, "wan_prev": None, "wan_rate": {},
          "coverage": {"wan": 0, "attributed": 0}}
+livemon = LiveMonitor(wan_rate=lambda: state["wan_rate"] if router.logged_in else {})
 # connection-table cadence + the WAN byte total at the last successful table read (both must cover the same window)
 poll = {"ct_interval": float(CT_MIN_S), "next_ct": 0.0, "ct_wan_ref": None, "ct_prev_at": None,
         "health": {"since": time.time(), "max_ms": 0, "ok": 0, "fail": 0, "entries": None}}
@@ -598,6 +601,47 @@ def live():
                        **router.status()},
             "polling": {"ct_interval": round(poll["ct_interval"], 1), "last_ct": router.last_ct},
             "scanning": state["scanning"], "testing": state["testing"], "speeding": state["speeding"]}
+
+
+@app.get("/api/livemon")
+def livemon_read(after: int = 0):
+    """Live monitor: one-second pings to the router and the internet, DNS / HTTPS timing and this PC's throughput.
+    Reading it keeps the sampler running; it stops by itself 30 s after the last read. `after`: the last seq the page has."""
+    livemon.touch()
+    return livemon.snapshot(max(0, after))
+
+
+@app.get("/api/livemon/stream")
+async def livemon_stream(request: Request):
+    """The live monitor as server-sent events: first everything in memory ("init"), then each sample the moment its
+    pings come back, with the last minute's summary. Closing the page ends the stream; the sampler stops 30 s later."""
+    loop = asyncio.get_running_loop()
+    q = livemon.subscribe(loop)
+
+    async def events():
+        try:
+            yield "retry: 2000\n\n"
+            yield f"event: init\ndata: {json.dumps(livemon.snapshot(0), separators=(',', ':'))}\n\n"
+            while True:
+                try:
+                    item = await asyncio.wait_for(q.get(), timeout=10)
+                except asyncio.TimeoutError:
+                    if await request.is_disconnected():
+                        break
+                    yield ": keep-alive\n\n"
+                    continue
+                yield f"data: {json.dumps(item, separators=(',', ':'))}\n\n"
+        finally:
+            livemon.unsubscribe(q)
+
+    return StreamingResponse(events(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@app.post("/api/livemon/stop")
+def livemon_stop():
+    livemon.stop()
+    return {"running": False}
 
 
 @app.post("/api/test")
