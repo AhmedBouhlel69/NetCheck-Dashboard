@@ -1,0 +1,138 @@
+# Investigations (agent): plan
+
+Planned 2026-12-13. Covers what's left of the root-cause work after phase 0: an engine that works out why an
+incident happened from NetCheck's own measurements, an incident timeline that groups related events, and a local
+model (Qwen 2.5 1.5B through Ollama) that explains the verdict in plain words.
+
+## Where it stands
+
+**Done** (branch `agent-investigations`, commit `6c7ce45`):
+
+- `netcheck/agent/label.py`: the evidence around each recorded incident, a suggested cause, and labels.
+  All 36 incidents up to 13 Dec are labeled `by: reviewer` (decided from the raw data): 30 with a cause, 6 unknown.
+- `netcheck/agent/sim.py`: a throwaway history shaped like this network with 14 planted incidents of known cause, plus
+  a first narrator. Runs without the home router.
+
+**Baselines to beat:**
+
+| Test | Fixed-threshold suggestions |
+|---|---|
+| Reviewed real incidents (unknown left out) | 19 / 30 agree |
+| Simulated scenarios | 8 / 14 right |
+
+**What we measured about the model** (RTX 3050 Laptop 4 GB, the model fully in VRAM, 1.2 GB):
+
+| | Result |
+|---|---|
+| Choosing a topic (eval set) | 62%, against 99% for the TF-IDF analyst; refused 0 / 10 off-topic questions |
+| Calling tools for a two-part question | called 1 of the 2 tools it needed |
+| Explaining fixed facts | 0.2–0.9 s once loaded (3–5 s the first time); invents a number or a cause now and then |
+| Hostile device name in the prompt | followed it ("hacked router, factory reset") unless names are masked |
+| Ollama off | template text works, but each failed call takes 2 s on Windows |
+
+**Decisions so far:**
+
+- The analyst (TF-IDF + logistic regression, 27 intents) is not changed and never depends on Ollama.
+- Rules in Python find the cause and compute every number; Qwen only writes the explanation.
+- Everything the engine reads is read-only; it never reboots, blocks or changes the router.
+- Device names, network names and anything else from the network are masked before they reach the model.
+
+## Phase 1: the investigation engine (no model)
+
+New files in `netcheck/agent/`: `evidence.py`, `causes.py`, `engine.py`, `eval.py`.
+
+- [ ] `evidence.py`: an `Evidence` record (id, source table, row time, metric, value, unit) and read-only readers for
+      `quality`, `radio`, `router_health`, `stability_events`, `app_runs`, `incidents`, `usage_hourly`, `speedtests`,
+      `alerts`. Parameterized queries, at most 24 h per read, a row cap.
+- [ ] `causes.py`: each cause as rules over the evidence and this network's usual levels, returning supporting
+      evidence, contradicting evidence and what's missing. Fix what phase 0 and the simulation showed:
+  1. Look at the first 2 minutes of the incident too, not only the 5 minutes before (sim: `switch_at_start`,
+     `busy_at_start`; real: 15, 24, 30).
+  2. A drop to 4G is stored with no 5G cell, so it counted as two cell changes. Count changes only between two
+     5G cells, and treat drops as `lte_fallback` (sim: `lte_only`; real: 3, 4).
+  3. A spike that starts after the cut is an after-effect, not a cause (sim: `reconnect`; real: 1, 19).
+  4. Tell a restart you started from NetCheck from one the router did on its own; the minutes after a restart belong
+     to the restart (real: 22, 23, 25, 26, 33).
+  5. Pings to the router failing while its readings keep arriving means this PC (sim: `pc_restart`; real: 27, 28).
+  6. Evidence more than 2 minutes before the start counts less (sim: `old_evidence`; real: 4).
+  7. Switching on cells with SINR far below usual is a weak signal first (real: 1).
+  8. Leave out samples recorded on another network (needs the "away" tag; see "Waiting on").
+- [ ] Confidence from rules, not from the model: **high** = one cause with direct evidence and nothing against it;
+      **medium** = a likely cause with gaps, or two causes together; **low** = only indirect evidence;
+      **undetermined** = nothing stands out or the data is missing. Documented next to the code.
+- [ ] `engine.py`: an investigation with a saved state (id, objective, window, steps, evidence ids, hypotheses,
+      status, budget). It picks the next check from the causes still open and stops when one is confirmed or the
+      budget runs out (at most 6 checks).
+- [ ] `eval.py`: scores the engine on the labeled incidents (`you` and `reviewer`, `unknown` left out) and on the
+      simulation, prints a confusion table, exits non-zero below target.
+
+**Done when:** simulation 14 / 14; real incidents at least 24 / 30; no wrong answer at high confidence;
+`python -m netcheck.analyst.eval` unchanged (99%, 10 / 10 off-topic refused).
+
+## Phase 2: incident timeline and grouping (the main feature)
+
+- [ ] Gather events in a window: incidents, alerts, router restarts, NetCheck runs, 5G drops and cell changes, router
+      memory and connection spikes, speed tests.
+- [ ] Put them in one shape: time, category, component (Wi-Fi, router, mobile link, this PC, provider), metric,
+      severity, source row.
+- [ ] Group events that are close in time (a setting, starting at 10 minutes) and share a component. Real clusters to
+      get right: 5–7, 9–12, 15–19, 22–23, 32–33.
+- [ ] Spot repeats with the same signature, starting with "the router drops 5G as this PC loses it" (5, 18).
+- [ ] Store results: `investigations` (state and evidence as JSON) and `incident_links`, created with
+      `CREATE TABLE IF NOT EXISTS` as in `history.py`, kept 90 days. Existing tables untouched.
+- [ ] Show the timeline for a group in the outages view: events in order, the verdict, what's uncertain, and buttons
+      for actions that already exist.
+
+**Done when:** the five real clusters group as reviewed, and nothing groups across a quiet gap of 30 minutes.
+
+## Phase 3: when investigations run
+
+- [ ] When an incident closes: one background investigation per incident, never two at once for the same one.
+- [ ] An "Investigate" button on analyst answers about slowness, outages and Wi-Fi vs internet. A button only; the
+      analyst's routing stays the same.
+- [ ] Anomalies from `ml.py`: give latency events and device anomalies a stable id (kind and start time) and save one
+      when it's investigated.
+- [ ] API in the style of `server.py`: start, status, history, cancel. Local only at first, not through the phone view.
+- [ ] Live checks while an incident is still open: pings to the router, 1.1.1.1 and 8.8.8.8, a DNS lookup time
+      (`dnsmini`), an HTTPS check (`conn`), fresh router health and radio. At most 3 checks and 20 s; no load tests,
+      no reboots. These can only be tested on the home network.
+
+## Phase 4: the Qwen narrator
+
+- [ ] `llm.py`: Ollama client with a health check cached for 30 s (so a stopped Ollama costs nothing instead of 2 s a
+      call), keep-alive, one fixed context size, an 8 s timeout, and one call per investigation.
+- [ ] Keep from the simulation: masked device names, measurements wrapped as data, the number check.
+- [ ] Add a cause check: the text must name the verdict's cause and no other (with no data, the model blamed a weak
+      signal). Use the template, not the model, for low or undetermined verdicts.
+- [ ] Give the model plain words only; internal fields like "Strength: strong" leaked into its text.
+- [ ] Render as text, never as HTML. Show the model's state in Settings (off / loading / ready) with an on/off switch.
+
+**Done when:** on the simulation, no injection gets through, no invented cause, and the fallback takes under 50 ms
+with Ollama off.
+
+## Phase 5: complaint packs and Optimize evidence
+
+- [ ] Complaint packs from `report.py` and `audit.py`: formal complaint, short support message, evidence summary,
+      incident-by-incident report. Contract values (speeds, uptime promised) are shown as missing; NetCheck has
+      none stored. Prepared, never sent.
+- [ ] Optimize: link each finding to its evidence, and measure before and after a fix to show whether it helped.
+
+## Phase 6 (optional): the model chooses the next check
+
+- [ ] Behind a setting, let Qwen pick the next check from a short list. Score it against the rules on the labels and
+      the simulation; turn it on only if it does better. `qwen2.5:3b` (about 1.9 GB) should fit in 4 GB of VRAM and is
+      the model to try here; not tested yet.
+
+## Testing and safety (all phases)
+
+- [ ] `pytest` as a development-only dependency (`requirements-dev.txt`); the repo has no tests folder yet.
+- [ ] Unit tests: evidence readers, each cause, budgets, confidence, number check, name masking, cause check.
+- [ ] The simulation scenarios as tests, plus hostile names, invalid model output, empty output and a stopped Ollama.
+- [ ] Regression: the analyst eval, existing pages and alerts behave as before.
+
+## Waiting on
+
+- **The "away" tag** (session "Tag history samples with the network they came from"): it's waiting for your answer on
+  whether to backfill older samples. Phase 1 should leave out away samples once the tag exists.
+- **The home network**, for the live checks in phase 3.
+- **Your own labels**: `python -m netcheck.agent.label --set ID CAUSE` overrides any reviewer label.
