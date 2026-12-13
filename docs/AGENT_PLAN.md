@@ -176,11 +176,34 @@ Wi-Fi problem reads "helped", an unrelated fix "no clear change"). No fix has be
 and after has only run as a what-if on real data. Still to do: pages for both (a "Prepare complaint" button on the
 audit, an "Evidence" and "Did it help?" line on each Optimize finding), once the app wiring is committed.
 
-## Phase 6 (optional): the model chooses the next check
+## Phase 6: the model chooses the next check (built, kept off)
 
-- [ ] Behind a setting, let Qwen pick the next check from a short list. Score it against the rules on the labels and
-      the simulation; turn it on only if it does better. `qwen2.5:3b` (about 1.9 GB) should fit in 4 GB of VRAM and is
-      the model to try here; not tested yet.
+- [x] `netcheck/agent/planner.py`: a bounded agent loop. The model sees the incident (kind, length, what the alarm
+      readings show) and what each check found so far, and picks the next of five checks (restarts, router health,
+      Wi-Fi path, mobile radio, traffic) or "finish". Its answer is held to that list by an Ollama JSON schema; any
+      timeout or bad answer falls back to the rules' order. The rules still give the verdict, and it can't be high
+      while a check is unread.
+- [x] Scored against baselines: `python -m netcheck.agent.planner --score --budget 3 --model MODEL --show`.
+      Budget 3 of 5 checks, 30 labelled real incidents plus 14 simulated, correct out of 44:
+
+      | Who picks the checks                       | Correct | Wrong and sure |
+      |--------------------------------------------|---------|----------------|
+      | Best choice per incident (ceiling)         | 41      |                |
+      | Best fixed set of three, every incident    | 37      | 0              |
+      | Qwen 2.5 1.5B (three prompts)              | 35/27/29| 0              |
+      | Qwen3 4B, no thinking (0.6 s a choice)     | 31      | 0              |
+      | The rules' own order                       | 27      | 0              |
+      | Random order                               | 26      | 0              |
+
+      Across 396 model choices: 0 invalid, 0 wrong-and-sure. 1.5B picks one fixed order whatever the incident, and
+      which order depends on the prompt wording. Qwen3 4B adapts a little (Wi-Fi first when this PC lost the router)
+      but still prefers the Wi-Fi check over the radio on bad-connection incidents. It needs 3.2 GB and only partly
+      fits the GPU. With thinking on it chose well on one incident but took 4.5 minutes; the full score (about
+      3 hours) was not run.
+- [x] Decision: **not wired into the app.** Reading all five checks from stored data takes milliseconds, so skipping
+      checks saves nothing in the app, and every model scored below the rules reading everything (27/30 real).
+      The app keeps the rules for the verdict and Qwen 1.5B for the explanation. The planner stays a command-line
+      experiment; revisit it with a model that beats the best fixed set (37/44) without thinking mode.
 
 ## Testing and safety (all phases)
 

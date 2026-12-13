@@ -16,4 +16,6 @@ Separate from the analyst (netcheck/analyst), which it never changes or depends 
     complaint.py complaint packs for the provider, prepared, never sent: python -m netcheck.agent.complaint
     fixcheck.py evidence behind Optimize findings, and before/after each applied fix:
                 python -m netcheck.agent.fixcheck [--finding ID | --selftest]
+    planner.py  phase 6 experiment: the model picks which check to read next, scored against fixed orders
+                (not used by the app): python -m netcheck.agent.planner --score --model MODEL
 """
