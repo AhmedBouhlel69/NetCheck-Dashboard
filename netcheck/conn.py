@@ -34,6 +34,17 @@ def public_info() -> dict:
         return {"error": type(e).__name__}
 
 
+def https_check(timeout: tuple[float, float] = (3.0, 4.0)) -> dict:
+    """One small HTTPS reachability check, without the larger connection test's ping suite."""
+    started = time.perf_counter()
+    try:
+        response = requests.get("https://www.google.com/generate_204", timeout=timeout, allow_redirects=False)
+        return {"ok": response.status_code == 204, "status": response.status_code,
+                "ms": round((time.perf_counter() - started) * 1000, 1)}
+    except requests.RequestException as exc:
+        return {"ok": False, "error": type(exc).__name__}
+
+
 def full_test() -> dict:
     net = local_network()
     gw = net.get("gateway") or "192.168.1.1"

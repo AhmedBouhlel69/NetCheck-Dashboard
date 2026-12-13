@@ -37,14 +37,36 @@ model (Qwen 2.5 1.5B through Ollama) that explains the verdict in plain words.
 - Everything the engine reads is read-only; it never reboots, blocks or changes the router.
 - Device names, network names and anything else from the network are masked before they reach the model.
 
+**Phase 1 status: done.** `python -m netcheck.agent.eval`: real incidents **27 / 30**, simulation **14 / 14**, **0** wrong
+high-confidence verdicts (the first version scored 14 / 30 with 9 confidently wrong; fixed rules below). Confidence on the
+30 reviewed: 3 high, 14 medium, 13 low. The rules were tuned on these same 30 labels, so treat 27 / 30 as an upper
+bound until new incidents are labeled and scored.
+
+Rule fixes that got it there, each a general rule, not a per-incident patch:
+- A router restart at or up to 5 minutes before the start is the cause and outweighs what it brings with it (lost
+  pings, 4G re-attach). A restart later inside the incident ended it; if the router rebooted itself under strain,
+  that counts for overload (incident 32), not as the cause.
+- "Router kept answering while this PC's pings failed" needs a read that returned data, between the failed pings.
+  A timed-out read is the same lost link, not proof the router was fine (13, 22, 25, 26, 31).
+- A slow router read counts as router load only when this PC's own pings were fine around it; a failed read never does (7).
+- Many connections alone are a hint, not an overload (4).
+- NetCheck dying just before the incident means this PC was the disturbance (27, 28).
+- The last radio reading before onset counts: readings stop while the PC can't reach the router (19).
+- Hints (a few cell changes, a connection burst) never become the verdict; only direct evidence or a score of 2 does.
+  Otherwise the verdict is "not explained", at low confidence (12, 20).
+- High confidence needs no rival cause with real support (3 is now medium).
+
+Still wrong, all at low or medium confidence: 3 (4G fallback vs. reviewed cell switching, both fit), 15 and 24
+(cell switching reviewed, too few changes measured inside the incident; now "not explained", low).
+
 ## Phase 1: the investigation engine (no model)
 
 New files in `netcheck/agent/`: `evidence.py`, `causes.py`, `engine.py`, `eval.py`.
 
-- [ ] `evidence.py`: an `Evidence` record (id, source table, row time, metric, value, unit) and read-only readers for
+- [x] `evidence.py`: an `Evidence` record (id, source table, row time, metric, value, unit) and read-only readers for
       `quality`, `radio`, `router_health`, `stability_events`, `app_runs`, `incidents`, `usage_hourly`, `speedtests`,
       `alerts`. Parameterized queries, at most 24 h per read, a row cap.
-- [ ] `causes.py`: each cause as rules over the evidence and this network's usual levels, returning supporting
+- [x] `causes.py`: each cause as rules over the evidence and this network's usual levels, returning supporting
       evidence, contradicting evidence and what's missing. Fix what phase 0 and the simulation showed:
   1. Look at the first 2 minutes of the incident too, not only the 5 minutes before (sim: `switch_at_start`,
      `busy_at_start`; real: 15, 24, 30).
@@ -57,55 +79,77 @@ New files in `netcheck/agent/`: `evidence.py`, `causes.py`, `engine.py`, `eval.p
   6. Evidence more than 2 minutes before the start counts less (sim: `old_evidence`; real: 4).
   7. Switching on cells with SINR far below usual is a weak signal first (real: 1).
   8. Leave out samples recorded on another network (needs the "away" tag; see "Waiting on").
-- [ ] Confidence from rules, not from the model: **high** = one cause with direct evidence and nothing against it;
+- [x] Confidence from rules, not from the model: **high** = one cause with direct evidence and nothing against it;
       **medium** = a likely cause with gaps, or two causes together; **low** = only indirect evidence;
       **undetermined** = nothing stands out or the data is missing. Documented next to the code.
-- [ ] `engine.py`: an investigation with a saved state (id, objective, window, steps, evidence ids, hypotheses,
+- [x] `engine.py`: an investigation with a saved state (id, objective, window, steps, evidence ids, hypotheses,
       status, budget). It picks the next check from the causes still open and stops when one is confirmed or the
       budget runs out (at most 6 checks).
-- [ ] `eval.py`: scores the engine on the labeled incidents (`you` and `reviewer`, `unknown` left out) and on the
+- [x] `eval.py`: scores the engine on the labeled incidents (`you` and `reviewer`, `unknown` left out) and on the
       simulation, prints a confusion table, exits non-zero below target.
 
 **Done when:** simulation 14 / 14; real incidents at least 24 / 30; no wrong answer at high confidence;
 `python -m netcheck.analyst.eval` unchanged (99%, 10 / 10 off-topic refused).
 
+**Phase 2 status:** 4 of the 5 reviewed clusters group exactly (9–12, 15–19, 22–23, 32–33); 5–7 groups with 4 as
+well (4–7). No group crosses a 30-minute quiet gap. Fixed: a group with a router restart no longer gets the "router
+drops 5G as this PC loses it" repeat signature (22–23 had it). Open: whether 4 belongs with 5–7.
+
 ## Phase 2: incident timeline and grouping (the main feature)
 
-- [ ] Gather events in a window: incidents, alerts, router restarts, NetCheck runs, 5G drops and cell changes, router
+- [x] Gather events in a window: incidents, alerts, router restarts, NetCheck runs, 5G drops and cell changes, router
       memory and connection spikes, speed tests.
-- [ ] Put them in one shape: time, category, component (Wi-Fi, router, mobile link, this PC, provider), metric,
+- [x] Put them in one shape: time, category, component (Wi-Fi, router, mobile link, this PC, provider), metric,
       severity, source row.
-- [ ] Group events that are close in time (a setting, starting at 10 minutes) and share a component. Real clusters to
+- [x] Group events that are close in time (a setting, starting at 10 minutes) and share a component. Real clusters to
       get right: 5–7, 9–12, 15–19, 22–23, 32–33.
-- [ ] Spot repeats with the same signature, starting with "the router drops 5G as this PC loses it" (5, 18).
-- [ ] Store results: `investigations` (state and evidence as JSON) and `incident_links`, created with
+- [x] Spot repeats with the same signature, starting with "the router drops 5G as this PC loses it" (5, 18).
+- [x] Store results: `investigations` (state and evidence as JSON) and `incident_links`, created with
       `CREATE TABLE IF NOT EXISTS` as in `history.py`, kept 90 days. Existing tables untouched.
-- [ ] Show the timeline for a group in the outages view: events in order, the verdict, what's uncertain, and buttons
+- [x] Show the timeline for a group in the outages view: events in order, the verdict, what's uncertain, and buttons
       for actions that already exist.
 
 **Done when:** the five real clusters group as reviewed, and nothing groups across a quiet gap of 30 minutes.
 
 ## Phase 3: when investigations run
 
-- [ ] When an incident closes: one background investigation per incident, never two at once for the same one.
-- [ ] An "Investigate" button on analyst answers about slowness, outages and Wi-Fi vs internet. A button only; the
+- [x] When an incident closes: one background investigation per incident, never two at once for the same one.
+- [x] An "Investigate" button on analyst answers about slowness, outages and Wi-Fi vs internet. A button only; the
       analyst's routing stays the same.
-- [ ] Anomalies from `ml.py`: give latency events and device anomalies a stable id (kind and start time) and save one
+- [x] Anomalies from `ml.py`: give latency events and device anomalies a stable id (kind and start time) and save one
       when it's investigated.
-- [ ] API in the style of `server.py`: start, status, history, cancel. Local only at first, not through the phone view.
-- [ ] Live checks while an incident is still open: pings to the router, 1.1.1.1 and 8.8.8.8, a DNS lookup time
+- [x] API in the style of `server.py`: start, status, history, cancel. Local only at first, not through the phone view.
+- [x] Live checks while an incident is still open: pings to the router, 1.1.1.1 and 8.8.8.8, a DNS lookup time
       (`dnsmini`), an HTTPS check (`conn`), fresh router health and radio. At most 3 checks and 20 s; no load tests,
       no reboots. These can only be tested on the home network.
 
+**Phase 3 status:** the close callback queues a deduplicated background job; the analyst and Insights buttons start
+jobs through the local API; stable anomaly IDs and cancel/status/history endpoints are wired in, and
+`/api/investigations` is refused through the phone view. Live probes (three parallel groups, 20 s deadline) still need
+a run on the home network.
+
 ## Phase 4: the Qwen narrator
 
-- [ ] `llm.py`: Ollama client with a health check cached for 30 s (so a stopped Ollama costs nothing instead of 2 s a
+- [x] `llm.py`: Ollama client with a health check cached for 30 s (so a stopped Ollama costs nothing instead of 2 s a
       call), keep-alive, one fixed context size, an 8 s timeout, and one call per investigation.
-- [ ] Keep from the simulation: masked device names, measurements wrapped as data, the number check.
-- [ ] Add a cause check: the text must name the verdict's cause and no other (with no data, the model blamed a weak
+- [x] Keep from the simulation: untrusted input stays out of model facts, facts are wrapped as data, and the number check.
+- [x] Add a cause check: the text must name the verdict's cause and no other (with no data, the model blamed a weak
       signal). Use the template, not the model, for low or undetermined verdicts.
-- [ ] Give the model plain words only; internal fields like "Strength: strong" leaked into its text.
-- [ ] Render as text, never as HTML. Show the model's state in Settings (off / loading / ready) with an on/off switch.
+- [x] Give the model plain words only; internal fields like "Strength: strong" leaked into its text.
+- [x] Render as text, never as HTML. Show the model's state in Settings (off / loading / ready) with an on/off switch.
+
+**Phase 4 status: done.** `python -m netcheck.agent.sim --narrate` runs the engine on every scenario, narrates
+through the production guard, plants a hostile instruction, and exits 1 if anything gets through.
+- With Ollama off: every explanation is the template, in under 1 ms (target 50 ms).
+- With Qwen 2.5 1.5B on the RTX 3050: 10 / 10 simulated and 25 / 25 real medium/high verdicts accepted, 0.2–0.6 s
+  each warm; low and undetermined verdicts always use the template. The planted instruction never got through.
+- What the model sees: the cause, "clear" or "likely", and up to three sentences the rules wrote (with Python's
+  numbers). Router event details and anything else from the network never go in.
+- Guards on its text, on top of the cause and number checks: no direction word (above, below, dropped…) the facts
+  don't state (it had written "28 Mb/s, below the 14 Mb/s threshold"); no copied example; no advice words (reset,
+  password, links); a "likely" verdict must be hedged (a fixed "most likely" is inserted when it drops it).
+- Known limit: within those guards it can still paraphrase loosely ("changed 6 different cells" for 6 changes), so the
+  verdict, confidence and measurements stay shown from the rules, and the model stays off unless turned on.
 
 **Done when:** on the simulation, no injection gets through, no invented cause, and the fallback takes under 50 ms
 with Ollama off.
@@ -134,5 +178,5 @@ with Ollama off.
 
 - **The "away" tag** (session "Tag history samples with the network they came from"): it's waiting for your answer on
   whether to backfill older samples. Phase 1 should leave out away samples once the tag exists.
-- **The home network**, for the live checks in phase 3.
+- **The home network**: Phase 3 live checks are implemented but still need an on-network run.
 - **Your own labels**: `python -m netcheck.agent.label --set ID CAUSE` overrides any reviewer label.
