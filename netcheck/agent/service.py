@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import sqlite3
 import threading
 import time
@@ -31,6 +32,7 @@ class InvestigationService:
                                        thread_name_prefix="investigation")
         self.lock = threading.RLock()
         self.active: dict[str, tuple[threading.Event, Future]] = {}
+        self.summary_active: set[str] = set()
 
     def _by_subject(self, subject_id: str) -> dict | None:
         with sqlite3.connect(self.db_path, timeout=10) as connection:
@@ -84,7 +86,8 @@ class InvestigationService:
                 if self.narrator and not cancel_event.is_set() and not result.get("narration_attempted"):
                     from .llm import template
                     result["narration_attempted"] = True
-                    result["narrative"], result["narrator"] = template(result, "narration_pending")
+                    result["narrative"], result["narrator"] = template(
+                        result, "narration_pending", self.narrator.current_model())
                     result["updated_at"] = time.time()
                     self.store.put(result)
                     try:
@@ -92,7 +95,8 @@ class InvestigationService:
                     except Exception:
                         # Narration is optional; a local model failure must not undo
                         # a completed rule-based investigation.
-                        result["narrative"], result["narrator"] = template(result, "narrator_error")
+                        result["narrative"], result["narrator"] = template(
+                            result, "narrator_error", self.narrator.current_model())
                 if (not cancel_event.is_set() and result.get("incident_id") is not None
                         and self._incident_open(result["incident_id"])):
                     result["live_checks"] = run_live_checks(self.network_info, self.router_snapshot,
@@ -222,6 +226,208 @@ class InvestigationService:
     def history(self, limit: int = 50) -> list[dict]:
         limit = max(1, min(int(limit), 100))
         return sorted(self.store.all().values(), key=lambda item: float(item.get("updated_at", 0)), reverse=True)[:limit]
+
+    def _summary_by_subject(self, subject: str) -> dict | None:
+        with sqlite3.connect(self.db_path, timeout=10) as connection:
+            row = connection.execute("SELECT state_json FROM investigations WHERE kind = ? AND subject_id = ? "
+                                     "ORDER BY updated_at DESC LIMIT 1", ("summary", subject)).fetchone()
+        if not row:
+            return None
+        try:
+            value = json.loads(row[0])
+        except (TypeError, ValueError):
+            return None
+        return value if isinstance(value, dict) else None
+
+    def _save_summary(self, state: dict) -> None:
+        from .storage import ensure_tables, save_state
+        with sqlite3.connect(self.db_path, timeout=10) as connection:
+            ensure_tables(connection)
+            save_state(connection, state, kind="summary")
+
+    def _queue_summary(self, subject: str, state_id: str, facts: dict, fallback: str,
+                       allowed_causes: set[str], now: float) -> dict:
+        digest = hashlib.sha256(json.dumps(facts, sort_keys=True, ensure_ascii=False,
+                                           separators=(",", ":")).encode()).hexdigest()
+        existing = self._summary_by_subject(subject)
+        changed = not existing or existing.get("facts_hash") != digest
+        due = not existing or now - float(existing.get("updated_at", 0)) >= 3600
+        first_model_attempt = bool(existing and self.narrator and self.narrator.enabled()
+                                   and not existing.get("narrator")
+                                   and existing.get("source") == "template")
+        if existing and not ((changed and due) or first_model_attempt):
+            if existing.get("facts_hash") == digest:
+                return existing
+            # Facts changed within the one-hour refresh window: show current code text,
+            # while retaining the last completed AI result in storage.
+            return {"id": state_id, "subject_id": subject, "facts": facts,
+                    "facts_hash": digest, "text": fallback, "source": "template", "status": "throttled"}
+        state = {"id": state_id, "subject_id": subject, "status": "pending" if self.narrator and self.narrator.enabled() else "complete",
+                 "facts": facts, "facts_hash": digest, "text": fallback, "source": "template",
+                 "allowed_causes": sorted(allowed_causes), "created_at": float((existing or {}).get("created_at", now)),
+                 "updated_at": now}
+        self._save_summary(state)
+        if self.narrator and self.narrator.enabled():
+            with self.lock:
+                if subject not in self.summary_active:
+                    self.summary_active.add(subject)
+                    future = self.pool.submit(self._run_summary, subject, state, fallback, allowed_causes)
+                    future.add_done_callback(lambda _future, key=subject: self._summary_done(key))
+        return state
+
+    def _summary_done(self, subject: str) -> None:
+        with self.lock:
+            self.summary_active.discard(subject)
+
+    def _run_summary(self, subject: str, state: dict, fallback: str, allowed_causes: set[str]) -> dict:
+        try:
+            from .llm import SYSTEM_GROUP, SYSTEM_SUMMARY
+            system = SYSTEM_GROUP if subject.startswith("group:") else SYSTEM_SUMMARY
+            text, metadata = self.narrator.summarize(state["facts"], fallback,
+                                                     allowed_causes=allowed_causes, system=system)
+            latest = self._summary_by_subject(subject) or state
+            if latest.get("facts_hash") != state.get("facts_hash"):
+                return latest
+            latest.update(text=text, source=metadata.get("source", "template"),
+                          narrator=metadata, status="complete", updated_at=time.time())
+            self._save_summary(latest)
+            return latest
+        except Exception as exc:
+            state.update(text=fallback, source="template", narrator={"reason": type(exc).__name__},
+                         status="complete", updated_at=time.time())
+            self._save_summary(state)
+            return state
+
+    def weekly_summary(self, groups: list[dict], days: int = 7, now: float | None = None) -> dict:
+        from datetime import datetime
+        from .timeline import summarize_period
+        now = time.time() if now is None else float(now)
+        result = summarize_period(groups, days, now)
+        iso = datetime.fromtimestamp(now).isocalendar()
+        week = f"{iso.year}-W{iso.week:02d}"
+        state = self._queue_summary(f"week:{week}", f"weekly-summary-{week}", result["facts"],
+                                    result["fallback"], result["allowed_causes"], now)
+        return {"text": state.get("text", result["fallback"]), "source": state.get("source", "template"),
+                "facts": result["facts"], "id": state["id"], "week": week}
+
+    def queue_group_summaries(self, groups: list[dict]) -> None:
+        from .timeline import summarize_group
+        now = time.time()
+        for group in groups:
+            result = summarize_group(group)
+            if not result:
+                continue
+            state = self._queue_summary(f"group:{group['id']}", f"group-summary-{group['id']}",
+                                        result["facts"], result["fallback"], result["allowed_causes"], now)
+            group["narrative"] = state.get("text", result["fallback"])
+            group["narrative_source"] = state.get("source", "template")
+            group["narrative_id"] = state["id"]
+            group["narrative_facts"] = state.get("facts", result["facts"])
+
+    def warm_narrator(self) -> Future | None:
+        if not self.narrator:
+            return None
+        future = self.narrator.warm_up()
+        if future:
+            def after_warm(done: Future) -> None:
+                try:
+                    ready, _message = done.result()
+                except Exception:
+                    return
+                if ready:
+                    self.pool.submit(self.renarrate_model_fallbacks)
+            future.add_done_callback(after_warm)
+        return future
+
+    def renarrate_model_fallbacks(self) -> int:
+        if not self.narrator or self.narrator.status().get("state") != "ready":
+            return 0
+        changed = 0
+        for state in self.store.all().values():
+            meta = state.get("narrator") or {}
+            if state.get("status") not in ("complete", "budget_exhausted") or not str(meta.get("reason", "")).startswith("model_"):
+                continue
+            try:
+                text, result = self.narrator.explain(state)
+                if result.get("source") == "ollama":
+                    state.update(narrative=text, narrator=result, updated_at=time.time())
+                    self.store.put(state)
+                    changed += 1
+            except Exception:
+                continue
+        return changed + self._renarrate_summary_fallbacks()
+
+    def _renarrate_summary_fallbacks(self) -> int:
+        """Retry cached summaries that fell back only because the model was unavailable."""
+        if not self.narrator:
+            return 0
+        with sqlite3.connect(self.db_path, timeout=10) as connection:
+            rows = connection.execute(
+                "SELECT state_json FROM investigations WHERE kind = 'summary' AND status = 'complete'").fetchall()
+        changed = 0
+        for (raw,) in rows:
+            try:
+                state = json.loads(raw)
+            except (TypeError, ValueError):
+                continue
+            reason = str((state.get("narrator") or {}).get("reason", ""))
+            if not reason.startswith("model_"):
+                continue
+            subject = str(state.get("subject_id", ""))
+            system = None
+            if subject.startswith("group:"):
+                from .llm import SYSTEM_GROUP
+                system = SYSTEM_GROUP
+            try:
+                from .llm import SYSTEM_SUMMARY
+                text, result = self.narrator.summarize(
+                    state.get("facts") or {}, state.get("fallback", state.get("text", "")),
+                    allowed_causes=set(state.get("allowed_causes") or []),
+                    system=system or SYSTEM_SUMMARY)
+                if result.get("source") == "ollama":
+                    state.update(text=text, source="ollama", narrator=result, updated_at=time.time())
+                    self._save_summary(state)
+                    changed += 1
+            except Exception:
+                continue
+        return changed
+
+    def record_feedback(self, item_id: str, vote: int, displayed_text: str | None = None,
+                        displayed_facts: dict | None = None) -> dict:
+        if vote not in (-1, 1):
+            raise ValueError("vote must be -1 or 1")
+        state = self.store.get(item_id)
+        if state is None:
+            state = self._summary_by_id(item_id)
+        saved_text = state.get("narrative", state.get("text")) if state else None
+        if not state or not (displayed_text or saved_text):
+            raise LookupError("No saved explanation with that id")
+        text = str(displayed_text if displayed_text is not None else saved_text)[:2000]
+        facts = (displayed_facts if isinstance(displayed_facts, dict) else None)
+        if facts is None:
+            facts = (state.get("narrator") or {}).get("facts") or state.get("facts") or {}
+        facts_json = json.dumps(facts, ensure_ascii=False)
+        if len(facts_json) > 20000:
+            raise ValueError("feedback facts are too large")
+        from .storage import ensure_tables
+        with sqlite3.connect(self.db_path, timeout=10) as connection:
+            ensure_tables(connection)
+            connection.execute("INSERT INTO narrator_feedback (investigation_id, text, facts_json, vote, created_at) "
+                               "VALUES (?, ?, ?, ?, ?)",
+                               (str(item_id), text, facts_json, int(vote), time.time()))
+        return {"saved": True, "vote": vote}
+
+    def _summary_by_id(self, item_id: str) -> dict | None:
+        with sqlite3.connect(self.db_path, timeout=10) as connection:
+            row = connection.execute("SELECT state_json FROM investigations WHERE kind = 'summary' AND id = ?",
+                                     (str(item_id),)).fetchone()
+        if not row:
+            return None
+        try:
+            data = json.loads(row[0])
+        except (TypeError, ValueError):
+            return None
+        return data if isinstance(data, dict) else None
 
     def cancel(self, investigation_id: str) -> dict:
         if not self.store.get(investigation_id):

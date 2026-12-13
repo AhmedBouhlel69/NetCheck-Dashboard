@@ -43,6 +43,15 @@ def ensure_tables(connection: sqlite3.Connection, now: float | None = None) -> N
         );
         CREATE INDEX IF NOT EXISTS idx_incident_links_incident ON incident_links(incident_id, linked_at);
         CREATE INDEX IF NOT EXISTS idx_incident_links_expiry ON incident_links(expires_at);
+        CREATE TABLE IF NOT EXISTS narrator_feedback (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            investigation_id TEXT NOT NULL,
+            text TEXT NOT NULL,
+            facts_json TEXT NOT NULL,
+            vote INTEGER NOT NULL CHECK (vote IN (-1, 1)),
+            created_at REAL NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_narrator_feedback_time ON narrator_feedback(created_at);
     """)
     columns = {row[1] for row in connection.execute("PRAGMA table_info(investigations)")}
     if "subject_id" not in columns:

@@ -7,6 +7,7 @@ import statistics
 import threading
 import time
 from collections import Counter, defaultdict
+from datetime import datetime
 from typing import Any
 
 from .evidence import Evidence, EvidenceSet, MAX_WINDOW_S, open_readonly, read_evidence
@@ -311,6 +312,113 @@ def _groups(events: list[dict]) -> list[dict]:
     return sorted(result, key=lambda item: (-item["end"], item["id"]))
 
 
+def summarize_period(groups: list[dict], days: int = 7, now: float | None = None) -> dict[str, Any]:
+    """Build a deterministic weekly summary package from timeline incident details."""
+    from .complaint import _amounts
+    from .llm import SENTENCE_PHRASES
+    days = max(1, min(int(days), 30))
+    now = time.time() if now is None else float(now)
+    start = now - days * 86400
+    previous_start = start - days * 86400
+    incidents: dict[int, dict] = {}
+    for group in groups:
+        for item in group.get("incident_facts", []):
+            try:
+                iid = int(item["id"])
+                incident_start = float(item["start"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if previous_start <= incident_start < now:
+                incidents[iid] = item
+    current = [item for item in incidents.values() if start <= float(item["start"]) < now]
+    previous = [item for item in incidents.values() if previous_start <= float(item["start"]) < start]
+
+    def facts_for(items: list[dict]) -> dict:
+        causes = Counter(item.get("cause") for item in items if item.get("cause") in SENTENCE_PHRASES)
+        hours = Counter()
+        days_bad = Counter()
+        down = degraded = 0
+        for item in items:
+            ts = float(item["start"])
+            hour = datetime.fromtimestamp(ts).hour
+            bucket = "night" if hour < 6 else "morning" if hour < 12 else "afternoon" if hour < 18 else "evening"
+            hours[bucket] += 1
+            day = datetime.fromtimestamp(ts).strftime("%Y-%m-%d")
+            end = min(now, float(item.get("end") or now))
+            duration = max(0, round(end - ts))
+            days_bad[day] += duration
+            if item.get("kind") == "down":
+                down += duration
+            elif item.get("kind") == "degraded":
+                degraded += duration
+        cause, cause_count = causes.most_common(1)[0] if causes else (None, 0)
+        total = len(items)
+        cause_counts = {SENTENCE_PHRASES[key]: count for key, count in causes.items()}
+        return {"incident_count": total, "cause_counts": cause_counts,
+                "most_common_cause": SENTENCE_PHRASES.get(cause), "most_common_cause_key": cause,
+                "most_common_cause_count": cause_count,
+                "most_common_cause_share_percent": round(100 * cause_count / total) if total else None,
+                "time_of_day": dict(hours), "down_seconds": down, "degraded_seconds": degraded,
+                "worst_day": max(days_bad, key=days_bad.get) if days_bad else None,
+                "worst_day_seconds": max(days_bad.values(), default=0)}
+
+    current_facts = facts_for(current)
+    previous_facts = facts_for(previous)
+    diff = current_facts["incident_count"] - previous_facts["incident_count"]
+    cause = current_facts["most_common_cause_key"]
+    bucket_counts = current_facts["time_of_day"]
+    most_time = max(bucket_counts, key=bucket_counts.get) if bucket_counts else None
+    if not current:
+        fallback = f"No problems were recorded in the last {days} days."
+    else:
+        fallback = f"{len(current)} problems in the last {days} days"
+        if cause:
+            fallback += (f", {current_facts['most_common_cause_count']} involving "
+                         f"{SENTENCE_PHRASES[cause]}")
+        if most_time:
+            fallback += f", mostly in the {most_time}."
+        else:
+            fallback += "."
+        if previous:
+            direction = "up" if diff > 0 else "down" if diff < 0 else "unchanged"
+            fallback += f" The count was {direction} by {abs(diff)} compared with the previous {days} days."
+    time_text = _amounts({"claimed_down_s": current_facts["down_seconds"],
+                          "claimed_degraded_s": current_facts["degraded_seconds"]})
+    facts = {"period_days": days, "current": current_facts, "previous": previous_facts,
+             "change_incidents": diff, "change_direction": "up" if diff > 0 else "down" if diff < 0 else "unchanged",
+             "time_without_internet_or_bad_connection": time_text}
+    allowed_causes = {item.get("cause") for item in current + previous
+                      if item.get("cause") in SENTENCE_PHRASES}
+    if allowed_causes:
+        facts["allowed_causes"] = [SENTENCE_PHRASES[key] for key in sorted(allowed_causes)]
+    return {"facts": facts, "fallback": fallback, "allowed_causes": allowed_causes,
+            "start": start, "end": now}
+
+
+def summarize_group(group: dict) -> dict[str, Any] | None:
+    """Return code facts and standard text for a multi-incident group."""
+    from .llm import SENTENCE_PHRASES
+    incidents = group.get("incident_facts") or []
+    if len(incidents) < 2:
+        return None
+    causes = Counter(item.get("cause") for item in incidents if item.get("cause") in SENTENCE_PHRASES)
+    cause, count = causes.most_common(1)[0] if causes else (None, 0)
+    elapsed = max(0, float(group.get("end", 0)) - float(group.get("start", 0)))
+    hours = max(1, round(elapsed / 3600))
+    if cause and count == len(incidents):
+        fallback = (f"{len(incidents)} problems within {hours} hours, all involving "
+                    f"{SENTENCE_PHRASES[cause]}.")
+    elif cause:
+        fallback = (f"{len(incidents)} problems within {hours} hours; the most common explanation was "
+                    f"{SENTENCE_PHRASES[cause]}.")
+    else:
+        fallback = f"{len(incidents)} problems were grouped within {hours} hours; their causes were unclear."
+    facts = {"incident_count": len(incidents), "duration_hours": hours,
+             "cause_counts": {SENTENCE_PHRASES[k]: v for k, v in causes.items()},
+             "incident_kinds": dict(Counter(item.get("kind", "incident") for item in incidents))}
+    return {"facts": facts, "fallback": fallback, "allowed_causes": set(causes)}
+
+
 def recent_timeline(history, days: int = 30) -> list[dict]:
     """Return recent event groups and persist their links/results for 90 days."""
     global _CACHE
@@ -351,10 +459,41 @@ def recent_timeline(history, days: int = 30) -> list[dict]:
             if state.get("incident_id") is not None:
                 by_incident[int(state["incident_id"])].append(state)
 
+        incident_by_id = {int(item["id"]): item for item in incidents}
         for group in groups:
             candidates = [state for iid in group["incident_ids"] for state in by_incident.get(iid, [])]
             candidates.sort(key=lambda item: float(item.get("updated_at", 0)), reverse=True)
             group["narrative"] = candidates[0].get("narrative") if candidates else None
+            group["narrative_investigation_id"] = candidates[0].get("id") if candidates else None
+            group["narrative_id"] = group["narrative_investigation_id"]
+            group["narrative_source"] = ((candidates[0].get("narrator") or {}).get("source", "template")
+                                         if candidates else "template")
+            group["narrative_facts"] = ((candidates[0].get("narrator") or {}).get("facts") or {}) if candidates else {}
+            if candidates and not group["narrative_facts"]:
+                from .llm import _facts, _unsure_facts
+                packed = _facts(candidates[0])
+                group["narrative_facts"] = packed[0] if packed else _unsure_facts(candidates[0])
+            states_by_id = {}
+            for saved in candidates:
+                if saved.get("incident_id") is not None:
+                    states_by_id.setdefault(int(saved["incident_id"]), saved)
+            group["incident_facts"] = []
+            for iid in group["incident_ids"]:
+                incident = incident_by_id.get(int(iid))
+                if not incident:
+                    continue
+                state = states_by_id.get(int(iid), {})
+                verdict = state.get("verdict") or {}
+                group["incident_facts"].append({"id": int(iid), "start": float(incident["start"]),
+                    "end": incident.get("end"), "kind": incident.get("kind"),
+                    "cause": verdict.get("cause"), "confidence": verdict.get("confidence"),
+                    "support_reasons": list(verdict.get("support_reasons") or [])[:3]})
+            group_summary = summarize_group(group)
+            if group_summary:
+                group["narrative"] = group_summary["fallback"]
+                group["group_summary_facts"] = group_summary["facts"]
+                group["narrative_facts"] = group_summary["facts"]
+                group["narrative_source"] = "template"
             if candidates and candidates[0].get("verdict"):
                 verdict = candidates[0]["verdict"]
                 uncertain = list(verdict.get("missing") or [])
