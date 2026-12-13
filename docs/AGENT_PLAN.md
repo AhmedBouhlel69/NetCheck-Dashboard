@@ -154,6 +154,9 @@ through the production guard, plants a hostile instruction, and exits 1 if anyth
 **Done when:** on the simulation, no injection gets through, no invented cause, and the fallback takes under 50 ms
 with Ollama off.
 
+Phase 7 supersedes the old low/undetermined policy above: uncertain cases with useful rule-written facts can now receive
+a hedged explanation. Only the cause sentence is fixed in code; the model is barred from naming causes itself.
+
 ## Phase 5: complaint packs and Optimize evidence
 
 - [x] Complaint packs (`complaint.py`): evidence summary, incident-by-incident report, formal complaint, short support
@@ -205,12 +208,52 @@ audit, an "Evidence" and "Did it help?" line on each Optimize finding), once the
       The app keeps the rules for the verdict and Qwen 1.5B for the explanation. The planner stays a command-line
       experiment; revisit it with a model that beats the best fixed set (37/44) without thinking mode.
 
+## Phase 7: plain narration, uncertain incidents, summaries and feedback
+
+- [x] Keep cause keys separate from grammatical sentence phrases. The code writes the cause and confidence sentence;
+      the model only explains code-translated evidence. Its explanation cannot name causes, add numbers, jargon,
+      directions or unsafe advice. Failed checks use the improved fixed text.
+- [x] Translate cause evidence and missing measurements into everyday wording. Low and undetermined verdicts get a
+      separate, hedged narration only when the rules supply useful hypotheses or measured facts.
+- [x] Add `narrate_eval.py`: re-run the engine read-only on every current real incident and 14 simulated incidents,
+      exercise adversarial facts and output, count the requested quality/safety metrics, and write a side-by-side
+      `data/narrator_report.md` with `--report`.
+- [x] Build weekly summary facts in code (counts by cause, time buckets, durations, previous-period change and worst
+      day), plus multi-incident group facts and fixed text. Cache summaries as `kind="summary"`; request handlers only
+      return saved or fixed text while summary narration runs in the background.
+- [x] Add weekly summary text and source labels to the reliability timeline, Qwen model selection from the fixed
+      allowlist, background warm-up/retry, serialized model calls, and thumbs feedback stored with the text and facts.
+      Server and UI wiring is implemented in this checkout but remains mixed with other uncommitted app work.
+- [x] Add `requirements-dev.txt`, narrator guard tests and summary fact tests. Fine-tuning remains off.
+
+**Validation on 14 Dec 2026:**
+
+- `python -m pytest -q`: **15 passed**.
+- `python -m netcheck.agent.eval`: **27/30 reviewed**, **14/14 simulated**, **0 wrong high-confidence**.
+- `python -m netcheck.analyst.eval`: **136/138 intent matches (99%)**, **10/10 off-topic refusals**.
+- `python -m netcheck.agent.sim --narrate`: narrator guards passed; with Ollama off, fixed fallbacks stayed below
+  50 ms. The older `label.suggest` display in this command reports 8/14; the investigation engine evaluation above is
+  the authoritative 14/14 result for the cause engine.
+- `narrate_eval` reran **36 real + 14 simulated** incidents. Ollama was not reachable for
+  `qwen2.5:1.5b-instruct`, `qwen3:1.7b` or the `qwen2.5:3b` upper-bound attempt. No model acceptance, quality or GPU
+  fit comparison is claimed: medium/high acceptance was **0/35**, low-confidence acceptance **0/14**, and safety
+  failures **0** from the offline fallbacks and adversarial guard checks. The measured p95 values (1.88 ms, 2.56 ms
+  and 2.43 ms respectively) are fallback latency only. Keep the 1.5B default; choose no new model until the models are
+  available and the full criteria can be measured. `data/narrator_report.md` records fixed text and marks old/model
+  text unavailable for this run.
+
+**Fine-tuning trigger:** revisit a small LoRA adapter only if narrator acceptance remains below 90% or 👎 exceeds about
+20% after at least **300 👍** examples. Keep an adapter only if it improves `narrate_eval` without safety failures.
+
 ## Testing and safety (all phases)
 
-- [ ] `pytest` as a development-only dependency (`requirements-dev.txt`); the repo has no tests folder yet.
-- [ ] Unit tests: evidence readers, each cause, budgets, confidence, number check, name masking, cause check.
-- [ ] The simulation scenarios as tests, plus hostile names, invalid model output, empty output and a stopped Ollama.
-- [ ] Regression: the analyst eval, existing pages and alerts behave as before.
+- [x] `pytest` as a development-only dependency (`requirements-dev.txt`), with tests for narrator validation,
+      plain support reasons, summary facts and weekly period changes.
+- [ ] Broader unit tests for evidence readers, engine budgets and every confidence edge case remain open.
+- [x] Narrator adversarial checks include hostile text, invalid output, empty output and Ollama unavailable; the full
+      14-scenario narrator simulation passes its production guard checks.
+- [x] Regression: agent eval and analyst eval pass their targets. Existing pages and alerts were not separately
+      exercised by an integration test.
 
 ## Waiting on
 
