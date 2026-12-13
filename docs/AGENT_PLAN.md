@@ -156,10 +156,25 @@ with Ollama off.
 
 ## Phase 5: complaint packs and Optimize evidence
 
-- [ ] Complaint packs from `report.py` and `audit.py`: formal complaint, short support message, evidence summary,
-      incident-by-incident report. Contract values (speeds, uptime promised) are shown as missing; NetCheck has
-      none stored. Prepared, never sent.
-- [ ] Optimize: link each finding to its evidence, and measure before and after a fix to show whether it helped.
+- [x] Complaint packs (`complaint.py`): evidence summary, incident-by-incident report, formal complaint, short support
+      message, all plain text built by code from the weekly audit's KPIs and the rules' verdicts. Contract values are
+      `[missing: ...]`; the audit's targets are labeled as NetCheck's own. Prepared, never sent; reads the database
+      read-only. `python -m netcheck.agent.complaint [--days N | --week 2026-W50] [--out folder]`
+- [x] Only incidents the measurements place outside the home are claimed: 4G fallback, 5G cell switching, weak 5G
+      signal, and "not explained" while router and radio readings covered it. Wi-Fi drops ("PC lost the router"),
+      this PC, router restarts and overload, and a busy home network are listed as not claimed, with the reason.
+- [x] Optimize evidence (`fixcheck.py`): each finding links to its metrics over recent days and to the incidents the
+      rules tied to it (your own Reboot clicks excluded). `python -m netcheck.agent.fixcheck --finding router`
+- [x] Before and after each applied fix (from `data/optimizations.json`): the metrics that fix should move, three days
+      each side after a 10-minute settle, with a per-metric verdict. A change counts only past a relative and an
+      absolute threshold; each side needs 2 h watched; incident rates need 3 incidents and leave out restarts; other
+      fixes inside the window are named. DNS can't be checked from history and says so.
+
+**Phase 5 status: done (as tools; not in the app yet).** On the last 30 days: 36 incidents, 19 claimed (2 min 10 s
+without internet, 25 min 18 s degraded), 17 not claimed. `fixcheck --selftest` passes on the simulator (a removed
+Wi-Fi problem reads "helped", an unrelated fix "no clear change"). No fix has been applied on this PC yet, so before
+and after has only run as a what-if on real data. Still to do: pages for both (a "Prepare complaint" button on the
+audit, an "Evidence" and "Did it help?" line on each Optimize finding), once the app wiring is committed.
 
 ## Phase 6 (optional): the model chooses the next check
 

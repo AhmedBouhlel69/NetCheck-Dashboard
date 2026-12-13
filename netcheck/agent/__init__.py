@@ -13,4 +13,7 @@ Separate from the analyst (netcheck/analyst), which it never changes or depends 
     llm.py      optional Ollama narrator; selected causes remain rule-based and model output is guarded.
     timeline.py gathers events, groups nearby incidents and finds repeated signatures.
     storage.py  keeps investigation JSON and incident links in SQLite for 90 days.
+    complaint.py complaint packs for the provider, prepared, never sent: python -m netcheck.agent.complaint
+    fixcheck.py evidence behind Optimize findings, and before/after each applied fix:
+                python -m netcheck.agent.fixcheck [--finding ID | --selftest]
 """
