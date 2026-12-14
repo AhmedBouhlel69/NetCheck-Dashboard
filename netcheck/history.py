@@ -4,6 +4,10 @@ speed-test history and user settings.
 Outages are decided deterministically (not by the ML models): a sample counts as "internet down" only when
 1.1.1.1, 8.8.8.8 and an HTTPS check all fail while the router still answers. During an outage samples come
 every ~10 s so the start and end times are accurate.
+
+Each sample and incident records the network it was taken on (the gateway's IP and MAC, see homenet.py). Samples taken
+while this PC was on another network are kept but marked away = 1: they open no incidents and the readers below
+(quality, uptime) leave them out, so baselines, audits and reliability only describe the home network.
 """
 import re
 import sqlite3
@@ -14,6 +18,7 @@ from pathlib import Path
 
 import requests
 
+from .homenet import HomeNet
 from .agent.storage import ensure_tables as ensure_investigation_tables
 from .scanner import local_network, ping_cmd, ping_times, run
 from .usage import DB, open_db
@@ -68,8 +73,23 @@ class History:
                 last = self.db.execute("SELECT MAX(ts) FROM quality WHERE ts >= ?", (start,)).fetchone()[0]
                 self.db.execute("UPDATE incidents SET end = ? WHERE id = ?", (last or start, iid))
                 self.recovered_incident_ids.append(int(iid))
+            # which network each sample and incident was taken on (2026-12-13): see homenet.py
+            have = {r[1] for r in self.db.execute("PRAGMA table_info(quality)")}
+            for col, typ in (("gw_ip", "TEXT"), ("gw_mac", "TEXT"), ("away", "INTEGER")):
+                if col not in have:
+                    self.db.execute(f"ALTER TABLE quality ADD COLUMN {col} {typ}")
+            have = {r[1] for r in self.db.execute("PRAGMA table_info(incidents)")}
+            for col in ("gw_ip", "gw_mac"):
+                if col not in have:
+                    self.db.execute(f"ALTER TABLE incidents ADD COLUMN {col} TEXT")
+            last_net = self.db.execute("SELECT gw_ip, gw_mac, away FROM quality WHERE gw_mac IS NOT NULL "
+                                       "ORDER BY ts DESC LIMIT 1").fetchone()
             ensure_investigation_tables(self.db)
             self.db.commit()
+        self.net = HomeNet(self)
+        if last_net:
+            self.net.seed(*last_net)
+        self._net: dict = {}
         self._wan_prev = None
         self._open: dict | None = None   # incident in progress
         self._bad_streak: list[float] = []
@@ -104,8 +124,9 @@ class History:
 
     def _start(self, kind: str, start: float) -> dict:
         with self.lock:
-            iid = self.db.execute("INSERT INTO incidents (start, end, kind, worst_rtt, max_loss, samples) "
-                                  "VALUES (?, NULL, ?, NULL, 0, 0)", (start, kind)).lastrowid
+            iid = self.db.execute("INSERT INTO incidents (start, end, kind, worst_rtt, max_loss, samples, gw_ip, gw_mac) "
+                                  "VALUES (?, NULL, ?, NULL, 0, 0, ?, ?)",
+                                  (start, kind, self._net.get("gw_ip"), self._net.get("gw_mac"))).lastrowid
             self.db.commit()
         self._open = {"id": iid, "kind": kind, "start": start, "worst": None, "max_loss": 0.0, "samples": 0,
                       "notified": False}
@@ -147,10 +168,12 @@ class History:
         return out
 
     def uptime(self) -> dict:
-        """Internet availability per window. Time NetCheck wasn't running, and time this PC was off the Wi-Fi, don't count."""
+        """Internet availability per window. Time NetCheck wasn't running, time this PC was off the Wi-Fi, and time it
+        was on another network, don't count."""
         now = time.time()
         with self.lock:
-            ts = [r[0] for r in self.db.execute("SELECT ts FROM quality WHERE ts >= ? ORDER BY ts", (now - 30 * 86400,))]
+            ts = [r[0] for r in self.db.execute("SELECT ts FROM quality WHERE ts >= ? AND away IS NOT 1 ORDER BY ts",
+                                                (now - 30 * 86400,))]
         incs = self.incidents(now - 30 * 86400, include_radio=False)
         out = {}
         for key, win in (("24h", 86400), ("7d", 7 * 86400), ("30d", 30 * 86400)):
@@ -282,12 +305,21 @@ class History:
         diffs = [abs(a - b) for a, b in zip(times, times[1:])]
         online = sum(1 for d in (state.get("scan") or {}).get("devices", []))
         rtt, loss = (statistics.median(times) if times else None), 100 * (4 - len(times)) / 4
+        net = self._net = self.net.check()  # after the pings, which refresh the gateway's ARP entry
+        away = net["away"]
         row = (now, g[0] if g else None, rtt,
-               statistics.mean(diffs) if diffs else None, loss, down, up, online)
+               statistics.mean(diffs) if diffs else None, loss, down, up, online,
+               net["gw_ip"], net["gw_mac"], None if away is None else int(away))
         with self.lock:
-            self.db.execute("INSERT OR REPLACE INTO quality VALUES (?,?,?,?,?,?,?,?)", row)
+            self.db.execute("INSERT OR REPLACE INTO quality (ts, rtt_gw, rtt, jitter, loss, down_bps, up_bps, devices, "
+                            "gw_ip, gw_mac, away) VALUES (?,?,?,?,?,?,?,?,?,?,?)", row)
             self.db.execute("DELETE FROM quality WHERE ts < ?", (now - 90 * 86400,))
             self.db.commit()
+        if away:  # someone else's network: nothing here is about the home internet
+            if self._open:
+                self._close(self._open, now)
+            self._bad_streak = []
+            return
         if rtt is not None:
             self.last_rtt = rtt
         gw_ok = bool(g)
@@ -316,7 +348,9 @@ class History:
             fast = self._open and self._open["kind"] in ("down", "wifi")
             time.sleep(max(1, (OUTAGE_SAMPLE_S if fast else SAMPLE_EVERY_S) - (time.time() - t0)))
 
-    def quality(self, since: float) -> list[tuple]:
+    def quality(self, since: float, include_away: bool = False) -> list[tuple]:
+        """Samples since `since`, oldest first. Only the home network's unless include_away."""
         with self.lock:
             return self.db.execute("SELECT ts, rtt_gw, rtt, jitter, loss, down_bps, up_bps, devices FROM quality "
-                                   "WHERE ts >= ? ORDER BY ts", (since,)).fetchall()
+                                   "WHERE ts >= ?" + ("" if include_away else " AND away IS NOT 1") + " ORDER BY ts",
+                                   (since,)).fetchall()

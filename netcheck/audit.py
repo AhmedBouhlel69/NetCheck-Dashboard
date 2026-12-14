@@ -200,8 +200,9 @@ class Audit:
         now = time.time()
         b_eff = min(b, now)
         span = max(1.0, b_eff - a)
+        # samples taken on another network (away = 1) say nothing about the home link: that time counts as unobserved
         q = np.array(self._q("SELECT ts, rtt_gw, rtt, jitter, loss, down_bps, up_bps, devices FROM quality "
-                             "WHERE ts >= ? AND ts < ? ORDER BY ts", (a, b)), dtype=float).reshape(-1, 8)
+                             "WHERE ts >= ? AND ts < ? AND away IS NOT 1 ORDER BY ts", (a, b)), dtype=float).reshape(-1, 8)
         incs = self._incidents(a, b, now)
         health = np.array(self._q("SELECT ts, ct_ms, ct_ok, ct_fail, load1, conn_count, conn_max FROM router_health "
                                   "WHERE ts >= ? AND ts < ? ORDER BY ts", (a, b)), dtype=float).reshape(-1, 7)

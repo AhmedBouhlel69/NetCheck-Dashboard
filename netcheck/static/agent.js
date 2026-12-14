@@ -1,6 +1,6 @@
 // Local AI (Qwen through Ollama): how its text is shown everywhere, the Reliability card, and the Settings switch.
 (() => {
-  const MODEL_NAMES = {"qwen2.5:1.5b-instruct": "Qwen 2.5 1.5B", "qwen3:1.7b": "Qwen 3 1.7B"};
+  const MODEL_NAMES = {"qwen2.5:1.5b-instruct": "Qwen 2.5 1.5B"};
   const CAUSES = {router_overload: "Router overloaded", router_restart: "Router restarted", wifi_link: "Wi-Fi link problem",
     lte_fallback: "5G dropped to 4G", cell_switching: "5G cell switching", weak_signal: "Weak 5G signal",
     busy_network: "Network busy", pc_side: "Problem on this PC", not_explained: "Not explained locally"};
@@ -146,32 +146,22 @@
 // Settings for optional, local-only Qwen narration of completed investigations.
 (() => {
   const toggle = document.querySelector("#agentLlmEnabled");
-  const model = document.querySelector("#agentLlmModel");
   const status = document.querySelector("#agentLlmStatus");
   const panel = document.querySelector("#agentLlmPanel");
-  if (!toggle || !model || !status) return;
+  if (!toggle || !status) return;
 
-  let enabled = false, selectedModel = "qwen2.5:1.5b-instruct", timer = 0, saving = false;
+  let enabled = false, timer = 0, saving = false;
   const label = state => ({off: "Off", loading: "Loading", ready: "Ready"}[state] || "Off");
-  const modelName = value => value === "qwen3:1.7b" ? "Qwen 3 1.7B" : "Qwen 2.5 1.5B";
 
   function update(value) {
     enabled = !!value.enabled;
-    selectedModel = value.model || selectedModel;
     const state = value.state || "off";
     status.dataset.state = state;
     if (panel) {
       panel.dataset.ollamaEnabled = String(enabled);
       panel.dataset.ollamaState = state;
     }
-    if (!saving) {
-      toggle.checked = enabled;
-      if (![...model.options].some(option => option.value === selectedModel)) {
-        const option = document.createElement("option"); option.value = selectedModel;
-        option.textContent = modelName(selectedModel); model.append(option);
-      }
-      model.value = selectedModel;
-    }
+    if (!saving) toggle.checked = enabled;
     const extra = value.message && value.message.replace(/\.$/, "") !== label(value.state) ? ` ${value.message}` : "";
     status.textContent = label(value.state);
     status.title = extra.trim();
@@ -213,14 +203,13 @@
     if (saving) return;
     saving = true;
     toggle.disabled = true;
-    model.disabled = true;
-    const requested = toggle.checked, requestedModel = model.value;
+    const requested = toggle.checked;
     status.textContent = requested ? "Saving…" : "Turning off…";
     try {
       const response = await fetch("/api/agent/narrator", {
         method: "POST", cache: "no-store",
         headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({enabled: requested, model: requestedModel}),
+        body: JSON.stringify({enabled: requested}),
       });
       const value = await response.json();
       if (!response.ok) throw new Error(value.detail || `HTTP ${response.status}`);
@@ -228,19 +217,16 @@
       update(value);
     } catch (error) {
       toggle.checked = enabled;
-      model.value = selectedModel;
       status.textContent = "Not saved"; status.title = error.message; NC?.toast?.(`Couldn't save this setting. ${error.message}`, {tone: "error"});
     } finally {
       saving = false;
       toggle.disabled = false;
-      model.disabled = false;
     }
   }
   window.addEventListener("nc:view", e => {
     if (e.detail.mod === "settings" && e.detail.view === "main") stats();
   });
   toggle.addEventListener("change", save);
-  model.addEventListener("change", save);
 
   refresh();
 })();

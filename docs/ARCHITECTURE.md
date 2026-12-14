@@ -15,7 +15,8 @@ NetCheck is a FastAPI app (`netcheck/server.py`) that serves a static, build-fre
 | `data/` | Everything NetCheck stores. Never commit or share it. Created on first run |
 | `data/netcheck.db` | SQLite database |
 | `data/router.cred` | Remembered router login. Windows DPAPI-encrypted; mode 600 on Linux |
-| `data/router_tls.json` | The router's HTTPS certificate fingerprint, trusted at the first login |
+| `data/router_tls.json` | The router's HTTPS certificate fingerprint, trusted at the first login (or your OK for plain HTTP, for a router without HTTPS) |
+| `data/phone_tls_cert.pem`, `data/phone_tls_key.pem` | Phone view's own HTTPS certificate and its private key (readable by your account only) |
 | `data/netcheck.log`, `data/crash.log` | Background log and crash log |
 | `data/optimizations.json` | Previous values for every applied Optimize fix, used by Undo |
 | `data/analyst_learned.json` | Topics the Analyst learned from your corrections |
@@ -33,10 +34,11 @@ NetCheck is a FastAPI app (`netcheck/server.py`) that serves a static, build-fre
 - `netcheck/stability.py`: crash log, heartbeat, PC power events, router restarts, gap labels; `netcheck/traffic.py`: daily traffic rollup and categories
 - `netcheck/audit.py`, `netcheck/static/audit.js`: the weekly audit (KPIs, targets, scoring, findings, saved weeks, printable report and CSV) and its page
 - `netcheck/history.py`: 30-s quality samples, outage detector and log, uptime, speed-test history, router health, settings
-- `netcheck/lan.py`, `netcheck/appctl.py`, `netcheck_service.pyw`: phone view (PIN, rules, listener), start at logon (Windows scheduled task or systemd user service), quit, background launcher
+- `netcheck/lan.py`, `netcheck/appctl.py`, `netcheck_service.pyw`: phone view (PIN, per-device lockout, rules, HTTPS listener with its own certificate in `data/phone_tls_*.pem`), start at logon (Windows scheduled task or systemd user service), quit, background launcher
 - `NetCheck.bat` (Windows) and `netcheck.sh` (Linux): start NetCheck and open the page; `requirements.txt`: the Python packages
 - `netcheck/static/brand-icons.js`: logos for about 200 apps and services (Google, YouTube, Meta, WhatsApp, Apple, Cloudflare, GitHub, Steam, Roblox, Vimeo, Vinted…) from [Simple Icons](https://simpleicons.org) 16.40.0, CC0 (android, debian and vivaldi are CC-BY and credited in the file). Only each logo's outline path, name and colour are kept, and they're drawn locally, so nothing is fetched while NetCheck runs. Microsoft, Xbox, Amazon/AWS and LinkedIn aren't in that set (removed at those companies' request), so Windows, Microsoft, Amazon and AWS get a simple pictogram (a window, a cart, a cloud) instead of a logo. Computers show their operating system (Windows pictogram, Linux, macOS, Ubuntu, Debian) when NetCheck can tell, routers running OpenWrt show that, and a device with no logo shows its silhouette in a colour for its kind. Brand names and logos belong to their owners and only show which service a device talks to.
 - `netcheck/static/nav.js`: device icons (24 drawn line icons; a device is shown by its name and maker when its type is vague, so a "TV / media" named Roku shows a streamer) and the app-to-logo lookup by domain
+- `netcheck/localuser.py`: refuses dashboard connections from programs running as another account (traced through the system's connection table)
 - `netcheck/static/qr.js`: QR code encoder for the phone view address (no library)
 - `netcheck/static/phone.html`, `pin.html`: phone page and PIN page
 - `netcheck/wifiscan.py`: parses this PC's Wi-Fi scan and scores channels (2.4 GHz overlap, 5 GHz 80 MHz blocks, DFS)

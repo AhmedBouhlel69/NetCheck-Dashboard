@@ -25,8 +25,31 @@ const I = {
 
 // ---------------------------------------------------------------- the window
 const fab = document.createElement("button");
-fab.className = "an-fab"; fab.type = "button"; fab.innerHTML = `${ICON}<span>Analyst</span>`;
-fab.setAttribute("aria-label", "Open NetCheck Analyst"); fab.title = "Explains your figures in plain English (press /)";
+const spark = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3c.9 6 2 7 8 8-6 1-7.1 2-8 8-1-6-2-7-8-8 6-1 7-2 8-8ZM19 2v5m-2.5-2.5h5M19 16v6m-3-3h6"/></svg>';
+fab.className = "an-fab"; fab.type = "button"; fab.innerHTML = spark + "<span>Assistant</span>";
+fab.setAttribute("aria-label", "Assistant");
+fab.setAttribute("aria-controls", "assistantChoices");
+fab.setAttribute("aria-expanded", "false");
+const choices = document.createElement("div");
+choices.id = "assistantChoices"; choices.hidden = true;
+choices.setAttribute("role", "group"); choices.setAttribute("aria-label", "Choose an assistant");
+// Two pills pop out of the Assistant button, matching its own pill shape and gradient split in two:
+// the Analyst (blue, its half of the gradient) above it, the Interpreter (purple) to its left.
+choices.innerHTML = `<button type="button" class="ac-pill ac-analyst" data-action="analyst" title="Ask about your network"><i>${ICON}</i><span>Analyst</span><kbd>/</kbd></button>
+  <button type="button" class="ac-pill ac-interpreter" data-action="interpreter" title="Read and compare charts"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M3 14l5-6 5 5 7-9m-6 0h6v6"/></svg></i><span>Interpreter</span></button>`;
+function showChoices(show) {
+  if (show) {  // anchor the pills to wherever the Assistant button is right now, regardless of their own width
+    const r = fab.getBoundingClientRect(), gap = 14;
+    choices.style.setProperty("--a-right", innerWidth - r.right + "px");
+    choices.style.setProperty("--a-bottom", innerHeight - r.top + gap + "px");
+    choices.style.setProperty("--i-right", innerWidth - r.left + gap + "px");
+    choices.style.setProperty("--i-top", r.top + r.height / 2 - 23 + "px");
+  }
+  choices.hidden = !show;
+  fab.setAttribute("aria-expanded", String(show));
+  if (show) choices.firstElementChild.focus({preventScroll: true});
+}
+addEventListener("resize", () => { if (!choices.hidden) showChoices(false); });
 const panel = document.createElement("section");
 panel.id = "anPanel"; panel.className = "an-panel"; panel.hidden = true;
 panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", "NetCheck Analyst");
@@ -44,7 +67,7 @@ panel.innerHTML = `<div class="an-grab" aria-hidden="true"><i></i></div>
     <form class="an-ask" id="anForm" autocomplete="off"><input id="anQ" placeholder="Ask about your connection, data, devices…" aria-label="Ask about your NetCheck figures" maxlength="300">
       <button class="an-send" aria-label="Ask">${I.send}</button><div class="an-complete" id="anComplete" role="listbox" hidden></div></form></div>
   <div class="an-resize" aria-hidden="true" title="Drag to resize"></div>`;
-document.body.append(fab, panel);
+document.body.append(fab, choices, panel);
 const log = panel.querySelector("#anLog"), input = panel.querySelector("#anQ"), list = panel.querySelector("#anComplete");
 const chipsEl = panel.querySelector("#anChips"), jump = panel.querySelector("#anJump");
 let ctx = null, briefed = null, asked = [], topics = [];
@@ -64,6 +87,8 @@ function place() {
 addEventListener("resize", () => { if (!panel.hidden) place(); });
 
 function open(from) {
+  showChoices(false);
+  window.dispatchEvent(new Event("nc:interpreter-close"));
   place();
   if (!sheet()) {  // grow out of whatever opened it: the floating button or an Explain button
     const s = (from || fab).getBoundingClientRect();
@@ -85,7 +110,30 @@ function close() {
   setTimeout(() => { if (!panel.classList.contains("is-open")) panel.hidden = true; }, 260);
   fab.focus({preventScroll: true});
 }
-fab.onclick = () => open(fab);
+fab.onclick = () => showChoices(choices.hidden);
+choices.onclick = e => {
+  const action = e.target.closest("button")?.dataset.action;
+  if (action) window.dispatchEvent(new Event("nc:" + action));
+};
+addEventListener("nc:analyst", () => open(fab));
+addEventListener("nc:interpreter", () => {
+  showChoices(false);
+  if (!panel.hidden) close();
+});
+document.addEventListener("pointerdown", e => {
+  if (!choices.hidden && !choices.contains(e.target) && !fab.contains(e.target)) showChoices(false);
+});
+document.addEventListener("keydown", e => {
+  if (choices.hidden) return;
+  if (e.key === "Escape") { showChoices(false); fab.focus(); }
+  // the arrows point at the circles: up is the Analyst, left is the Interpreter
+  const to = {ArrowUp: choices.firstElementChild, ArrowLeft: choices.lastElementChild,
+    ArrowDown: choices.lastElementChild, ArrowRight: choices.firstElementChild}[e.key];
+  if (to) { e.preventDefault(); to.focus(); }
+});
+document.addEventListener("focusin", e => {
+  if (!choices.hidden && !choices.contains(e.target) && e.target !== fab) showChoices(false);
+});
 panel.querySelector("#anClose").onclick = close;
 panel.querySelector("#anClear").onclick = () => { log.innerHTML = ""; ctx = null; briefed = null; brief(); };
 panel.querySelector("#anReport").onclick = () => ask("Write me a report for the past 7 days");
@@ -213,6 +261,7 @@ function card(a) {
   if (a.text) h += `<div class="alinks"><button type="button" class="an-chip" data-copy>Copy report</button><button type="button" class="an-chip" data-download>Download .txt</button></div>`;
   if (a.links?.length) h += `<div class="alinks">${a.links.map(l => `<a href="${esc(l.href)}">${esc(l.text)} →</a>`).join("")}</div>`;
   if (a.choices?.length) h += `<div class="achoices"><span class="sub">${a.understood?.intent ? "Or did you mean:" : "Did you mean:"}</span> ${a.choices.map(c => `<button type="button" class="an-chip" data-intent="${esc(c.intent)}">${esc(c.topic)}</button>`).join("")}</div>`;
+  if (a.investigation) h += `<div class="alinks an-investigation"><button type="button" class="an-chip" data-investigate>Investigate these measurements</button></div>`;
   if (a.followups?.length) h += `<div class="afollow">${a.followups.map(q => `<button type="button" class="an-chip" data-ask="${esc(q)}">${esc(q)}</button>`).join("")}</div>`;
   const u = a.understood;
   const bits = u?.intent ? [u.topic, u.window, ...(u.devices || []), u.term].filter(Boolean) : [];
@@ -220,6 +269,7 @@ function card(a) {
       · <button type="button" class="an-link" data-fix>Not what you meant?</button></div>` : ""}${a.basis ? `<div>${esc(a.basis)}</div>` : ""}</div>`;
   d.innerHTML = h;
   d.dataset.q = u?.question || "";
+  if (a.investigation) d.dataset.investigation = JSON.stringify(a.investigation);
   if (a.text) {
     d.querySelector("[data-copy]").onclick = e => navigator.clipboard.writeText(a.text).then(() => { e.target.textContent = "Copied ✓"; }, () => { e.target.textContent = "Copy failed"; });
     d.querySelector("[data-download]").onclick = () => {
@@ -264,6 +314,43 @@ function chart(c) {
 // ---------------------------------------------------------------- clicks inside the window
 panel.addEventListener("click", async e => {
   const b = e.target.closest("button, a"); if (!b) return;
+  if (b.dataset.cancelInvestigation !== undefined) {
+    b.disabled = true; b.textContent = "Cancelling…";
+    try { await post(`/api/investigations/${encodeURIComponent(b.dataset.cancelInvestigation)}/cancel`, {}); }
+    catch (err) { b.textContent = err.message; }
+    return;
+  }
+  if (b.dataset.investigate !== undefined) {
+    const answer = b.closest(".acard"), action = b.parentElement;
+    let target;
+    try { target = JSON.parse(answer.dataset.investigation || "{}"); }
+    catch { b.textContent = "Investigation details unavailable"; b.disabled = true; return; }
+    b.disabled = true; b.textContent = "Starting…";
+    try {
+      const job = await post("/api/investigations", target);
+      const status = document.createElement("span"); status.className = "sub"; status.textContent = `Investigation ${job.status}`;
+      action.appendChild(status);
+      const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "an-link";
+      cancel.dataset.cancelInvestigation = job.id; cancel.textContent = "Cancel"; action.appendChild(cancel);
+      b.textContent = "Investigation started";
+      for (let i = 0; i < 30; i++) {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        const current = await get(`/api/investigations/${encodeURIComponent(job.id)}`);
+        status.textContent = `Investigation ${current.status}`;
+        if (["complete", "budget_exhausted", "cancelled", "error"].includes(current.status)) {
+          cancel.remove();
+          if (current.verdict?.cause) status.textContent += ` · ${window.NCAI ? NCAI.causeName(current.verdict.cause) : current.verdict.cause.replaceAll("_", " ")}`;
+          if (current.narrative) {
+            const explanation = window.NCAI ? NCAI.block(current.narrative, current.narrator) : document.createElement("div");
+            if (!window.NCAI) { explanation.className = "sub an-narrative"; explanation.textContent = current.narrative; }
+            action.appendChild(explanation);
+          }
+          break;
+        }
+      }
+    } catch (err) { b.disabled = false; b.textContent = "Investigate these measurements"; b.title = err.message; }
+    return;
+  }
   if (b.dataset.brief !== undefined) { brief(); return; }
   if (b.dataset.ask) { ask(b.dataset.ask); return; }
   if (b.dataset.intent) {  // "did you mean": answer that topic, and remember the phrasing
@@ -340,8 +427,6 @@ function injectExplain() {
     right ? h.insertBefore(b, right) : h.appendChild(b);
   }
 }
-// show the button and the Explain buttons only once the server has the analyst (a NetCheck started before it
-// was added serves this page but not the API until it restarts)
-fab.hidden = true;
-get("/api/analyst/suggest?page=overview").then(s => { topics = s.topics || []; fab.hidden = false; injectExplain(); }).catch(() => {});
+// The Assistant is always available. Add Explain buttons when the Analyst is ready.
+get("/api/analyst/suggest?page=overview").then(s => { topics = s.topics || []; injectExplain(); }).catch(() => {});
 })();

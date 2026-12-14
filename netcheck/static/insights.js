@@ -10,6 +10,8 @@ const niceMax = v => { if (!(v > 0)) return 1; const p = Math.pow(10, Math.floor
 
 // ---------------- generic time chart: bars and/or lines, optional band, hover slices ----------------
 function timeChart(el, cfg) {
+  // Let the interpreter read the displayed buckets, including missing values.
+  el.ncPlot = {times: cfg.x, series: cfg.series.map(s => s.values), step: cfg.step || 0, left: 56, right: 10};
   const W = Math.max(el.clientWidth, 320), H = cfg.height || 200, padL = 56, padR = 10, padT = 10, padB = 24;
   const iw = W - padL - padR, ih = H - padT - padB;
   const xs = cfg.x; const n = xs.length; if (!n) { el.innerHTML = `<p class="sub empty">${esc(cfg.empty || "No data yet.")}</p>`; return; }
@@ -309,6 +311,7 @@ function render() {
 
   // device share
   const sh = dev[shareKey] || [], tot = sh.reduce((a, d) => a + d.bytes, 0), mxS = Math.max(1, ...sh.map(d => d.bytes));
+  $("#share").ncRows = sh;
   $("#share").innerHTML = sh.length ? sh.slice(0, 10).map(d => `<div class="share-row" data-tip="${esc(`<b>${esc(d.name)}</b><br>↓ ${fmtB(d.down)}<br>↑ ${fmtB(d.up)}`)}"><span class="nm">${esc(d.name)}</span>
       ${NC.bar(d.down, d.up, mxS)}
       <span class="num">${fmtB(d.bytes)} <span class="sub">${Math.round(100 * d.bytes / Math.max(tot, 1))}%</span></span></div>`).join("")
@@ -319,10 +322,46 @@ function render() {
   for (const a of dev.anomalies || []) items.push(`<li><span class="dot warning"></span><div><b>${esc(a.name)}</b> used ${fmtB(a.bytes)} on ${esc(a.t)}, about ${Math.max(2, Math.round(a.bytes / Math.max(a.typical, 1e6)))}× its usual ${fmtB(a.typical)} (${esc(a.baseline)})${a.night ? ", at night" : ""}.<div class="sub">usage anomaly · robust z = ${a.z}</div>
     ${a.spread != null ? XAI.why("ua" + a.mac + a.ts, "Why flagged?", `z = (used − typical) ÷ usual spread = (${fmtB(a.bytes)} − ${fmtB(a.typical)}) ÷ ${fmtB(a.spread)} = <b>${a.z}</b>.
       Typical is the median of ${a.n_base} hours (${esc(a.baseline)}); the spread is their median distance from it, plus 1 MB so quiet devices don't trigger on noise.
-      An hour is flagged when z is over 4, and it's over 50 MB and over 3× typical.`) : ""}</div></li>`);
+    An hour is flagged when z is over 4, and it's over 50 MB and over 3× typical.`) : ""}${a.id ? `<div class="an-mini"><button type="button" class="an-chip" data-investigate-anomaly="${esc(a.id)}">Investigate</button></div>` : ""}</div></li>`);
   for (const e of (L.events || []).slice().reverse()) items.push(`<li><span class="dot ${e.loss >= 100 ? "critical" : "serious"}"></span><div><b>${esc(e.kind)}</b> at ${new Date(e.start * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}, about ${Math.max(1, Math.round((e.end - e.start) / 60 + .5))} min, worst ${e.worst >= 2000 ? "no reply" : Math.round(e.worst) + " ms"}.<div class="sub">latency anomaly · IsolationForest</div>
-    <div class="xline">${eventWhy(e, L)}</div></div></li>`);
+    <div class="xline">${eventWhy(e, L)}</div>${e.id ? `<div class="an-mini"><button type="button" class="an-chip" data-investigate-anomaly="${esc(e.id)}">Investigate</button></div>` : ""}</div></li>`);
   $("#anoms").innerHTML = items.length ? `<ul class="anoms">${items.slice(0, 8).join("")}</ul>${items.length > 8 ? `<p class="sub">+ ${items.length - 8} smaller events (markers on the latency chart)</p>` : ""}` : `<p class="sub empty">Nothing unusual detected in the last 24 h.</p>`;
+  $("#anoms").onclick = async ev => {
+    const btn = ev.target.closest("[data-investigate-anomaly]"); if (!btn || btn.disabled) return;
+    btn.disabled = true; btn.textContent = "Starting…";
+    try {
+      const job = await api("/api/investigations", {method: "POST", body: JSON.stringify({anomaly_id: btn.dataset.investigateAnomaly})});
+      btn.textContent = job.status === "complete" || job.status === "budget_exhausted" ? "Investigated" : "Investigation running";
+      btn.dataset.investigationId = job.id;
+      const status = document.createElement("span"); status.className = "sub an-investigation-status";
+      btn.after(status); status.textContent = ` ${job.status}`;
+      const showResult = current => {
+        if (["complete", "budget_exhausted"].includes(current.status)) {
+          status.textContent = "";
+          btn.textContent = current.title ? current.title
+            : current.verdict?.cause ? `Investigated: ${window.NCAI ? NCAI.causeName(current.verdict.cause) : current.verdict.cause.replaceAll("_", " ")}`
+            : "Investigation complete";
+          if (current.narrative) {
+            status.nextElementSibling?.classList.contains("an-narrative") && status.nextElementSibling.remove();
+            const explanation = window.NCAI ? NCAI.block(current.narrative, current.narrator) : document.createElement("span");
+            explanation.classList.add("an-narrative");
+            if (!window.NCAI) { explanation.className = "sub an-narrative"; explanation.textContent = current.narrative; }
+            status.after(explanation);
+          }
+        } else if (["cancelled", "error"].includes(current.status)) {
+          btn.textContent = current.status === "cancelled" ? "Investigation cancelled" : "Investigation failed";
+        }
+      };
+      if (["complete", "budget_exhausted", "cancelled", "error"].includes(job.status)) showResult(job);
+      for (let i = 0; i < 30 && !["complete", "budget_exhausted", "cancelled", "error"].includes(job.status); i++) {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        const current = await api(`/api/investigations/${encodeURIComponent(job.id)}`);
+        job.status = current.status;
+        status.textContent = ` ${current.status}`;
+        showResult(current);
+      }
+    } catch (err) { btn.disabled = false; btn.textContent = "Investigate"; btn.title = err.message; }
+  };
 
   // what makes latency samples anomalous, overall (SHAP)
   const drv = L.anomaly_drivers;

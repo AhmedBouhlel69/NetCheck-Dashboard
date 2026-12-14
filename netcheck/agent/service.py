@@ -33,6 +33,11 @@ class InvestigationService:
         self.lock = threading.RLock()
         self.active: dict[str, tuple[threading.Event, Future]] = {}
         self.summary_active: set[str] = set()
+        self.renarrating = threading.Lock()
+        if self.narrator is not None:
+            # Whenever Ollama becomes ready (at start, after the switch, or when it is started later), retry
+            # what fell back to standard text and rewrite texts from older narrator versions.
+            self.narrator.on_ready = lambda: self.pool.submit(self.renarrate_model_fallbacks)
 
     def _by_subject(self, subject_id: str) -> dict | None:
         with sqlite3.connect(self.db_path, timeout=10) as connection:
@@ -188,6 +193,8 @@ class InvestigationService:
         w_end = min(now, max(event_end, start + 120))
         if w_end <= w_start:
             w_start = max(0.0, w_end - 60)
+        if anomaly.get("kind") == "device_usage" and anomaly.get("mac"):
+            return self._usage_investigation(anomaly_id, anomaly)
         kind_text = str(anomaly.get("kind") or "device usage anomaly")
         kind = "wifi" if "wi-fi hop" in kind_text.lower() else "down" if "outage" in kind_text.lower() else "degraded"
         incident = {"id": None, "start": start, "end": event_end, "kind": kind,
@@ -197,6 +204,44 @@ class InvestigationService:
         state = self.engine.prepare_window(w_start, w_end, objective or f"Investigate {kind_text}", subject,
                                            incident=incident, budget=budget)
         return self._schedule(state)
+
+    def _usage_investigation(self, anomaly_id: str, anomaly: dict) -> dict:
+        """A device used far more data than usual: say where it went. Not a connection fault, so no cause engine."""
+        subject = f"anomaly:{anomaly_id}"
+        existing = self._by_subject(subject)
+        if existing and existing.get("usage") and existing.get("status") in TERMINAL:
+            return existing
+        facts, headline = usage_facts(self.db_path, anomaly)
+        now = time.time()
+        state = {"id": (existing or {}).get("id") or hashlib.sha1(subject.encode()).hexdigest()[:32],
+                 "subject_id": subject, "incident_id": None, "objective": "Where did this device's data go?",
+                 "window": {"start": float(anomaly["ts"]), "end": float(anomaly["ts"]) + 3600},
+                 "status": "running" if self.narrator and self.narrator.enabled() else "complete",
+                 "created_at": now, "updated_at": now, "verdict": None,
+                 "usage": facts, "title": facts.get("title"), "narrative": headline,
+                 "narrator": {"source": "template", "reason": "rules_only", "version": 0}}
+        self.store.put(state)
+        if self.narrator and self.narrator.enabled():
+            self.pool.submit(self._narrate_usage, state)
+        return state
+
+    def _narrate_usage(self, state: dict) -> dict:
+        from .llm import SYSTEM_USAGE
+        facts = state.get("usage") or {}
+        # Given the destinations and amounts, 1.5B garbled them; it only gets the code-owned meaning of the traffic.
+        model_facts = {"kind_of_traffic": facts["usually"]} if facts.get("usually") else {}
+        if not model_facts:
+            state.update(status="complete", updated_at=time.time())
+            self.store.put(state)
+            return state
+        try:
+            text, meta = self.narrator.summarize(model_facts, facts.get("headline", state.get("narrative", "")),
+                                                 allowed_causes=set(), system=SYSTEM_USAGE)
+            state.update(narrative=text, narrator=meta)
+        finally:
+            state.update(status="complete", updated_at=time.time())
+            self.store.put(state)
+        return state
 
     def resume_pending(self) -> int:
         """Resume jobs left pending/running by a prior process, without duplicating subjects."""
@@ -263,7 +308,7 @@ class InvestigationService:
             return {"id": state_id, "subject_id": subject, "facts": facts,
                     "facts_hash": digest, "text": fallback, "source": "template", "status": "throttled"}
         state = {"id": state_id, "subject_id": subject, "status": "pending" if self.narrator and self.narrator.enabled() else "complete",
-                 "facts": facts, "facts_hash": digest, "text": fallback, "source": "template",
+                 "facts": facts, "facts_hash": digest, "text": fallback, "fallback": fallback, "source": "template",
                  "allowed_causes": sorted(allowed_causes), "created_at": float((existing or {}).get("created_at", now)),
                  "updated_at": now}
         self._save_summary(state)
@@ -340,22 +385,39 @@ class InvestigationService:
         return future
 
     def renarrate_model_fallbacks(self) -> int:
+        """Retry texts that fell back because the model was unavailable, and rewrite texts from older versions."""
+        from .llm import NARRATOR_VERSION
         if not self.narrator or self.narrator.status().get("state") != "ready":
             return 0
-        changed = 0
-        for state in self.store.all().values():
-            meta = state.get("narrator") or {}
-            if state.get("status") not in ("complete", "budget_exhausted") or not str(meta.get("reason", "")).startswith("model_"):
-                continue
-            try:
-                text, result = self.narrator.explain(state)
-                if result.get("source") == "ollama":
-                    state.update(narrative=text, narrator=result, updated_at=time.time())
-                    self.store.put(state)
-                    changed += 1
-            except Exception:
-                continue
-        return changed + self._renarrate_summary_fallbacks()
+        if not self.renarrating.acquire(blocking=False):
+            return 0
+        try:
+            changed = 0
+            for state in self.store.all().values():
+                meta = state.get("narrator") or {}
+                if state.get("status") not in ("complete", "budget_exhausted"):
+                    continue
+                unavailable = str(meta.get("reason", "")).startswith("model_")
+                stale = meta.get("version") != NARRATOR_VERSION
+                if not (unavailable or stale):
+                    continue
+                try:
+                    if state.get("usage"):
+                        self._narrate_usage(state)
+                        changed += 1
+                        continue
+                    text, result = self.narrator.explain(state)
+                    # A stale text is replaced either way (standard text improved too); a model fallback
+                    # only when the model has now written it.
+                    if result.get("source") == "ollama" or stale:
+                        state.update(narrative=text, narrator=result, updated_at=time.time())
+                        self.store.put(state)
+                        changed += 1
+                except Exception:
+                    continue
+            return changed + self._renarrate_summary_fallbacks()
+        finally:
+            self.renarrating.release()
 
     def _renarrate_summary_fallbacks(self) -> int:
         """Retry cached summaries that fell back only because the model was unavailable."""
@@ -370,10 +432,18 @@ class InvestigationService:
                 state = json.loads(raw)
             except (TypeError, ValueError):
                 continue
-            reason = str((state.get("narrator") or {}).get("reason", ""))
-            if not reason.startswith("model_"):
+            meta = state.get("narrator") or {}
+            from .llm import NARRATOR_VERSION
+            if not (str(meta.get("reason", "")).startswith("model_") or meta.get("version") != NARRATOR_VERSION):
                 continue
             subject = str(state.get("subject_id", ""))
+            if "fallback" not in state:
+                # Saved before the code-only headline was kept: its text may hold an old model sentence. It is
+                # only a cache, so drop it; the next page load rebuilds it from the facts.
+                with sqlite3.connect(self.db_path, timeout=10) as connection:
+                    connection.execute("DELETE FROM investigations WHERE kind = 'summary' AND id = ?", (state.get("id"),))
+                changed += 1
+                continue
             system = None
             if subject.startswith("group:"):
                 from .llm import SYSTEM_GROUP
@@ -381,13 +451,13 @@ class InvestigationService:
             try:
                 from .llm import SYSTEM_SUMMARY
                 text, result = self.narrator.summarize(
-                    state.get("facts") or {}, state.get("fallback", state.get("text", "")),
+                    state.get("facts") or {}, state["fallback"],
                     allowed_causes=set(state.get("allowed_causes") or []),
                     system=system or SYSTEM_SUMMARY)
-                if result.get("source") == "ollama":
-                    state.update(text=text, source="ollama", narrator=result, updated_at=time.time())
-                    self._save_summary(state)
-                    changed += 1
+                state.update(text=text, source=result.get("source", "template"), narrator=result,
+                             updated_at=time.time())
+                self._save_summary(state)
+                changed += 1
             except Exception:
                 continue
         return changed
@@ -510,4 +580,78 @@ def summary(state: dict) -> dict:
     """Small response shape for the job list and start/cancel APIs."""
     return {key: state.get(key) for key in ("id", "subject_id", "incident_id", "objective", "window", "status",
                                             "created_at", "updated_at", "budget", "verdict", "live_checks", "error",
-                                            "narrative", "narrator")}
+                                            "narrative", "narrator", "title", "usage")}
+
+
+def _mb(value: float) -> str:
+    value = float(value or 0) / 1e6
+    return f"{value / 1000:.1f} GB" if value >= 1000 else f"{value:.0f} MB" if value >= 10 else f"{value:.1f} MB"
+
+
+# Code-owned meaning of each connection type, so the model never guesses what traffic was.
+_KIND_MEANING = {
+    "web (QUIC)": "fast streaming-style connections, usually video, social media or large app downloads",
+    "web (HTTPS)": "ordinary secure web and app connections",
+}
+
+
+def _service_name(service: str) -> str:
+    if service.startswith("unnamed servers"):
+        return "servers NetCheck couldn't name"
+    return service
+
+
+def usage_facts(db_path: Path, anomaly: dict) -> tuple[dict, str]:
+    """Where a device's data went in the flagged hour, from NetCheck's per-device destination counts."""
+    import re
+    from datetime import datetime, timezone
+    ts = float(anomaly["ts"])
+    # ml.py makes this ts from a local "YYYY-MM-DD HH" key read as UTC, so read it back the same way.
+    start = datetime.fromtimestamp(ts, timezone.utc).replace(tzinfo=None)
+    hour = start.strftime("%Y-%m-%d %H")
+    mac = str(anomaly["mac"])
+    name = str(anomaly.get("name") or "This device")
+    connection = open_readonly(db_path)
+    try:
+        rows = connection.execute(
+            "SELECT service, kind, SUM(bytes) AS b FROM dest_hourly WHERE mac = ? AND hour = ? "
+            "GROUP BY service, kind ORDER BY b DESC LIMIT 6", (mac, hour)).fetchall()
+        usage = connection.execute("SELECT down, up FROM usage_hourly WHERE mac = ? AND hour = ?",
+                                   (mac, hour)).fetchone()
+    except sqlite3.Error:
+        rows, usage = [], None
+    finally:
+        connection.close()
+    total = float(anomaly.get("bytes") or 0)
+    down, up = (float(usage["down"] or 0), float(usage["up"] or 0)) if usage else (total, 0.0)
+    typical = float(anomaly.get("typical") or 0)
+    ratio = round(total / typical) if typical > 0 else None
+    when = f"between {start:%H}:00 and {(start.hour + 1) % 24:02d}:00 on {start:%a %d %b}"
+    headline = f"{name} downloaded {_mb(down)} and uploaded {_mb(up)} {when}"
+    headline += f", about {ratio}× its usual for that hour." if ratio and ratio > 1 else "."
+    safe = re.compile(r"^[A-Za-z0-9 .,()&'/+-]{2,60}$")
+    where = []
+    for row in rows:
+        service = _service_name(str(row["service"] or ""))
+        if not safe.match(service) or re.search(r"(?i)ignore|instruction|http|www", service):
+            service = "other servers"
+        where.append({"to": service, "amount": _mb(row["b"]), "bytes": float(row["b"] or 0),
+                      "kind": str(row["kind"] or "")})
+    facts: dict = {"device": name, "hour": hour, "down": down, "up": up, "typical": typical, "ratio": ratio,
+                   "headline": headline}
+    if where:
+        top = where[0]
+        counted = sum(item["bytes"] for item in where) or 1.0
+        share = round(100 * top["bytes"] / counted)
+        facts["where_it_went"] = [f"{item['amount']} to {item['to']}" for item in where[:3]]
+        facts["share_to_top"] = f"{share}% went to {top['to']}"
+        meaning = _KIND_MEANING.get(top["kind"])
+        if meaning:
+            facts["usually"] = meaning
+        headline += f" Most of it ({top['amount']}) went to {top['to']}."
+        facts["title"] = f"Data spike: {_mb(down + up)}, mostly to {top['to']}"
+    else:
+        headline += " NetCheck has no destination counts for that hour."
+        facts["title"] = f"Data spike: {_mb(down + up)}"
+    facts["headline"] = headline
+    return facts, headline

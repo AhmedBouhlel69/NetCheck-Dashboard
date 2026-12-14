@@ -53,6 +53,7 @@ function stabilityPanel(R) {
 
 function render() {
   if (!R) return;
+  $("#audCard").ncReport = R;
   const K = Object.fromEntries(R.kpis.map(k => [k.key, k]));
   const [slaC, slaL] = slaTxt(R.sla_met);
   $("#audMeta").textContent = `${R.label}${R.complete ? "" : " · in progress"}${R.frozen ? " · saved " + when(R.generated) : ""}`;
@@ -166,6 +167,7 @@ function renderWeeks() {
 function renderTrend() {
   const el = $("#audTrend"); if (!el) return;
   const ws = W.weeks.filter(w => w.score != null).slice().reverse();
+  el.ncRows = ws;
   $("#audTrendMeta").textContent = ws.length ? `${ws.length} week${ws.length === 1 ? "" : "s"}` : "";
   if (!ws.length) { el.innerHTML = `<p class="sub">Scores appear once a week has enough data.</p>`; return; }
   const col = g => g === "A" || g === "B" ? "var(--good)" : g === "C" || g === "D" ? "var(--warning)" : "var(--critical)";

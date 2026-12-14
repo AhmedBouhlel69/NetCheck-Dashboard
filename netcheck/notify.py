@@ -23,14 +23,16 @@ CATEGORIES = {  # id: (label, on by default)
     "device_watch": ("A device you watch comes online or goes offline", True),
     "behavior": ("A device does something suspicious (risky ports, scanning)", True),
     "audit": ("The weekly router audit is ready", True),
+    "phone_pin": ("Someone keeps entering wrong phone-view PINs", True),
 }
 # when each kind of alert fires (shown next to its toggle); keep in sync with history.py and server.py
 RULES = {
     "outage": "When “Internet down” or “Wi-Fi link lost” lasts 60 s, and again when it's over. Internet down means "
-              "1.1.1.1, 8.8.8.8 and an HTTPS check all failed while the router answered.",
+              "1.1.1.1, 8.8.8.8 and an HTTPS check all failed while the router answered. Only on your home network.",
     "quota": "When the data NetCheck measured since your billing day passes 80%, 95% and 100% of the plan set on Insights. "
              "Checked every 5 minutes.",
-    "new_device": "The first time a device's MAC address shows up in a scan (never on NetCheck's very first scan).",
+    "new_device": "The first time a device's MAC address shows up in a scan (never on NetCheck's very first scan). "
+                  "Only on your home network: devices on other networks this PC joins are ignored.",
     "usage_spike": "When a device's hour is more than 4 usual spreads above its typical use for that hour, over 50 MB "
                    "and over 3× typical. Checked every 5 minutes, for hours in the last 2 hours.",
     "degraded": "When a “Bad connection” (3 samples in a row with 50%+ loss or 400+ ms) lasts 5 minutes, and when it recovers.",
@@ -41,11 +43,14 @@ RULES = {
                 "device and reason.",
     "audit": "Once a week, early on Monday: last week's audit (score, grade and SLA verdict) has been generated and "
              "saved. Only if NetCheck watched part of that week.",
+    "phone_pin": "When phone view gets 10 or more wrong PINs within an hour, from any devices. At most once an hour. "
+                 "If it wasn't you, choose New PIN in Settings: the guesses so far are then worthless.",
 }
 DASHBOARD_URL = "http://127.0.0.1:8765/"
 # clicking a notification opens the page it's about
 PAGE = {"outage": "reliability", "degraded": "reliability", "quota": "insights", "new_device": "devices",
-        "usage_spike": "devices", "device_watch": "devices", "behavior": "devices", "audit": "audit"}
+        "usage_spike": "devices", "device_watch": "devices", "behavior": "devices", "audit": "audit",
+        "phone_pin": "settings"}
 
 _PS = r"""
 $ErrorActionPreference = 'Stop'

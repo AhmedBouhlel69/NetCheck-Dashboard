@@ -10,6 +10,7 @@ so nothing pretends to know more than it does):
   5. Usage anomalies       - robust z-score of each device's hourly usage against its own history.
   6. Device behavior       - KMeans clustering of devices by when and how much they use the network.
 """
+import hashlib
 import math
 import threading
 import time
@@ -23,6 +24,13 @@ from .history import History
 from .usage import UsageTracker
 
 MB = 1e6
+
+
+def _anomaly_id(kind: str, at: float, discriminator: str = "") -> str:
+    """Stable local id from the finding type and its start time (plus scope when needed)."""
+    start = int(round(float(at)))
+    suffix = hashlib.sha256(f"{kind}\x1f{start}\x1f{discriminator}".encode("utf-8", "replace")).hexdigest()[:12]
+    return f"{kind}:{start}:{suffix}"
 
 
 # model cards: what each model sees, how it's checked and where it falls short (shown in Insights > Models)
@@ -329,6 +337,7 @@ class Insights:
         for e in events:
             e["kind"] = ("Internet outage" if e["loss"] >= 100 else "Wi-Fi hop spike (PC ↔ router)" if e["gw"] > 50
                          else "Packet loss burst" if e["loss"] > 0 else "Mobile network latency spike")
+            e["id"] = _anomaly_id("latency", e["start"], e["kind"])
         recent = [e for e in events if e["start"] >= time.time() - 86400]
         for e in recent:
             e["severity"] = (1000 if e["loss"] >= 100 else 0) + e["loss"] * 5 + e["worst"] / 10 + e["n"] * 5
@@ -557,7 +566,9 @@ class Insights:
                     mad = (base - med).abs().median() * 1.4826 + 1e6  # +1 MB keeps quiet devices from triggering on noise
                     z = (v - med) / mad
                     if z > 4 and v > 50 * MB and v > 3 * med:
-                        anoms.append({"t": t.strftime("%a %H:00"), "ts": t.timestamp(), "mac": mac, "name": nm(mac), "bytes": float(v),
+                        ts = t.timestamp()
+                        anoms.append({"id": _anomaly_id("device_usage", ts, mac), "kind": "device_usage", "t": t.strftime("%a %H:00"),
+                                      "ts": ts, "mac": mac, "name": nm(mac), "bytes": float(v),
                                       "typical": float(med), "z": round(float(z), 1), "spread": float(mad), "n_base": int(len(base)),
                                       "baseline": "same hour on other days" if len(same) >= 3 else "all hours",
                                       "night": t.hour < 6})

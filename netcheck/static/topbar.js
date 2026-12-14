@@ -15,14 +15,23 @@ function paint(level, text, metrics, tip) {
   el.setAttribute("aria-label", `${text}${metrics ? ", " + metrics : ""}`);
   if (html !== shown) { shown = html; el.innerHTML = html; }
 }
+// the figure beside the verdict: ping and loss while all is well; otherwise the one number behind the warning
+// (loss, then jitter, then ping), so the pill stays small without hiding why it isn't green
+function figure(S) {
+  const ping = S.ping != null ? `${f0(S.ping)} ms` : "", loss = S.loss != null ? `${f0(S.loss)}% loss` : "";
+  if (!S.level || S.level === "good") return [ping, loss].filter(Boolean).join(" · ");
+  if (S.loss > 0) return loss;
+  if (S.ping != null && S.jitter > 30) return `±${f0(S.jitter)} ms`;
+  return ping || loss;
+}
 function verdict() {
   const L = D.live, S = D.home?.status, ad = L?.adapter || {};
   const link = [ad.alias, ad.ip].filter(Boolean).join(" · ");
   const tip = `${link ? esc(link) + ", this PC's link. " : ""}Click for the connection check.`;
   if (down) return paint("critical", "NetCheck isn't answering", "", "If it was closed, start it again with NetCheck.bat.");
   if (rebooting) return paint("warning", "Router restarting", `${rebooting} left`, "Devices reconnect by themselves once it's back.");
-  if (L && !ad.ip) return paint("critical", "Offline", "this PC isn't on a network", tip);
-  if (S?.tag) return paint(S.level || "", S.tag, [S.ping != null ? `${f0(S.ping)} ms` : "", S.loss != null ? `${f0(S.loss)}% loss` : ""].filter(Boolean).join(" · "), tip);
+  if (L && !ad.ip) return paint("critical", "Offline", "not on a network", tip);
+  if (S?.tag) return paint(S.level || "", S.tag, figure(S), tip);
   paint("", "Checking…", "", tip);
 }
 NC.hdrDown = v => { if (down !== v) { down = v; verdict(); } };

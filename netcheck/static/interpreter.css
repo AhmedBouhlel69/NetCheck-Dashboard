@@ -1,0 +1,154 @@
+/* Assistant launcher: two pills pop out of the Assistant button, the Analyst above it and the Interpreter to its
+   left, each a small version of the fab's own pill shape in its half of the fab's gradient. analyst.js sets
+   --a-right/--a-bottom and --i-right/--i-top (all viewport px) to anchor them to wherever the fab currently sits. */
+#ipWindow {
+  color:var(--text);
+  background:radial-gradient(130% 160% at 100% 0%,color-mix(in srgb,var(--ai) 10%,transparent),transparent 55%),color-mix(in srgb,var(--surface) 88%,transparent);
+  -webkit-backdrop-filter:blur(18px) saturate(1.3); backdrop-filter:blur(18px) saturate(1.3);
+  border:1px solid var(--ai-line);
+  box-shadow:0 30px 70px -18px color-mix(in srgb,var(--ink) 50%,transparent),0 10px 24px -10px color-mix(in srgb,var(--ink) 30%,transparent),var(--ai-glow),inset 0 1px 0 color-mix(in srgb,var(--text-d) 6%,transparent);
+}
+#assistantChoices, #ipWindow { --ip-ink:color-mix(in srgb,var(--ai) 70%,var(--text)); }
+#assistantChoices[hidden], #ipWindow[hidden], #ipWindow [hidden] { display:none; }
+#ipWindow svg { width:17px; height:17px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+#assistantChoices { position:fixed; inset:0; z-index:32; pointer-events:none; }
+#ipWindow button { margin:0; font:inherit; background:none; border:0; padding:0; color:inherit; box-shadow:none; display:flex; align-items:center; gap:8px; cursor:pointer; min-height:32px; border-radius:9px; }
+.ac-pill { position:absolute; pointer-events:auto; display:flex; align-items:center; gap:9px; height:46px; margin:0;
+  padding:0 16px 0 5px; border:0; border-radius:999px; cursor:pointer; font:inherit; font-weight:600; font-size:13.5px;
+  color:#fff; white-space:nowrap; transform-origin:center; transition:transform .15s ease,box-shadow .15s ease; }
+.ac-pill svg { width:16px; height:16px; flex:none; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+.ac-analyst { right:var(--a-right); bottom:var(--a-bottom);
+  background:linear-gradient(115deg,var(--accent),color-mix(in srgb,var(--accent) 55%,var(--ai)));
+  box-shadow:0 10px 24px -8px color-mix(in srgb,var(--accent) 60%,transparent),0 3px 10px -2px #0007; }
+.ac-interpreter { right:var(--i-right); top:var(--i-top);
+  background:linear-gradient(115deg,color-mix(in srgb,var(--accent) 45%,var(--ai)),var(--ai));
+  box-shadow:0 10px 24px -8px color-mix(in srgb,var(--ai) 55%,transparent),0 3px 10px -2px #0007; }
+.ac-pill:hover,.ac-pill:focus-visible { transform:scale(1.045); }
+.ac-pill:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+.ac-pill i { flex:none; display:grid; place-items:center; width:36px; height:36px; border-radius:50%; background:#fff3; }
+.ac-pill kbd { color:#fffc; border:1px solid #fff5; padding:0 6px; border-radius:5px; font-size:11px; line-height:18px; }
+#ipWindow small { display:block; }
+#ipWindow small { color:var(--muted); line-height:1.4; font-weight:400; font-size:12px; }
+.ip-head i { flex:none; display:grid; place-items:center; width:34px; height:34px; border-radius:10px; color:#fff;
+  background:linear-gradient(135deg in oklab,var(--ai),color-mix(in oklab,var(--ai) 55%,var(--accent))); }
+#ipWindow .ip-head i svg { width:19px; height:19px; }
+.an-fab.an-fab { background:linear-gradient(115deg,#1764d8,#6940c5);color:#fff; }
+.an-fab[aria-expanded="true"] { box-shadow:var(--ai-glow); }
+.an-fab[aria-expanded="true"] svg { transform:rotate(18deg); }
+
+/* The dock changes actual chart widths. NC.onWidth redraws the SVG scales. */
+body { --ip-width:clamp(366px,27vw,430px); }
+body.ip-docked .shell { margin-right:var(--ip-width); }
+body.ip-expanded { overflow:hidden; }
+@media(max-width:1560px) {
+  .ip-docked .module > :is(.span-4,.span-5,.span-6,.span-7,.span-8,.sp4) { grid-column:1/-1; }
+  .ip-docked .rel-overview,.ip-docked .rel-ai-body,.ip-docked .ins-grid { grid-template-columns:minmax(0,1fr); }
+  .ip-docked #relDays { border:none; padding-left:0; }
+  .ip-docked .hm-today { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+#ipWindow { position:fixed; z-index:36; display:flex; flex-direction:column; font-size:14px; line-height:1.45; isolation:isolate; overflow:hidden; }
+#ipWindow[data-layout=dock] { top:var(--hdr-h,58px); right:0; bottom:0; width:var(--ip-width); border-width:0 0 0 1px; box-shadow:-6px 0 24px -18px var(--ai); }
+#ipWindow[data-layout=float] { border-radius:20px; }
+#ipWindow[data-layout=sheet] { left:0; bottom:0; right:0; max-height:78dvh; border-bottom:0; border-radius:22px 22px 0 0; }
+#ipWindow[data-layout=full] { inset:0; border:0; z-index:60; }
+#ipWindow[data-layout=full] .ip-head { padding-inline:max(18px,(100% - 1100px)/2); }
+#ipWindow[data-layout=full] .ip-body { padding-inline:max(18px,(100% - 1100px)/2); }
+#ipWindow[data-layout=full] .ip-pick { max-width:650px; margin:3vh auto; }
+#ipWindow[data-layout=full] .ip-foot { padding-inline:max(18px,(100% - 650px)/2); }
+@media(min-width:850px) {
+  #ipWindow[data-layout=full] .ip-results { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); gap:40px; }
+  #ipWindow[data-layout=full] .ip-answer p { font-size:22px; line-height:1.5; }
+  #ipWindow[data-layout=full] .ip-evidence h3 { margin-top:0; }
+}
+.ip-head { display:flex; gap:10px; align-items:center; padding:12px 10px 10px 14px;
+  border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent); }
+.ip-head strong { font-size:14px; letter-spacing:-.3px; outline:none; }
+.ip-head small { white-space:nowrap; font-size:12px; }
+.ip-tools { display:flex; gap:2px; margin-left:auto; }
+#ipWindow :is(.ip-tools button,[data-ip=refresh]) { justify-content:center; width:32px; height:32px; min-block-size:32px; border-radius:8px; color:var(--text-2); transition:background .15s,color .15s; }
+#ipWindow button:is(:hover,:focus-visible) { background:color-mix(in srgb,var(--text) 8%,transparent); color:var(--text); }
+#ipWindow .ip-tools button[aria-pressed=true] { color:var(--ip-ink); background:color-mix(in srgb,var(--ai) 13%,var(--surface)); }
+#ipWindow button:disabled { opacity:.55; cursor:default; }
+#ipWindow[data-layout=float] .ip-head { cursor:move; touch-action:none; user-select:none; }
+#ipWindow[data-layout=float] .ip-resize { position:absolute; bottom:2px; right:2px; width:22px; height:22px; touch-action:none; cursor:nwse-resize; background:repeating-linear-gradient(135deg,transparent 0 3px,var(--muted) 3px 4px); clip-path:polygon(100% 0,100% 100%,0 100%); opacity:.6; }
+.ip-body { flex:1 1 auto; overflow:auto; min-height:0; padding:18px; overscroll-behavior:contain; }
+.ip-body h3 { display:block; line-height:1.35; color:var(--text); font-size:17px; font-weight:650; margin:23px 0 6px; letter-spacing:-.3px; text-transform:none; }
+.ip-body h3 span { color:var(--muted); font-weight:400; }
+.ip-body p { margin:5px 0 0; color:var(--text-2); font-size:14px; line-height:1.55; }
+.ip-scope { background:color-mix(in srgb,var(--surface-2) 80%,transparent); border-radius:999px; padding:4px; display:flex; }
+#ipWindow .ip-scope button { justify-content:center; flex:1; font-weight:550; color:var(--muted); font-size:13px; border-radius:999px; transition:background .15s,color .15s,box-shadow .15s; }
+#ipWindow .ip-scope [aria-pressed=true] { color:var(--ip-ink); background:var(--surface); box-shadow:0 1px 5px #0002; }
+.ip-row { display:flex; align-items:center; gap:6px; min-height:34px; margin:15px 0 5px; font-size:13px; color:var(--text-2); }
+#ipWindow .ip-row button,#ipWindow [data-ip=retry] { padding-inline:6px; color:var(--ip-ink); font-size:13px; font-weight:600; }
+#ipWindow [data-ip=clear],.ip-snap small { margin-left:auto; }
+#ipWindow .ip-options button { text-align:left; width:100%; min-height:54px; padding:12px 14px; gap:12px; border-radius:16px; margin-bottom:9px; font-weight:550;
+  background:color-mix(in srgb,var(--surface-2) 70%,transparent); border:1px solid color-mix(in srgb,var(--line) 60%,transparent);
+  transition:background .15s,border-color .15s,transform .15s; }
+#ipWindow .ip-options button:not(:disabled):hover { border-color:var(--ai-line); transform:translateY(-1px); }
+#ipWindow .ip-options button[aria-pressed=true] { background:var(--ai-tint); border-color:var(--ai-line); }
+.ip-options small { margin-left:auto; }
+.ip-options i,.ip-card i { display:grid; place-items:center; border-radius:50%; width:22px; height:22px; border:1.5px solid color-mix(in srgb,var(--muted) 65%,transparent);
+  font-size:12px; font-weight:600; font-style:normal; flex:none; color:#fff; transition:background .15s,border-color .15s; }
+.ip-options [aria-pressed=true] i,.ip-card i { background:linear-gradient(135deg in oklab,var(--ai),color-mix(in oklab,var(--ai) 60%,black)); border-color:transparent; }
+.ip-blank { margin:28px auto; text-align:center; }
+.ip-blank a,#ipWindow .ip-blank button { display:block; margin:12px auto; color:var(--ip-ink); }
+.ip-foot { border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent); padding:16px 18px max(16px,env(safe-area-inset-bottom)); }
+.ip-foot small { text-align:center; margin-top:9px; }
+#ipWindow .ip-go { justify-content:center; color:#fff; width:100%; font-weight:600; min-height:46px; border-radius:999px;
+  background:linear-gradient(115deg in oklab,var(--ai),color-mix(in oklab,var(--ai) 60%,var(--accent)));
+  box-shadow:0 10px 24px -8px color-mix(in srgb,var(--ai) 55%,transparent),0 3px 10px -2px #0007;
+  transition:transform .15s ease,filter .15s ease; }
+#ipWindow .ip-go:is(:hover,:focus-visible):not(:disabled) { color:#fff; transform:translateY(-1px); filter:brightness(1.06); }
+#ipWindow .ip-go:active:not(:disabled) { transform:scale(.97); }
+#ipWindow form { display:flex; align-items:center; gap:6px; padding:4px 4px 4px 15px; border-radius:999px; border:1px solid var(--ai-line); }
+#ipWindow form:focus-within { outline:2px solid var(--ai); outline-offset:2px; }
+#ipWindow form input { min-width:0; width:100%; font:inherit; border:none; outline:none; background:none; color:var(--text); padding:7px 0; }
+#ipWindow form button { width:36px; height:36px; flex:none; min-height:36px; justify-content:center; border-radius:50%; color:#fff;
+  background:linear-gradient(135deg in oklab,var(--ai),color-mix(in oklab,var(--ai) 60%,var(--accent)));
+  transition:transform .15s ease,filter .15s ease; }
+#ipWindow form button:is(:hover,:focus-visible):not(:disabled) { color:#fff; transform:scale(1.08); filter:brightness(1.06); }
+#ipWindow form button:active:not(:disabled) { transform:scale(.94); }
+.ip-snap { margin:-5px 0 12px -5px; }
+.ip-answer { padding:17px; border-radius:16px; background:linear-gradient(135deg,var(--ai-tint),var(--surface)); border:1px solid var(--ai-line); overflow-wrap:anywhere;
+  box-shadow:0 10px 30px -16px color-mix(in srgb,var(--ai) 40%,transparent); }
+.ip-answer b { display:flex; gap:7px; align-items:center; color:var(--ip-ink); font-size:13px; }
+.ip-answer p { font-size:16px; font-weight:500; margin-top:9px; color:var(--text); }
+.ip-answer small { margin-top:10px; }
+.ip-q { border-bottom:1px solid var(--ai-line); padding-bottom:12px; margin-bottom:12px; }
+.ip-next,.ip-compare { margin-top:16px; }
+.ip-compare { border-left:2px solid var(--ai); padding-left:12px; }
+.ip-next b,.ip-compare b { font-size:13px; }
+.ip-card { border-radius:16px; border:1px solid color-mix(in srgb,var(--line) 60%,transparent);
+  background:color-mix(in srgb,var(--surface-2) 55%,transparent); padding:10px 14px; margin:10px 0; transition:border-color .15s; }
+#ipWindow .ip-card button { text-align:left; width:100%; font-weight:650; }
+.ip-card button svg { margin-left:auto; color:var(--ip-ink); }
+#ipWindow .ip-spark { color:var(--ip-ink); stroke-width:1.4; width:100%; margin:6px 0; height:44px; }
+.ip-measure { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 8px; padding:9px 0; color:var(--text-2); border-bottom:1px solid var(--line); overflow-wrap:anywhere; font-size:13px; }
+.ip-measure b { font-size:14px; color:var(--text); font-variant-numeric:tabular-nums; }
+.ip-measure small { grid-column:1/-1; }
+.ip-card.ip-focus { border-color:var(--ai-line); }
+.ip-measure.ip-emphasis { padding-inline:9px; margin-inline:-9px; background:var(--ai-tint); border-radius:9px; }
+.ip-target:not(.card) { border-radius:8px; }
+.ip-card summary { cursor:pointer; padding:10px 0 3px; color:var(--ip-ink); font-size:13px; }
+.ip-card details p { padding-bottom:5px; }
+.ip-target { cursor:pointer; position:relative; outline:1px dashed var(--ai-line); outline-offset:4px; scroll-margin-top:calc(var(--hdr-h,60px) + 30px); }
+.ip-target:is(.ip-picked,:hover) { outline:2px solid var(--ai); }
+.ip-target:before { content:attr(data-pin); display:grid; place-items:center; position:absolute; top:-12px; left:-11px; width:21px; height:21px; z-index:2;
+  color:var(--text); background:var(--ai-tint); border-radius:8px; border:1px solid var(--ai-line); font:600 13px/1 system-ui; }
+.ip-picked:before { color:#fff; background:linear-gradient(135deg in oklab,var(--ai),color-mix(in oklab,var(--ai) 60%,black)); }
+.ip-spot { outline:2px solid var(--ai); outline-offset:2px; }
+.ip-peak:after { content:""; position:absolute; left:var(--ip-peak); top:8px; bottom:25px; pointer-events:none; border-left:2px dashed var(--ai); }
+#ipWindow .ip-resume { display:none; }
+#ipWindow.ip-peek { inset:auto 16px 80px auto !important; width:auto !important; height:auto !important; border-radius:24px; }
+#ipWindow.ip-peek > :not(.ip-resume) { display:none; }
+#ipWindow.ip-peek .ip-resume { display:flex; padding:12px 16px; color:var(--ip-ink); font-weight:600; }
+@media(prefers-reduced-motion:no-preference) {
+  #ipWindow:not([hidden]),.ip-card { animation:ip-open .19s ease-out; }
+  #assistantChoices:not([hidden]) [data-action=analyst] { animation:ac-up .32s cubic-bezier(.3,1.35,.5,1) both; }
+  #assistantChoices:not([hidden]) [data-action=interpreter] { animation:ac-left .32s cubic-bezier(.3,1.35,.5,1) .05s both; }
+  .ip-reading { animation:ip-read 1s infinite alternate; }
+}
+@keyframes ac-up { from { transform:translateY(37px) scale(.3); opacity:0; } }
+@keyframes ac-left { from { transform:translateX(37px) scale(.3); opacity:0; } }
+@keyframes ip-open { from { transform:translateY(7px); opacity:.2; } }
+@keyframes ip-read { to { opacity:.45; } }

@@ -38,22 +38,25 @@ syncThemeUI();
 function render() {
   if (!A) return;
   NC.publish("app", A);
-  const T = A.task || {}, L = A.lan || {};
-  $("#appMeta").textContent = A.mode === "background" ? "running in the background" : "running in a console window";
+  const T = A.task || {}, L = A.lan || {}, win = (A.platform || "windows") === "windows";
+  $("#appMeta").textContent = A.mode === "background" ? "Running in the background" : "Running in a console window";
+  const since = A.started ? new Date(A.started * 1000) : null;
+  const sinceText = !since ? "" : since.toDateString() === new Date().toDateString()
+    ? `since ${since.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})} today`
+    : `since ${since.toLocaleDateString([], {weekday: "short", day: "numeric", month: "short"})}, ${since.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}`;
+  $("#appSince").textContent = [sinceText && sinceText[0].toUpperCase() + sinceText.slice(1), win ? "Windows" : A.platform, A.pid && `process ${A.pid}`].filter(Boolean).join(" · ");
   // ---- start at logon: Windows scheduled task, or a systemd user service on Linux ----
-  const win = (A.platform || "windows") === "windows";
-  $("#appStart").innerHTML = `<p style="margin:0 0 10px">${T.installed
-      ? `<span class="dot good" style="display:inline-block;margin-right:7px"></span><b>Enabled</b> · starts hidden 30 s after you log in${T.ours === false ? " (the task points to another copy)" : ""}.`
-      : "NetCheck only runs while you keep it open, so history has gaps and alerts can't reach you."}</p>
-    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-      <button type="button" id="btnStart" class="${T.installed ? "" : "primary"}">${T.installed ? "Disable logon startup" : win ? "Enable at Windows logon" : "Start at login"}</button>
-      <span class="sub">${esc(msg.start)}</span></div>
-    <p class="sub" style="margin:8px 0 0">${win ? `Creates a Windows scheduled task named “NetCheck” that runs as you, without admin rights.
-      In the background there's no window: open this page from <code>NetCheck.bat</code> (it detects the running copy) and use “Quit NetCheck” to stop it.`
-      : `Creates a systemd user service (<code>netcheck.service</code>) that runs as you, without root.
-      Open this page with <code>./netcheck.sh</code> (it detects the running copy) and use “Quit NetCheck” or <code>./netcheck.sh stop</code> to stop it.`}
-      ${A.log ? `Log: <code>${esc(A.log)}</code>.` : ""}</p>`;
-  $("#btnStart").onclick = async e => {
+  $("#appStart").innerHTML = `<div class="set-row"><div class="set-t">
+      <label class="set-name" for="swStart">${win ? "Start with Windows" : "Start at login"}</label>
+      <p>${T.installed ? `Starts hidden 30 s after you log in, so NetCheck keeps watching with this page closed.${T.ours === false ? " The task points to another copy of NetCheck." : ""}`
+        : "Off. NetCheck only runs while you keep it open, so history has gaps and alerts can't reach you."}</p>
+      <p class="set-msg is-err" aria-live="polite">${esc(msg.start)}</p>
+      <details class="set-more"><summary>How it works</summary><p>${win ? `A Windows scheduled task named “NetCheck” runs it as you, without admin rights. There's no window:
+        open this page from <code>NetCheck.bat</code> (it finds the running copy) and use Quit to stop it.`
+        : `A systemd user service (<code>netcheck.service</code>) runs it as you, without root. Open this page with <code>./netcheck.sh</code>
+        (it finds the running copy) and use Quit or <code>./netcheck.sh stop</code> to stop it.`}${A.log ? ` Log: <code>${esc(A.log)}</code>.` : ""}</p></details>
+    </div><div class="set-ctl"><input type="checkbox" class="sw" role="switch" id="swStart" ${T.installed ? "checked" : ""}></div></div>`;
+  $("#swStart").onchange = async e => {
     busy(e.target, true);
     try {
       A = await api("/api/app/autostart", {method: "POST", body: JSON.stringify({on: !T.installed})});
@@ -64,51 +67,61 @@ function render() {
       NC.toast("Couldn't update startup task: " + err.message, {tone: "error"});
     }
     render();
+    $("#swStart")?.focus();
   };
   // ---- phone view ----
-  if (!L.enabled) {
-    $("#appLan").innerHTML = `<p style="margin:0 0 10px">See NetCheck on your phone over the home Wi-Fi, including Placement mode while you move the router.</p>
-      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" id="btnLan" class="primary">Turn on phone view</button><span class="sub">${esc(msg.lan)}</span></div>
-      <p class="sub" style="margin:8px 0 0">${(A.platform || "windows") === "windows" ? `Windows asks for admin permission to let devices on your Wi-Fi reach port ${L.port}.`
-        : `NetCheck opens port ${L.port} for devices on your Wi-Fi (if you use a firewall such as ufw, allow that port from your local network).`} Phones need a 6-digit PIN and can only look and run the
-        connection check; changes stay on this PC. It closes by itself whenever this PC is on another network.
-        ${L.network_category === "Public" ? "Your Wi-Fi is set as a <b>Public</b> network in Windows; that's fine, the rule only allows devices on the same subnet." : ""}</p>`;
-    $("#btnLan").onclick = async e => {
-      busy(e.target, true); msg.lan = (A.platform || "windows") === "windows" ? "Approve the Windows admin prompt…" : "Turning on…"; $("#appLan .sub").textContent = msg.lan;
-      try { A = await api("/api/lan/enable", {method: "POST"}); msg.lan = ""; NC.toast("Phone view enabled"); }
-      catch (err) { msg.lan = err.message; NC.toast("Couldn't enable phone view: " + err.message, {tone: "error"}); }
+  const lanRow = (on, text) => `<div class="set-row"><div class="set-t">
+      <label class="set-name" for="swLan">Phone view</label><p>${text}</p>
+      <p class="set-msg${/couldn|fail|error/i.test(msg.lan) ? " is-err" : ""}" aria-live="polite">${esc(msg.lan)}</p>
+      ${on ? "" : `<details class="set-more"><summary>How it works</summary><p>${win ? `Windows asks for admin permission once, to let devices on your Wi-Fi reach port ${L.port}.`
+        : `NetCheck opens port ${L.port} for devices on your Wi-Fi (with a firewall such as ufw, allow that port from your local network).`}
+        Phones need a 6-digit PIN and can only look and run the connection check; changes stay on this PC. It closes by itself whenever this PC is on another network.
+        ${L.network_category === "Public" ? "Your Wi-Fi is set as a Public network in Windows. That's fine: the rule only allows devices on the same subnet." : ""}</p></details>`}
+      ${on && !L.firewall ? `<p class="note warn">The Windows firewall rule is missing, so phones can't connect. Turn phone view off and on again.</p>` : ""}
+    </div><div class="set-ctl"><input type="checkbox" class="sw" role="switch" id="swLan" ${on ? "checked" : ""}></div></div>`;
+  const wire = () => {
+    $("#swLan").onchange = async e => {
+      const turnOn = e.target.checked;
+      busy(e.target, true);
+      msg.lan = win ? `Approve the Windows admin prompt${turnOn ? "" : " to remove the firewall rule"}…` : turnOn ? "Turning on…" : "Turning off…";
+      $("#appLan .set-msg").textContent = msg.lan;
+      try {
+        A = await api(turnOn ? "/api/lan/enable" : "/api/lan/disable", {method: "POST"}); msg.lan = "";
+        if (!turnOn) pinVisible = false;
+        NC.toast(turnOn ? "Phone view enabled" : "Phone view turned off", {tone: turnOn ? undefined : "info"});
+      } catch (err) { msg.lan = `Couldn't turn it ${turnOn ? "on" : "off"}: ${err.message}`; NC.toast(msg.lan, {tone: "error"}); }
       render();
+      $("#swLan")?.focus();
     };
+  };
+  if (!L.enabled) {
+    $("#appLan").innerHTML = lanRow(false, "See NetCheck on your phone over the home Wi-Fi, including Placement mode while you move the router.");
+    wire();
     return;
   }
   const pinDisplay = L.pin ? (pinVisible ? esc(L.pin) : "••••••") : "–";
-  $("#appLan").innerHTML = `<p style="margin:0 0 10px"><span class="dot ${L.running ? "good" : "warning"}" style="display:inline-block;margin-right:7px"></span>${
-      L.running ? "On · open on a phone connected to your Wi-Fi:" : esc(L.paused || "Starting…")}</p>
-    <div class="stats" style="margin-bottom:10px" data-noterm>
-      <div class="stat"><span class="sub">Address</span>
-        <div class="copy-row"><span class="big" style="font-size:18px;user-select:all">${esc(L.url || "–")}</span>
-          ${L.url ? `<button type="button" class="btn-xs" id="btnCopyUrl">Copy</button>` : ""}</div></div>
-      <div class="stat"><span class="sub">PIN</span>
-        <div class="copy-row"><span class="big" style="font-size:18px;letter-spacing:.16em;${pinVisible ? "user-select:all" : ""}">${pinDisplay}</span>
+  const showDetails = L.url && L.running;
+  $("#appLan").innerHTML = lanRow(true, L.running ? "On. Open the address below on a phone connected to your Wi-Fi." : esc(L.paused || "Starting…"))
+    + (showDetails ? `<div class="set-row set-lan" data-noterm>
+      ${window.NCQR ? `<div class="set-qr">${NCQR.svg(L.url, {label: "QR code for " + L.url})}<p>Scan with the phone's camera, then enter the PIN. The code holds only the address.</p></div>` : ""}
+      <div class="set-fields">
+        <div class="set-field"><span>Address</span><div><b style="user-select:all">${esc(L.url)}</b><button type="button" class="btn-xs" id="btnCopyUrl">Copy</button></div></div>
+        <div class="set-field"><span>PIN</span><div><b class="pin" ${pinVisible ? 'style="user-select:all"' : ""}>${pinDisplay}</b>
           ${L.pin ? `<button type="button" class="btn-xs" id="btnPinVis" aria-pressed="${pinVisible}">${pinVisible ? "Hide" : "Show"}</button><button type="button" class="btn-xs" id="btnCopyPin">Copy</button>` : ""}</div></div>
-      <div class="stat"><span class="sub">Phones logged in</span><span class="big" style="font-size:18px">${L.phones}</span></div></div>
-    ${L.url && L.running && window.NCQR ? `<div class="lan-qr">${NCQR.svg(L.url, {label: "QR code for " + L.url})}
-      <p class="sub">Point the phone's camera at the code to open NetCheck, then enter the PIN. The code holds only the address, never the PIN.</p></div>` : ""}
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" id="btnPin">New PIN (logs out all phones)</button><button type="button" id="btnLanOff">Turn off</button>
-      <span class="sub">${esc(msg.lan)}</span></div>
-    ${L.firewall ? "" : `<p class="note warn">The Windows firewall rule is missing, so phones can't connect. Turn phone view off and on again.</p>`}`;
+        <div class="set-field"><span>Phones signed in</span><div><b>${L.phones}</b></div></div>
+        ${L.fingerprint ? `<details class="set-more"><summary>Make sure it's this PC</summary><p>The connection is encrypted with a certificate NetCheck made for itself, so the phone warns once that it doesn't know it.
+          Check that the certificate's SHA-256 fingerprint starts with <code>${esc(L.fingerprint.slice(0, 16).match(/.{4}/g).join(" "))}</code>, then continue.</p></details>` : ""}
+      </div></div>` : "")
+    + `<div class="set-row"><div class="set-t"><b class="set-name">New PIN</b><p>Signs out every phone. Use it if someone you don't know has the PIN.</p>
+        ${L.wrong_pins_hour ? `<p class="note warn">${L.wrong_pins_hour} wrong PIN${L.wrong_pins_hour === 1 ? "" : "s"} in the last hour. If that wasn't you, choose New PIN: guesses at the old one are then worthless.</p>` : ""}
+      </div><div class="set-ctl"><button type="button" id="btnPin">New PIN</button></div></div>`;
+  wire();
   if ($("#btnCopyUrl")) $("#btnCopyUrl").onclick = () => copyText(L.url, "phone view address");
   if ($("#btnCopyPin")) $("#btnCopyPin").onclick = () => copyText(L.pin, "PIN");
-  if ($("#btnPinVis")) $("#btnPinVis").onclick = () => { pinVisible = !pinVisible; render(); };
+  if ($("#btnPinVis")) $("#btnPinVis").onclick = () => { pinVisible = !pinVisible; render(); $("#btnPinVis")?.focus(); };
   $("#btnPin").onclick = async e => {
     busy(e.target, true);
-    try { A = await api("/api/lan/newpin", {method: "POST"}); msg.lan = ""; NC.toast("New PIN generated (existing phones logged out)"); }
-    catch (err) { msg.lan = err.message; NC.toast(err.message, {tone: "error"}); }
-    render();
-  };
-  $("#btnLanOff").onclick = async e => {
-    busy(e.target, true); msg.lan = (A.platform || "windows") === "windows" ? "Approve the Windows admin prompt to remove the firewall rule…" : "Turning off…"; $("#appLan .sub:last-child").textContent = msg.lan;
-    try { A = await api("/api/lan/disable", {method: "POST"}); msg.lan = ""; pinVisible = false; NC.toast("Phone view turned off", {tone: "info"}); }
+    try { A = await api("/api/lan/newpin", {method: "POST"}); msg.lan = ""; NC.toast("New PIN made. Phones that were signed in need the new one."); }
     catch (err) { msg.lan = err.message; NC.toast(err.message, {tone: "error"}); }
     render();
   };

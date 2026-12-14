@@ -12,7 +12,7 @@ const ALIAS = {
   traffic: "live now busiest apps", "traffic/where": "flow categories days", "traffic/breakdown": "tables services new apps", router: "health score radios wi-fi memory",
   "router/blocking": "ads adblock malware dns", "router/history": "memory load restarts 30 days", audit: "sla report weekly pdf grade", "audit/kpis": "targets kpi", "audit/weeks": "history trend",
   insights: "forecast data plan quota billing prediction", "insights/lag": "latency drivers shap", "insights/usage": "heatmap hours best time game call", "insights/models": "anomaly clusters ml",
-  help: "guide", "help/signs": "colours colors badges signs", "help/words": "glossary dictionary meaning abbreviations", settings: "start login phone qr restart quit", "settings/notifications": "alerts toast recovery",
+  help: "guide", "help/signs": "colours colors badges signs", "help/words": "glossary dictionary meaning abbreviations", settings: "start login phone qr restart quit general explanations model ollama", "settings/notifications": "alerts toast recovery",
   "settings/appearance": "theme dark light",
 };
 const esc2 = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));

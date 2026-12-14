@@ -80,6 +80,7 @@ function paintResult() {
   $("#stGauge").setAttribute("aria-label", `Speed test dial: download ${f1(d)} and upload ${f1(u)} megabits per second`);
   setNotch("stMedD", R_DOWN, md); setNotch("stMedU", R_UP, mu);
   if (!running) setCenter("Download", f1(d), "Mb/s");
+  root.ncTest = r;
   $("#stWhen").textContent = `${when(r.at)} · used ${fmtB(r.download.bytes + r.upload.bytes)}`;
   $("#stTiles").innerHTML =
     tile("Download", f1(d), "Mb/s", delta(d, md, "high"), "d") + tile("Upload", f1(u), "Mb/s", delta(u, mu, "high"), "u") +
@@ -193,6 +194,7 @@ async function loadTests() {
 function paintHistory() {
   const el = $("#stChart"); if (!el) return;
   const month = Date.now() / 1000 - 30 * 86400, T = tests.filter(t => t.at >= month).slice().reverse();
+  el.ncRows = T;
   $("#stHistMeta").textContent = T.length ? `${T.length} test${T.length === 1 ? "" : "s"}` : "";
   if (T.length < 1) { el.innerHTML = `<p class="sub" style="margin:8px 0">No tests in the last 30 days.</p>`; return; }
   const W = Math.max(el.clientWidth, 320), H = 230, pl = 44, pr = 12, pt_ = 12, pb = 26, iw = W - pl - pr, ih = H - pt_ - pb;
