@@ -22,7 +22,7 @@ TOKEN_DAYS = 30
 LOCAL_HOSTS = {"127.0.0.1", "::1"}
 # what a logged-in phone may do besides GET
 PHONE_POSTS = {"/api/test", "/api/lan/logout", "/api/analyst/ask"}
-PHONE_GET_BLOCKED = ("/api/router/raw", "/api/app", "/api/lan/status")
+PHONE_GET_BLOCKED = ("/api/router/raw", "/api/app", "/api/lan/status", "/api/agent/narrator")
 
 
 def _h(token: str) -> str:

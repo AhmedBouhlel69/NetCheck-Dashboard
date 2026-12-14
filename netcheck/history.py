@@ -10,9 +10,11 @@ import sqlite3
 import statistics
 import threading
 import time
+from pathlib import Path
 
 import requests
 
+from .agent.storage import ensure_tables as ensure_investigation_tables
 from .scanner import local_network, ping_cmd, ping_times, run
 from .usage import DB, open_db
 
@@ -30,6 +32,7 @@ class History:
     HEALTH_EXTRA = ("mem_total", "mem_avail", "swap_used", "uptime", "load5", "load15")
 
     def __init__(self, path=DB):
+        self.path = Path(path)
         self.db = open_db(path)
         self.lock = threading.Lock()
         with self.lock:
@@ -60,15 +63,19 @@ class History:
                 if col not in have:
                     self.db.execute(f"ALTER TABLE speedtests ADD COLUMN {col} REAL")
             # an incident still open when NetCheck stopped ends at the last sample taken before the stop
+            self.recovered_incident_ids = []
             for iid, start in self.db.execute("SELECT id, start FROM incidents WHERE end IS NULL").fetchall():
                 last = self.db.execute("SELECT MAX(ts) FROM quality WHERE ts >= ?", (start,)).fetchone()[0]
                 self.db.execute("UPDATE incidents SET end = ? WHERE id = ?", (last or start, iid))
+                self.recovered_incident_ids.append(int(iid))
+            ensure_investigation_tables(self.db)
             self.db.commit()
         self._wan_prev = None
         self._open: dict | None = None   # incident in progress
         self._bad_streak: list[float] = []
         self.last_rtt = None
         self.on_event = None             # callback(event, incident) for notifications: "notify" | "resolved"
+        self.on_incident_closed = None   # callback(incident) after every incident row is committed
 
     # ---- incidents ----
     def _track(self, now: float, status: str, rtt: float | None, loss: float):
@@ -113,6 +120,11 @@ class History:
         self._open = None
         if cur["notified"]:
             self._emit("resolved", cur)
+        if self.on_incident_closed:
+            try:
+                self.on_incident_closed(dict(cur, label=KIND_LABEL[cur["kind"]]))
+            except Exception as e:
+                print("incident investigation enqueue error:", e)
 
     def _emit(self, event: str, cur: dict):
         if self.on_event:
