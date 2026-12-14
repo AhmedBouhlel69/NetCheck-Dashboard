@@ -924,6 +924,118 @@ a.btnlink:hover { background: var(--surface-3); border-color: var(--line-2); }
 .recover-box h3 { color: var(--text); font-size: 13px; display: flex; align-items: center; gap: 7px; margin: 0 0 8px; }
 .inc-list { display: grid; gap: 8px; }
 .inc { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 14px; font-size: 13px; }
+/* Outages & alerts */
+.rel-svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.rel-overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px 28px; }
+#relCard { --uptime: var(--muted); background: radial-gradient(ellipse 42% 150% at 0% 100%, color-mix(in srgb, var(--uptime) 8%, transparent), transparent), var(--surface); }
+#relCard .rel-status { margin-left: 6px; font-weight: 400; font-size: 12px; }
+.rel-why { display: block; margin-top: 2px; font-size: 13px; color: var(--text-2); font-weight: 400; }
+#relTiles { display: grid; grid-template-columns: minmax(142px, 39%) minmax(0, 1fr); align-items: center; gap: clamp(14px, 2vw, 36px); }
+.rel-dial { width: 100%; max-width: 182px; justify-self: center; }
+.rel-dial svg { display: block; width: 100%; fill: none; overflow: visible; }
+.rel-dial svg g { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--uptime) 20%, transparent)); }
+.rel-dial text { font-family: inherit; font-weight: 500; font-size: 13px; text-anchor: middle; fill: var(--text-2); }
+.rel-dial .rel-pct { fill: var(--text); font-weight: 650; font-size: 27px; font-variant-numeric: tabular-nums; letter-spacing: -1px; }
+.rel-periods { display: grid; gap: 4px; }
+.rel-period { text-align: left; display: grid; grid-template-columns: 1fr auto; padding: 7px 12px; align-items: baseline; gap: 1px 8px;
+  background: transparent; border: 1px solid transparent; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; border-radius: 10px; }
+.rel-period b { font-size: 16px; font-weight: 600; color: var(--text); }
+.rel-period small { grid-column: 1 / -1; color: var(--muted); font-size: 12px; font-weight: 400; }
+.rel-period span::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--tone); margin: 0 7px 1px 0; }
+.rel-period[aria-pressed="true"] { background: color-mix(in srgb, var(--tone) 8%, var(--surface)); border-color: color-mix(in srgb, var(--tone) 36%, var(--line)); color: var(--text); }
+#relDays { padding-left: 28px; border-left: 1px solid var(--line); display: grid; gap: 5px; grid-template-rows: auto 1fr auto; }
+.rel-day-key, .rel-day-axis, .rel-day-key span { display: flex; align-items: center; }
+.rel-day-key { flex-wrap: wrap; gap: 5px 13px; color: var(--text-2); font-size: 12px; }
+.rel-day-key b { margin-right: auto; font-weight: 600; font-size: 13px; color: var(--text); }
+.rel-day-key span { gap: 5px; }
+.rel-day-key i { width: 8px; height: 8px; border-radius: 2px; }
+.rel-day-axis { justify-content: space-between; }
+.rel-plot { display: grid; grid-template-columns: 16px minmax(0, 1fr); padding: 8px 0 4px; min-height: 106px; }
+.rel-scale { display: flex; flex-direction: column; justify-content: space-between; font-size: 11px; line-height: 1; margin: -4px 0; color: var(--muted); }
+.rel-day-axis { margin-left: 16px; }
+.rel-days { display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr);
+  background: linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 100% 33.333%; border-bottom: 1px solid var(--line); }
+.rel-day { display: flex; flex-direction: column-reverse; gap: 1px; min-width: 0; border: 0; border-radius: 4px; padding: 0 clamp(1px, .16vw, 3px); background: transparent; }
+.rel-day i { display: block; width: 100%; min-height: 3px; flex-shrink: 1;
+  background: linear-gradient(180deg, var(--tone), color-mix(in srgb, var(--tone) 77%, var(--surface))); }
+.rel-day i:last-child { border-radius: 3px 3px 0 0; }
+.rel-day:empty::before { content: ""; height: 3px; background: var(--line-2); border-radius: 2px; }
+.rel-day[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 16%, transparent); outline: 1px solid var(--accent); }
+button.rel-day:hover i { filter: brightness(1.15); }
+@media (prefers-reduced-motion: no-preference) {
+  .module:not([hidden]) #relCard:not([hidden]) .rel-days { animation: rel-bars .4s ease-out; transform-origin: bottom; }
+  @keyframes rel-bars { from { transform: scaleY(.25); opacity: .25; } }
+}
+.rel-feed { display: flex; flex-direction: column; min-width: 0; }
+.rel-feed, #relGroups, #relTimeline summary { scroll-margin-top: calc(var(--hdr-h, 60px) + 14px); }
+#relLog:focus:not(:focus-visible) { outline: none; }
+#relFilters { margin-bottom: 5px; }
+#relFilters .fpill { padding-inline: 10px; }
+.rel-event, .rel-alert, .tl-group { border-bottom: 1px solid var(--line); font-size: 13px; overflow-wrap: anywhere; }
+.rel-event:last-child, .rel-alert:last-child, .tl-group:last-child { border-bottom: none; }
+.rel-event summary, .tl-group > summary { display: flex; align-items: center; gap: 12px; padding: 12px 0; cursor: pointer; list-style: none; border-radius: 6px; }
+.rel-event summary::-webkit-details-marker, .tl-group > summary::-webkit-details-marker { display: none; }
+.rel-event summary:hover, .tl-group > summary:hover { background: color-mix(in srgb, var(--text) 3%, transparent); }
+.rel-event summary::after, .tl-group > summary::after { content: ""; width: 6px; height: 6px; flex: none; margin: 0 5px 3px 1px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+:is(.rel-event, .tl-group)[open] > summary::after { transform: rotate(225deg); margin-block: 3px 0; }
+.rel-symbol { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 9px;
+  background: color-mix(in srgb, var(--tone) 11%, var(--surface)); border: 1px solid color-mix(in srgb, var(--tone) 28%, var(--line)); color: color-mix(in srgb, var(--tone) 78%, var(--text)); }
+.rel-symbol .rel-svg { width: 18px; height: 18px; }
+.rel-info, .tl-title { min-width: 0; flex: 1; display: grid; gap: 3px; }
+.rel-info b, .rel-alert b, .tl-title b { font-weight: 600; color: var(--text); }
+.rel-measure { display: grid; gap: 2px; text-align: right; font-variant-numeric: tabular-nums; }
+.rel-measure b { font-size: 15px; font-weight: 600; }
+.rel-more { padding: 0 12px 14px 44px; color: var(--text-2); line-height: 1.5; }
+.rel-more p { margin: 0 0 5px; }
+.rel-more .an-link { padding-block: 4px; }
+.rel-alert { display: flex; gap: 12px; align-items: start; color: var(--text-2); line-height: 1.45; padding: 11px 0; }
+.rel-alert:first-child { padding-top: 3px; }
+.rel-alert .dot { margin: 6px 0 0 3px; width: 8px; height: 8px; }
+.rel-alert p { margin: 3px 0 0; text-wrap: pretty; }
+.rel-alert time { white-space: nowrap; margin-left: 4px; }
+.rel-pages:not(:empty) { margin-top: auto; padding-top: 12px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; border-top: 1px solid var(--line); }
+.rel-pages .sub { margin-right: auto; font-variant-numeric: tabular-nums; }
+.rel-pages button, .tl-feedback button { display: inline-grid; place-items: center; width: 32px; padding: 0; }
+.rel-pages button:disabled { cursor: default; opacity: .45; }
+.tl-group summary { padding-inline: 4px; }
+.tl-title { grid-template-columns: minmax(110px, .55fr) minmax(0, 1fr); align-items: baseline; gap: 4px 18px; }
+.tl-meta, .tl-uncertain { color: var(--text-2); font-size: 12px; margin-top: 3px; }
+.tl-verdict { padding: 14px 16px; border-radius: 12px; background: var(--surface-2); font-size: 13px; }
+.tl-verdict .tag { margin-left: 8px; background: var(--surface); }
+.tl-feedback { display: flex; align-items: center; gap: 6px; }
+.tl-verdict .tl-feedback:not(:empty) { margin-top: 8px; }
+.tl-feedback button { width: 28px; min-block-size: 27px; color: var(--text-2); background: transparent; }
+.tl-feedback .rel-svg { width: 14px; height: 14px; }
+.tl-events { list-style: none; margin: 10px 6px; padding: 0; }
+.tl-event { display: grid; grid-template-columns: 150px 12px minmax(0, 1fr); gap: 12px; align-items: start; padding: 6px 0; font-size: 13px; }
+.tl-event .dot { margin-top: 4px; }
+.tl-event time { color: var(--text-2); font-variant-numeric: tabular-nums; font-size: 12px; }
+.tl-actions:not(:empty) { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+@media (max-width: 1020px) {
+  .rel-overview { grid-template-columns: minmax(0, 1fr); }
+  #relDays { padding: 14px 0 0; border: none; border-top: 1px solid var(--line); }
+  .rel-plot { min-height: 120px; }
+}
+@media (max-width: 660px) {
+  .rel-ai.card, .rel-feed.card, #relCard, #relGroups { padding: 15px; }
+  #relTiles { grid-template-columns: minmax(106px, 38%) minmax(0, 1fr); gap: 8px; }
+  .rel-period { padding: 7px; gap: 2px 4px; font-size: 12px; }
+  .rel-period b { font-size: 14px; }
+  .rel-period small { font-size: 11.5px; }
+  .rel-day { padding-inline: 1px; }
+  .rel-day-key b { flex-basis: 100%; }
+  .rel-event summary, .tl-group > summary { gap: 8px; }
+  .rel-measure { max-width: 34%; }
+  .tl-title { display: grid; grid-template-columns: 1fr; }
+  .tl-group summary .tag { max-width: 85px; white-space: normal; }
+  .tl-event { grid-template-columns: 74px 10px minmax(0, 1fr); gap: 7px; }
+  #relCard h2 .right { margin-left: 0; }
+  .rel-exports .btnlink { padding-inline: 8px; }
+}
+@media (max-width: 400px) {
+  .rel-symbol, .rel-exports .rel-svg { display: none; }
+  .rel-more { padding-left: 0; }
+}
 .sig-g { width: 64px; margin-left: auto; } .sig-g .gz { height: 4px; } .sig-g .gz b { width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-width: 1.5px; }
 .rule-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
 .inc .n { text-align: right; } .inc .n b { font-size: 16px; font-variant-numeric: tabular-nums; }
@@ -1051,6 +1163,115 @@ details.why > summary:focus-visible { outline: 2px solid var(--accent); outline-
 .anoticed ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; } .anoticed li { display: flex; gap: 8px; }
 .anoticed .dot { margin-top: 5px; flex: none; }
 .an-mini { margin-top: 3px; font-size: 12px; display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+/* Local AI: one colour, one glow and one badge wherever the local model's words appear.
+   Violet is the palette's --cat-7, so AI never reads as the blue of buttons and links. */
+:root { --ai: var(--cat-7);
+  --ai-tint: color-mix(in srgb, var(--ai) 7%, var(--surface));
+  --ai-line: color-mix(in srgb, var(--ai) 34%, var(--line));
+  --ai-glow: 0 8px 30px -12px color-mix(in srgb, var(--ai) 60%, transparent), 0 2px 10px -4px color-mix(in srgb, var(--ai) 28%, transparent); }
+.ai-surface { border-color: var(--ai-line) !important; box-shadow: var(--ai-glow);
+  background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--ai) 9%, transparent), transparent 60%), var(--surface); }
+.ai-ico { width: 14px; height: 14px; flex: none; fill: color-mix(in srgb, var(--ai) 22%, transparent); stroke: var(--ai); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.ai-badge { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px 0 7px; border-radius: 99px; font-size: 11.5px; font-weight: 600;
+  color: color-mix(in srgb, var(--ai) 78%, var(--text)); background: color-mix(in srgb, var(--ai) 12%, var(--surface-2)); border: 1px solid var(--ai-line);
+  box-shadow: 0 2px 10px -4px color-mix(in srgb, var(--ai) 50%, transparent); white-space: nowrap; text-transform: none; letter-spacing: 0; }
+.ai-badge.std { color: var(--text-2); background: var(--surface-2); border-color: var(--line); box-shadow: none; font-weight: 500; }
+/* under an Insights, analyst or timeline result: the text, then one quiet line saying who wrote it */
+.ai-block { flex-basis: 100%; margin: 6px 0 2px; padding: 10px 13px; border-radius: 11px; border: 1px solid transparent; }
+.ai-block.ai-on { background: radial-gradient(130% 160% at 0% 0%, color-mix(in srgb, var(--ai) 12%, transparent), transparent 65%), var(--ai-tint);
+  border-color: var(--ai-line); box-shadow: var(--ai-glow); }
+.ai-block:not(.ai-on) { padding: 2px 0; }
+.ai-text { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--text); max-width: 75ch; text-wrap: pretty; }
+.ai-by { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 7px; font-size: 11.5px; color: var(--muted); }
+.ai-mark { display: inline-grid; place-items: center; } .ai-mark .ai-ico { width: 15px; height: 15px; }
+/* Settings: grouped rows, name and description on the left, the control on the right (app.js, reliability.js, agent.js) */
+.set-page { grid-column: 1 / -1; display: grid; gap: 26px; width: 100%; align-content: start; }
+.set-page-in { display: grid; gap: 26px; }
+.set-group { display: grid; gap: 8px; min-width: 0; }
+.set-h { display: flex; align-items: center; gap: 8px; margin: 0 0 0 4px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.set-h .ai-ico { width: 14px; height: 14px; }
+.set-list { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.set-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 24px; padding: 14px 18px; min-height: 64px; }
+.set-list > * + * { border-top: 1px solid var(--line); }
+.set-row.has-ic { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 10px 14px; }
+.set-t { display: grid; gap: 3px; min-width: 0; }
+.set-name { font-size: 14px; font-weight: 600; color: var(--text); line-height: 1.35; }
+label.set-name { cursor: pointer; }
+.set-t > p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--text-2); max-width: 68ch; text-wrap: pretty; }
+.set-t > p:empty { display: none; }
+.set-msg { font-size: 12px !important; color: var(--muted) !important; }
+.set-msg.is-err { color: var(--critical-text) !important; }
+.set-t .note { margin-top: 6px; }
+.set-ctl { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.set-ctl select { min-width: 150px; }
+/* the switch: a checkbox with role="switch" */
+input[type="checkbox"].sw { appearance: none; -webkit-appearance: none; position: relative; display: inline-block; flex: none; margin: 0; padding: 0;
+  width: 40px; height: 24px; min-block-size: 0; border-radius: 99px; border: 1px solid var(--line-2); background: var(--surface-3); cursor: pointer;
+  transition: background-color .18s ease, border-color .18s ease; }
+input[type="checkbox"].sw::before { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--text-2); box-shadow: 0 1px 3px rgb(0 0 0 / .3); transition: transform .2s cubic-bezier(.2, .8, .2, 1), background-color .18s ease; }
+input[type="checkbox"].sw:checked { background: var(--accent); border-color: var(--accent); }
+input[type="checkbox"].sw:checked::before { transform: translateX(16px); background: #fff; }
+input[type="checkbox"].sw:checked::after { content: none; }
+input[type="checkbox"].sw:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 55%, var(--line-2)); }
+input[type="checkbox"].sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type="checkbox"].sw:disabled { opacity: .55; cursor: progress; }
+@media (pointer: coarse) {
+  input[type="checkbox"].sw { width: 48px; height: 28px; }
+  input[type="checkbox"].sw::before { width: 22px; height: 22px; }
+  input[type="checkbox"].sw:checked::before { transform: translateX(20px); }
+}
+@media (prefers-reduced-motion: reduce) { input[type="checkbox"].sw, input[type="checkbox"].sw::before { transition: none; } }
+/* Explanations: status pill with a state dot */
+#agentLlmStatus { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; padding: 4px 10px; font-size: 12.5px; font-weight: 500; border: 1px solid var(--line);
+  border-radius: 999px; color: var(--text-2); background: var(--surface-2); }
+#agentLlmStatus::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
+#agentLlmStatus[data-state="ready"] { color: var(--text); border-color: var(--ai-line); }
+#agentLlmStatus[data-state="ready"]::before { background: var(--good); }
+#agentLlmStatus[data-state="loading"]::before { background: var(--warning); }
+#agentLlmStatus[data-state="error"]::before { background: var(--critical); }
+#agentLlmPanel[data-ollama-enabled="false"] .set-row:has(#agentLlmModel) { opacity: .6; }
+@media (max-width: 600px) {
+  .set-row, .set-row.has-ic { grid-template-columns: minmax(0, 1fr); padding: 14px 15px; }
+  .set-row:has(> .set-ctl > .sw), .set-row.is-link { grid-template-columns: minmax(0, 1fr) auto; }
+  .set-row.has-ic > .set-ic { display: none; }
+  .set-ctl { justify-content: flex-start; }
+}
+/* Outages & alerts: the weekly report shares the same AI surface as the latest explanations. */
+.rel-ai h2 > .ai-ico { width: 17px; height: 17px; }
+.rel-status { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 500; color: var(--text-2); }
+.rel-ai-body { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 8px 32px; }
+@media (max-width: 820px) { .rel-ai-body { grid-template-columns: minmax(0, 1fr); gap: 18px; } }
+.rel-ai-lead { margin: 0; font-size: 15px; line-height: 1.55; color: var(--text); max-width: 62ch; text-wrap: pretty; }
+.rel-ai-note { margin: 8px 0 0; font-size: 12px; line-height: 1.45; color: var(--muted); max-width: 62ch; }
+.rel-ai-figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0 4px; padding-top: 14px; border-top: 1px solid var(--line); }
+.rel-ai-fig { display: grid; gap: 2px; min-width: 0; }
+.rel-ai-fig .v { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
+.rel-ai-fig .k { font-size: 12px; line-height: 1.35; color: var(--muted); }
+.rel-ai-list { display: grid; align-content: start; justify-items: start; }
+.rel-ai-row { width: 100%; display: flex; gap: 12px; align-items: flex-start; padding: 11px 0; border-top: 1px solid var(--line); }
+.rel-ai-row:first-child { border-top: 0; padding-top: 0; }
+.rel-ai-ic { width: 32px; height: 32px; border-radius: 8px; }
+.rel-ai-ic svg { width: 17px; height: 17px; }
+.rel-ai-ic.on { background: color-mix(in srgb, var(--ai) 12%, var(--surface-2)); border-color: var(--ai-line); }
+.rel-ai-ic.on svg { stroke: var(--ai); }
+.rel-ai-t { min-width: 0; flex: 1; }
+.rel-ai-top { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.rel-ai-top b { font-weight: 600; }
+.rel-ai-t p { margin: 3px 0 0; font-size: 13px; line-height: 1.5; color: var(--text-2); max-width: 86ch; text-wrap: pretty; }
+
+.rel-ai-list > .btnlink { margin-top: 12px; }
+.rel-ai-row:last-child { padding-bottom: 0; }
+.rel-ai-body { overflow-wrap: anywhere; }
+.rel-ai-week { min-width: 0; }
+.rel-ai-figs .k { text-wrap: pretty; }
+.rel-ai-list .rel-ai-note { margin: 0; }
+.rel-ai .ai-mark { margin-right: 5px; vertical-align: middle; }
+.rel-ai-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-top: 8px; }
+.rel-ai-tools summary { color: var(--text-2); cursor: pointer; font-size: 12px; padding: 5px 0; }
+.rel-ai-tools details[open] { flex-basis: 100%; }
+.rel-ai-tools ul { margin: 6px 0; padding-left: 18px; color: var(--text-2); font-size: 13px; }
+.rel-ai-tools p { margin: 4px 0; }
 .alinks { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; align-items: center; }
 .afollow, .achoices, .atopics { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .an-chip { padding: 4px 11px; min-block-size: 28px; font-size: 12px; border-radius: 999px; background: var(--surface); text-align: left; border-color: var(--line);
@@ -1676,14 +1897,45 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
 <div class="module" data-mod="reliability" hidden>
   <div class="mod-head"><h2 class="mod-title">Reliability</h2><span class="sub">Uptime, outages, speed-test history, router responsiveness and alerts.</span></div>
   <section class="card span-12" id="relCard" data-v="main">
-    <h2>Reliability &amp; alerts <span class="sub" id="relMeta" style="text-transform:none;letter-spacing:0"></span>
-      <span class="right"><a class="btnlink" href="/api/report/incidents.csv">Export outages (CSV)</a>
-        <a class="btnlink" href="/api/report/speedtests.csv">Export speed tests (CSV)</a></span></h2>
+    <h2>Internet uptime <span class="sub rel-status" id="relMeta" role="status"></span>
+      <span class="right rel-exports">
+        <a class="btnlink" href="/api/report/incidents.csv" aria-label="Export outages (CSV)"><svg class="rel-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Outages CSV</a>
+        <a class="btnlink" href="/api/report/speedtests.csv" aria-label="Export speed tests (CSV)"><svg class="rel-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Speed tests CSV</a>
+      </span></h2>
     <div id="relNow"></div>
-    <div class="tiles" id="relTiles"></div>
+    <div class="rel-overview">
+      <div id="relTiles"><div class="skel-wrap"><div class="skel sm"></div><div class="skel lg"></div></div></div>
+      <div id="relDays"></div>
+    </div>
   </section>
-  <section class="card panel span-7" data-v="main"><h3>Events &amp; outages, last 30 days</h3><div id="relInc"></div></section>
-  <section class="card panel span-5" data-v="main"><h3>Recent alerts <a class="sub" href="#settings/notifications" style="margin-left:auto">Notification settings →</a></h3><div id="relAlerts"></div></section>
+  <section class="card span-12 rel-ai ai-surface" id="relAi" data-v="main" aria-label="Local AI">
+    <h2>Local AI <span class="sub">Last 7 days</span>
+      <span class="right"><span class="rel-status" id="relAiState"></span>
+        <button type="button" id="relAll" aria-controls="relLog">All incidents</button></span></h2>
+    <div class="rel-ai-body">
+      <div class="rel-ai-week">
+        <div id="relWeekSummary"></div>
+        <div id="relAiStats"></div>
+      </div>
+      <div class="rel-ai-list" id="relAiLatest"><div class="skel-wrap" aria-hidden="true"><div class="skel md"></div><div class="skel sm"></div></div></div>
+    </div>
+  </section>
+  <section class="card span-7 rel-feed" data-v="main" id="relLog" tabindex="-1" aria-label="Incident log">
+    <h2>Incident log <span class="sub">Last 30 days</span></h2>
+    <div id="relFilters" class="filter-pills" role="group" aria-label="Filter incidents"></div>
+    <div id="relInc"></div>
+    <div id="relIncPages" class="rel-pages"></div>
+  </section>
+  <section class="card span-5 rel-feed" data-v="main">
+    <h2>Recent alerts <span class="right"><a class="sub" href="#settings/notifications">Notification settings →</a></span></h2>
+    <div id="relAlerts"></div>
+    <div id="relAlertPages" class="rel-pages"></div>
+  </section>
+  <section class="card span-12" data-v="main" id="relGroups">
+    <h2>Incident timelines <span class="sub">Related events grouped by connection component</span></h2>
+    <div id="relTimeline"></div>
+    <div id="relGroupPages" class="rel-pages"></div>
+  </section>
   <div class="tiles" id="stbStats" data-v="stability"></div>
   <section class="card panel span-12" data-v="stability"><h3>Router responsiveness, last 24 h <span id="rhLegend"></span></h3><div class="chart" id="rhChart"></div>
         <p class="sub" id="rhMeta" style="margin:6px 0 0"></p></section>
@@ -1780,6 +2032,25 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
       <div class="panel"><h3>Phone view</h3><div id="appLan"><p class="sub">Checking…</p></div></div>
     </div>
   </section>
+  <div class="set-page" data-v="main">
+    <section class="set-group" id="agentLlmPanel" data-ollama-enabled="false" data-ollama-state="off"><h3 class="set-h">Explanations</h3>
+      <div class="set-list ai-surface">
+        <div class="set-row">
+          <div class="set-t"><label class="set-name" for="agentLlmEnabled">Write explanations with the model on this PC</label>
+            <p>NetCheck still picks the cause with its own rules. The model only puts the result into plain words, and each answer is checked against the measurements before it's shown.</p></div>
+          <div class="set-ctl"><input type="checkbox" class="sw" role="switch" id="agentLlmEnabled"></div>
+        </div>
+        <div class="set-row">
+          <div class="set-t"><label class="set-name" for="agentLlmModel">Model</label><p>Runs in Ollama on this PC. Nothing is sent anywhere.</p></div>
+          <div class="set-ctl"><select id="agentLlmModel"><option value="qwen2.5:1.5b-instruct">Qwen 2.5 1.5B</option><option value="qwen3:1.7b">Qwen 3 1.7B</option></select></div>
+        </div>
+        <div class="set-row">
+          <div class="set-t"><b class="set-name">Status</b><p id="agentLlmWhy"></p><p id="agentLlmStats"></p></div>
+          <div class="set-ctl"><span id="agentLlmStatus" aria-live="polite">Checking…</span></div>
+        </div>
+      </div>
+    </section>
+  </div>
   <section class="card span-12" id="notifyCard" data-v="notifications">
     <h2>Windows notifications &amp; automatic recovery</h2>
     <div id="relNotify"><div class="skel-wrap" aria-hidden="true"><div class="skel md"></div><div class="skel sm"></div></div></div>
@@ -2447,6 +2718,7 @@ $("#btnOpt").onclick = () => { optMsg = {}; runOpt(); };
 </script>
 <script src="/static/devctl.js"></script>
 <script src="/static/insights.js"></script>
+<script src="/static/agent.js"></script>
 <script src="/static/reliability.js"></script>
 <script src="/static/audit.js"></script>
 <script src="/static/router.js"></script>

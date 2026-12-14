@@ -392,6 +392,47 @@ class InvestigationService:
                 continue
         return changed
 
+    def ai_overview(self, status: dict, days: int = 7) -> dict:
+        """What the local model wrote recently, why anything fell back, and the latest pieces to show."""
+        from datetime import datetime
+        since = time.time() - days * 86400
+        written = fallback = 0
+        rejected: dict[str, int] = {}
+        durations: list[float] = []
+        latest: list[dict] = []
+        for state in self.store.all().values():
+            meta = state.get("narrator") or {}
+            if not state.get("narrative") or float(state.get("updated_at", 0)) < since:
+                continue
+            if str(state.get("subject_id", "")).startswith("anomaly:device_usage:") and not state.get("usage"):
+                continue  # made by the connection-fault engine before data spikes had their own investigation
+            if meta.get("source") == "ollama":
+                written += 1
+                if meta.get("duration_ms"):
+                    durations.append(float(meta["duration_ms"]))
+            else:
+                fallback += 1
+                reason = str(meta.get("reason") or "")
+                if reason and reason not in ("rules_only", "disabled", "narration_pending") and not reason.startswith("model_"):
+                    rejected[reason] = rejected.get(reason, 0) + 1
+            verdict = state.get("verdict") or {}
+            latest.append({"id": state.get("id"), "title": state.get("title"), "cause": verdict.get("cause"),
+                           "confidence": verdict.get("confidence"), "incident_id": state.get("incident_id"),
+                           "narrative": state.get("narrative"), "narrator": meta,
+                           "at": float(state.get("window", {}).get("start") or state.get("created_at") or 0),
+                           "updated_at": float(state.get("updated_at", 0))})
+        latest.sort(key=lambda item: item["at"], reverse=True)
+        seen_texts: set[str] = set()
+        latest = [item for item in latest if not (item["narrative"] in seen_texts or seen_texts.add(item["narrative"]))]
+        week = datetime.now().isocalendar()
+        summary = self._summary_by_subject(f"week:{week.year}-W{week.week:02d}")
+        durations.sort()
+        return {"status": status, "days": days, "written": written, "standard": fallback,
+                "rejected": rejected, "median_ms": durations[len(durations) // 2] if durations else None,
+                "summary": {"text": summary.get("text"), "source": summary.get("source"),
+                            "narrator": summary.get("narrator") or {}} if summary else None,
+                "latest": latest[:4]}
+
     def record_feedback(self, item_id: str, vote: int, displayed_text: str | None = None,
                         displayed_facts: dict | None = None) -> dict:
         if vote not in (-1, 1):

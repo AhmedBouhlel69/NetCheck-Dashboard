@@ -26,6 +26,9 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from . import appctl, conn, optimize, radio, scanner, views
 from .audit import KPIS as AUDIT_KPIS, GROUPS as AUDIT_GROUPS, Audit, to_csv_rows as audit_csv, to_html as audit_html, to_pdf as audit_pdf
+from .agent.timeline import recent_timeline
+from .agent.service import InvestigationService
+from .agent.llm import MODEL as DEFAULT_NARRATOR_MODEL, MODEL_OPTIONS, Narrator
 from .behavior import Behavior
 from .control import Control, valid_mac
 from .lan import Lan
@@ -69,6 +72,40 @@ ROLLUP_EVERY_S = 3600
 STARTED = time.time()
 
 
+def _investigation_router_snapshot() -> dict:
+    """Use NetCheck's continuously refreshed, read-only router and radio snapshots."""
+    now = time.time()
+    system = state.get("router_system") or {}
+    system_at = float(system.get("read_at") or state.get("system_at") or 0)
+    current_radio = state.get("radio") or {}
+    radio_at = float(current_radio.get("at") or 0)
+    def signal_leg(leg: dict | None) -> dict | None:
+        if not leg:
+            return None
+        return {key: leg.get(key) for key in ("band", "rsrp", "rsrq", "sinr", "grades")}
+    return {
+        "router": {"at": system_at or None, "age_s": round(now - system_at, 1) if system_at else None,
+                   "fresh": bool(system_at and 0 <= now - system_at <= 60),
+                   "load": system.get("load"), "memory_available": system.get("mem_avail"),
+                   "health": {k: poll.get("health", {}).get(k) for k in ("max_ms", "ok", "fail", "entries")},
+                   "error": state.get("router_error")},
+        "radio": {"at": radio_at or None, "age_s": round(now - radio_at, 1) if radio_at else None,
+                  "fresh": bool(radio_at and 0 <= now - radio_at <= 45),
+                  "endc": current_radio.get("endc"), "mode": current_radio.get("mode"),
+                  "lte": signal_leg(current_radio.get("lte")), "nr": signal_leg(current_radio.get("nr"))},
+    }
+
+
+def _narrator_model() -> str:
+    selected = qhist.get("agent_llm_model", DEFAULT_NARRATOR_MODEL)
+    return selected if selected in MODEL_OPTIONS else DEFAULT_NARRATOR_MODEL
+
+
+narrator = Narrator(enabled=lambda: qhist.get("agent_llm_enabled", "0") == "1", model=_narrator_model)
+investigations = InvestigationService(qhist.path, network_info=scanner.local_network,
+                                      router_snapshot=_investigation_router_snapshot, narrator=narrator)
+
+
 def gateway_mac() -> str | None:
     net = scanner.local_network()
     return scanner.arp_table(net.get("ip") or "").get(net.get("gateway")) if net.get("ip") else None
@@ -102,6 +139,33 @@ def on_incident(event: str, inc: dict):
 
 
 qhist.on_event = on_incident
+
+
+def _investigate_closed_incident(incident: dict):
+    """Queue every closed incident, including short incidents that did not trigger a notification."""
+    investigations.start_incident(int(incident["id"]), f"Automatic investigation for {incident['label']}")
+
+
+qhist.on_incident_closed = _investigate_closed_incident
+
+
+def _investigate_past_incidents(days: int = 30):
+    """Once per start: give every closed incident of the last 30 days an investigation, so the timeline isn't
+    full of "no saved investigation". Incidents that already have one are skipped (start_incident dedupes)."""
+    try:
+        with qhist.lock:
+            ids = [r[0] for r in qhist.db.execute(
+                "SELECT id FROM incidents WHERE end IS NOT NULL AND start > ? AND id NOT IN "
+                "(SELECT incident_id FROM investigations WHERE kind = 'investigation' AND incident_id IS NOT NULL) "
+                "ORDER BY start DESC", (time.time() - days * 86400,))]
+    except Exception as e:  # the investigations table may not exist yet on a brand-new install
+        print("past incident investigation lookup error:", e)
+        return
+    for incident_id in ids:
+        try:
+            investigations.start_incident(incident_id, "Investigation of an earlier incident")
+        except Exception as e:
+            print("past incident investigation enqueue error:", e)
 
 
 def check_alerts(ins: dict):
@@ -479,6 +543,8 @@ async def scan_loop():
 
 @asynccontextmanager
 async def lifespan(app):
+    if narrator.enabled():
+        investigations.warm_narrator()
     creds = load_credentials()
     if creds:
         try:
@@ -495,9 +561,17 @@ async def lifespan(app):
     threading.Thread(target=auto_recover_loop, daemon=True).start()
     threading.Thread(target=monitor_loop, daemon=True, name="monitor").start()
     threading.Thread(target=lan.watch, args=(app, gateway_mac), daemon=True, name="phone-view-watch").start()
+    investigations.resume_pending()
+    for incident_id in qhist.recovered_incident_ids:
+        try:
+            investigations.start_incident(incident_id, "Automatic investigation for an incident closed while NetCheck was stopped")
+        except Exception as e:
+            print("recovered incident investigation enqueue error:", e)
+    threading.Thread(target=_investigate_past_incidents, daemon=True, name="investigation-backfill").start()
     task = asyncio.create_task(scan_loop())
     yield
     task.cancel()
+    investigations.shutdown()
     stability.mark_clean("shutdown")  # Ctrl+C / a normal server stop
     lan.stop()
     try:
@@ -1510,8 +1584,20 @@ async def radio_live():
 # ---------------- reliability: outages, uptime, speed history, alerts ----------------
 @app.get("/api/reliability")
 def reliability():
+    try:
+        timeline = recent_timeline(qhist, 30)
+        investigations.queue_group_summaries(timeline)
+    except Exception as e:
+        print("incident timeline error:", e)
+        timeline = []
+    try:
+        weekly = investigations.weekly_summary(timeline, 7)
+    except Exception as e:
+        print("weekly incident summary error:", e)
+        weekly = {"text": "NetCheck couldn't prepare this week's summary.", "source": "template", "facts": {}}
     return {"uptime": qhist.uptime(), "current": qhist.current_incident(),
             "incidents": qhist.incidents(time.time() - 30 * 86400)[:50], "speeds": qhist.speeds(30),
+            "timeline": timeline, "summary": weekly,
             "alerts": notifier.recent(30), "notify": notifier.settings(),
             "auto_speed": {"hours": float(qhist.get("auto_speed_hours", 0) or 0),
                            "mb": int(qhist.get("auto_speed_mb", 10) or 10)},
@@ -1817,6 +1903,17 @@ class AskReq(BaseModel):
     intent: str | None = None  # a topic the person picked after "did you mean"
 
 
+class NarratorSettingsReq(BaseModel):
+    enabled: bool
+    model: str | None = None
+
+
+class NarratorFeedbackReq(BaseModel):
+    vote: int
+    text: str | None = None
+    facts: dict | None = None
+
+
 class LearnReq(BaseModel):
     q: str
     intent: str
@@ -1825,6 +1922,41 @@ class LearnReq(BaseModel):
 @app.post("/api/analyst/ask")
 def analyst_ask(req: AskReq):
     return _clean(analyst.ask(req.q, req.context, req.intent))
+
+
+@app.post("/api/investigations/{investigation_id}/narrator-feedback")
+def narrator_feedback(investigation_id: str, req: NarratorFeedbackReq):
+    try:
+        return investigations.record_feedback(investigation_id, req.vote, req.text, req.facts)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@app.get("/api/agent/narrator")
+def narrator_status():
+    return narrator.status()
+
+
+@app.post("/api/agent/narrator")
+def narrator_settings(req: NarratorSettingsReq):
+    selected = req.model if req.model is not None else _narrator_model()
+    if selected not in MODEL_OPTIONS:
+        raise HTTPException(400, f"model must be one of: {', '.join(MODEL_OPTIONS)}")
+    if req.model is not None:
+        qhist.put("agent_llm_model", selected)
+        narrator.set_model(selected)
+    qhist.put("agent_llm_enabled", "1" if req.enabled else "0")
+    if req.enabled:
+        investigations.warm_narrator()
+    return narrator.status()
+
+
+@app.get("/api/agent/overview")
+def agent_overview():
+    """Everything the local model has written lately, for Reliability and Settings."""
+    return investigations.ai_overview(narrator.status(), days=7)
 
 
 @app.get("/api/analyst/brief")
