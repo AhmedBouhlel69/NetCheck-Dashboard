@@ -43,6 +43,7 @@ const periods = {"24h": "24 hours", "7d": "7 days", "30d": "30 days"};
 const pages = {inc: 0, alert: 0, group: 0};
 const perPage = {inc: 6, alert: 5, group: 6};
 
+let lastUptime = "";
 function renderUptime() {
   const U = R.uptime || {}, cur = R.current;
   const hasData = U["24h"]?.pct != null;
@@ -65,8 +66,8 @@ function renderUptime() {
   const p = U[period]?.pct, level = tone(p);
   $("#relCard").style.setProperty("--uptime", `var(--${level})`);
   const tiles = $("#relTiles");
-  const active = document.activeElement?.dataset.period;
-  tiles.innerHTML = `<div class="rel-dial" role="img" aria-label="${periods[period]} uptime, ${value(p)}, ${NC.LV_WORD[level] || "no rating"}">
+  const active = tiles.contains(document.activeElement) && document.activeElement.dataset.period;
+  const html = `<div class="rel-dial" role="img" aria-label="${periods[period]} uptime, ${value(p)}, ${NC.LV_WORD[level] || "no rating"}">
     <svg viewBox="0 0 172 172" aria-hidden="true">
       <defs><mask id="relTicks"><circle cx="86" cy="86" r="74" pathLength="100" stroke="white" stroke-width="14" stroke-dasharray=".68 .32" fill="none"/></mask></defs>
       <circle cx="86" cy="86" r="62" stroke="var(--uptime)" stroke-opacity=".18"/>
@@ -77,6 +78,9 @@ function renderUptime() {
       <path d="M68 55h9l5-10 7 18 5-8h10" stroke="var(--uptime)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
       <text x="86" y="97" class="rel-pct">${value(p)}</text><text x="86" y="117">${periods[period]}</text>
     </svg></div><div class="rel-periods" role="group" aria-label="Uptime period">${buttons.join("")}</div>`;
+  if (lastUptime === html) return;
+  lastUptime = html;
+  tiles.innerHTML = html;
   if (active) tiles.querySelector('[data-period="' + active + '"]')?.focus({preventScroll: true});
 }
 $("#relTiles").onclick = e => {
@@ -90,6 +94,8 @@ $("#relTiles").onclick = e => {
 const dayKey = ts => new Date(ts * 1000).setHours(0, 0, 0, 0);
 const dateLabel = day => new Date(day).toLocaleDateString(undefined, {month: "short", day: "numeric"});
 const kinds = Object.keys(KIND);
+const barColor = k => k === "wifi" ? "accent" : KIND[k][0];
+let lastChart = "";
 function renderDays() {
   const now = new Date(), incidents = R.incidents || [];
   const days = Array.from({length: 30}, (_, j) => {
@@ -98,20 +104,23 @@ function renderDays() {
     return {day, count: rows.length, counts: kinds.map(k => rows.filter(i => i.kind === k).length)};
   });
   const peak = Math.max(2, ...days.map(d => d.count));
-  const legend = kinds.map(k => `<span><i style="background:var(--${KIND[k][0]})"></i>${KIND[k][2]}</span>`).join("");
+  const legend = kinds.map(k => `<span><i style="background:var(--${barColor(k)})"></i>${KIND[k][2]}</span>`).join("");
   const bars = days.map(({day, count, counts}) => {
     const parts = counts.map((n, j) => n ? `${n} ${KIND[kinds[j]][2]}` : "").filter(Boolean);
     const title = `${dateLabel(day)} · ${parts.join(" · ") || "No recorded incidents"}`;
-    const segments = counts.map((n, j) => n ? `<i style="height:${n * 100 / peak}%;--tone:var(--${KIND[kinds[j]][0]})"></i>` : "").join("");
+    const segments = counts.map((n, j) => n ? `<i style="height:${n * 100 / peak}%;--tone:var(--${barColor(kinds[j])})"></i>` : "").join("");
     return count ? `<button class="rel-day" type="button" data-day="${day}" data-tip="${esc(title)}" aria-label="Show incidents for ${esc(title)}" aria-pressed="${day === selectedDay}">${segments}</button>`
       : `<span class="rel-day" data-tip="${esc(title)}"></span>`;
   }).join("");
-  const active = document.activeElement?.dataset.day;
-  $("#relDays").innerHTML = `<div class="rel-day-key"><b>Incidents by day</b>${legend}</div>
+  const active = $("#relDays").contains(document.activeElement) && document.activeElement.dataset.day;
+  const chart = `<div class="rel-day-key"><b>Incidents by day</b>${legend}</div>
     <div class="rel-plot"><div class="rel-scale" aria-hidden="true"><span>${peak}</span><span>0</span></div>
       <div class="rel-days">${bars}</div></div>
-    <div class="rel-day-axis sub">${[0, 7, 14, 21].map(i => `<span>${esc(dateLabel(days[i].day))}</span>`).join("")}<span>Today</span></div>
+    <div class="rel-day-axis sub">${[0, 7, 14, 21].map(i => `<span style="grid-column:${i + 1}">${esc(dateLabel(days[i].day))}</span>`).join("")}<span>Today</span></div>
     ${incidents.length === 50 ? '<span class="sub">Based on the latest 50 incidents</span>' : ""}`;
+  if (chart === lastChart) return;
+  lastChart = chart;
+  $("#relDays").innerHTML = chart;
   if (active) $("#relDays").querySelector('[data-day="' + active + '"]')?.focus({preventScroll: true});
 }
 function showLog(day = null) {
@@ -153,6 +162,7 @@ function pageOf(key, items, footer, label, redraw) {
   footer.children[2].disabled = index === last;
   return slice;
 }
+let lastEvents = "", lastFilters = "";
 function renderIncidents() {
   const all = R.incidents || [], filters = $("#relFilters");
   const rows = selectedDay == null ? all : all.filter(i => dayKey(i.start) === selectedDay);
@@ -162,13 +172,17 @@ function renderIncidents() {
   });
   if (selectedDay != null) buttons.unshift(`<button type="button" class="fpill" data-clear-day aria-label="Clear date filter">${esc(dateLabel(selectedDay))} ×</button>`);
   const markup = buttons.join("");
-  if (filters.innerHTML !== markup) {
-    const active = document.activeElement?.dataset.kind;
+  if (lastFilters !== markup) {
+    lastFilters = markup;
+    const active = filters.contains(document.activeElement) ? document.activeElement.dataset.kind : null;
     filters.innerHTML = markup;
     if (active != null) filters.querySelector('[data-kind="' + active + '"]')?.focus({preventScroll: true});
   }
   const matches = filter ? rows.filter(i => i.kind === filter) : rows;
   const slice = pageOf("inc", matches, $("#relIncPages"), "incidents", renderIncidents);
+  const eventKey = JSON.stringify([slice, all.length, R.timeline?.map(g => g.incident_ids), new Date().toDateString()]);
+  if (lastEvents === eventKey) return;
+  lastEvents = eventKey;
   const box = $("#relInc");
   const open = new Set([...box.querySelectorAll("details[open]")].map(d => d.dataset.id));
   const activeId = document.activeElement?.closest(".rel-event")?.dataset.id;
@@ -275,6 +289,32 @@ function render() {
   renderAlerts();
 }
 
+// Each strip spans the actual group time range. Keep the most severe reading in each time slot.
+function timelineStrip(group) {
+  const track = make("span", "tl-track");
+  const events = group.events || [], slots = new Map();
+  const line = make("span", "tl-line");
+  line.setAttribute("aria-hidden", "true");
+  const palette = ["muted", "warning", "serious", "critical"];
+  const duration = group.end - group.start;
+  for (const event of events) {
+    const pos = duration > 0 ? Math.max(0, Math.min(1, (event.time - group.start) / duration)) : .5;
+    const slot = Math.round(pos * 32);
+    const level = Math.max(0, palette.indexOf(event.severity));
+    slots.set(slot, Math.max(slots.get(slot) || 0, level));
+  }
+  for (const [slot, level] of slots) {
+    const mark = make("i");
+    mark.style.left = (slot / 32 * 100) + "%";
+    mark.style.height = (7 + 5 * level) + "px";
+    mark.style.color = `var(--${palette[level]})`;
+    mark.style.backgroundColor = "currentColor";
+    line.append(mark);
+  }
+  track.append(line, make("span", "sub", `${events.length} event${events.length === 1 ? "" : "s"}`));
+  return track;
+}
+
 const openGroups = new Set();
 let lastTimeline = "";
 function renderTimeline() {
@@ -302,14 +342,15 @@ function renderTimeline() {
     summary.append(make("span", "dot" + (group.component === "router" ? " serious" : "")));
     const title = make("span", "tl-title");
     const component = group.component || "Connection";
-    title.append(make("b", "", component[0].toUpperCase() + component.slice(1)));
+    const heading = make("b", "", component[0].toUpperCase() + component.slice(1));
+    if (group.repeat_count > 1) heading.append(make("span", "tag", "Similar pattern ×" + Number(group.repeat_count)));
+    title.append(heading);
     const ids = (group.incident_ids || []).map(id => "#" + id).join(", ");
     const sameDay = dayKey(group.start) === dayKey(group.end);
     const end = sameDay ? new Date(group.end * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}) : when(group.end);
     const range = when(group.start) + (group.end > group.start ? " – " + end : "");
     title.append(make("span", "tl-meta", range + (ids ? " · " + ids : "")));
-    summary.append(title);
-    if (group.repeat_count > 1) summary.append(make("span", "tag", "Similar pattern ×" + Number(group.repeat_count)));
+    summary.append(title, timelineStrip(group));
     details.append(summary);
 
     const verdict = group.verdict || {};
@@ -340,23 +381,33 @@ function renderTimeline() {
 
     const list = make("ol", "tl-events");
     const allEvents = group.events || [];
-    allEvents.slice(0, 18).forEach(event => {
+    const appendEvent = event => {
       const item = make("li", "tl-event");
       const time = make("time", "", when(event.time));
       const severity = tones[event.severity] || "";
       item.append(time, make("span", "dot" + (severity ? " " + severity : "")));
       const text = make("span", "");
-      text.append(make("span", "tag", event.category || "event"));
+      text.append(make("span", "tag", (event.category || "event").replaceAll("_", " ")));
       text.append(document.createTextNode(" " + (event.summary || event.metric || "Event recorded")));
       item.append(text);
       list.append(item);
-    });
-    if (allEvents.length > 18) {
-      const more = make("li", "tl-event");
-      more.append(make("span", ""), make("span", ""), make("span", "sub", "+ " + (allEvents.length - 18) + " more events"));
-      list.append(more);
-    }
+    };
+    allEvents.slice(0, 12).forEach(appendEvent);
     details.append(list);
+    if (allEvents.length > 12) {
+      const more = make("button", "tl-more", `Show all ${allEvents.length} events`);
+      more.type = "button";
+      more.setAttribute("aria-expanded", "false");
+      more.onclick = () => {
+        const expand = list.childElementCount === 12;
+        if (expand) allEvents.slice(12).forEach(appendEvent);
+        else [...list.children].slice(12).forEach(item => item.remove());
+        more.setAttribute("aria-expanded", String(expand));
+        more.textContent = expand ? "Show fewer events" : `Show all ${allEvents.length} events`;
+        if (!expand) jumpTo(summary);
+      };
+      details.append(more);
+    }
 
     const actions = make("div", "tl-actions");
     (group.actions || []).forEach(action => {
@@ -395,10 +446,25 @@ function renderWeeklySummary() {
     if (current.incident_count != null) {
       details.append(make("p", "sub", `${current.incident_count} incident${current.incident_count === 1 ? "" : "s"} in the last 7 days`));
       const list = make("ul");
-      for (const [cause, count] of Object.entries(current.cause_counts || {})) {
-        list.append(make("li", "", `${count} × ${cause.replaceAll("_", " ")}`));
+      const strip = make("div", "rel-causes");
+      const causes = Object.entries(current.cause_counts || {}).sort((a, b) => b[1] - a[1]);
+      for (const [i, [cause, count]] of causes.entries()) {
+        const color = `var(--cat-${[7, 1, 3, 4, 5, 2, 6][i] || "o"})`;
+        const label = `${count} × ${cause.replaceAll("_", " ")}`;
+        const segment = make("span");
+        segment.style.flex = String(count);
+        segment.style.backgroundColor = color;
+        segment.dataset.tip = esc(label);
+        const item = make("li", "", label);
+        item.style.setProperty("--cause", color);
+        list.append(item);
+        strip.append(segment);
       }
-      if (list.childElementCount) details.append(list);
+      if (list.childElementCount) {
+        strip.setAttribute("aria-hidden", "true");
+        el.append(strip);
+        details.append(list);
+      }
       if (facts.time_without_internet_or_bad_connection) details.append(make("p", "sub", facts.time_without_internet_or_bad_connection));
     }
     if (reason) details.append(make("p", "sub", reason));
