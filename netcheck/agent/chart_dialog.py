@@ -1,0 +1,792 @@
+"""Conversation layer for the chart Interpreter.
+
+NetCheck reads every selected reading, grades it, flags what stands out and
+plans the points an answer has to make. Qwen helps in two narrow places: it
+classifies loosely worded questions that the patterns below miss, and it turns
+the code-written points into conversational sentences. Anything Qwen writes is
+checked against those points; when the check fails the points are shown as
+written, so an answer never depends on the model.
+"""
+import json
+import re
+from dataclasses import dataclass, field
+
+from . import chart_assessment, uptime_chat
+from .llm import MODEL, _BAD_MARKUP, _DIRECTION, _UNSAFE, _number_errors
+
+
+INTENTS = ("status", "overview", "problems", "use", "why", "when", "compare", "advice",
+           "simplify", "more", "other", "smalltalk", "unknown")
+TOPICS = ("ping", "router", "loss", "jitter", "download", "upload", "traffic", "uptime", "incidents",
+          "signal", "router_health", "speed", "forecast")
+USES = ("gaming", "calls", "streaming", "work")
+
+_TOPIC_WORDS = {
+    "ping": r"ping|latency|lag\w*|delays?|response times?|round.?trip",
+    "router": r"router|wi-?fi|wireless|wlan|home network|local (?:network|link)|gateway",
+    "loss": r"(?:packet )?loss|lost packets?|unanswered|drops?|dropping|dropped",
+    "jitter": r"jitter|stutter\w*|choppy|unstable|stability|wobbl\w*",
+    "download": r"download\w*",
+    "upload": r"upload\w*",
+    "traffic": r"traffic|usage|bandwidth|throughput|data use",
+    "uptime": r"up\s*time|outages?|offline|down\s*time|disconnect\w*|availability|went down|cut(?:s|ting)? out|drops?|dropped",
+    "incidents": r"incidents?",
+    "signal": r"signal|reception|[45]g|lte|sinr|mobile|tower",
+    "router_health": r"router health|memory|ram|cpu|router load",
+    "speed": r"speed ?tests?|speeds?|mbps|mb/s",
+    "forecast": r"forecasts?|predict\w*",
+}
+_TOPIC_RE = {k: re.compile(rf"\b(?:{v})\b", re.I) for k, v in _TOPIC_WORDS.items()}
+_NAMES = {"ping": "ping", "router": "router ping", "loss": "packet loss", "jitter": "jitter",
+          "download": "download", "upload": "upload", "traffic": "traffic", "uptime": "uptime",
+          "incidents": "incident", "signal": "signal", "router_health": "router health",
+          "speed": "speed test", "forecast": "forecast"}
+
+_USE_WORDS = {
+    "gaming": r"gam(?:e|es|ing|er|ers)|play(?:ing)?|fps|fortnite|valorant|call of duty|league of legends|"
+              r"steam|xbox|playstation|ps5|esports?|multiplayer",
+    "calls": r"(?:video |voice )?calls?|calling|zoom|teams|skype|facetime|meetings?|whatsapp|discord|voip",
+    "streaming": r"stream\w*|netflix|youtube|twitch|disney|prime video|4k|hd video|watch(?:ing)?|buffer\w*",
+    "work": r"work(?:ing)? from home|wfh|remote work|vpn",
+}
+_USE_RE = {k: re.compile(rf"\b(?:{v})\b", re.I) for k, v in _USE_WORDS.items()}
+_USE_LABEL = {"gaming": "gaming", "calls": "video calls", "streaming": "streaming", "work": "working from home"}
+
+_SMALL_WORDS = set("thanks thank you u thx ty cheers ok okay k cool great nice awesome perfect got it i see alright "
+                   "hi hello hey yo good morning evening afternoon so much a lot yes no yeah yep nope hmm wow lol "
+                   "understood makes sense".split())
+_THANKS = re.compile(r"\b(?:thanks?|thx|ty|cheers|appreciate)\b", re.I)
+_HELLO = re.compile(r"^\W*(?:hi|hello|hey|yo|good (?:morning|evening|afternoon))\b", re.I)
+_SIMPLIFY = re.compile(r"\b(?:eli5|like i'?m (?:5|five|a kid|a child|new)|simpl\w*|plain (?:english|words|terms)|"
+                       r"layman|dumb (?:it )?down|non.?technical|i don'?t (?:get|understand)|confus\w*|in english)\b", re.I)
+_MORE = re.compile(r"\b(?:tell me more|more (?:detail|info)\w*|elaborate|go on|anything else|what else|keep going|"
+                   r"expand on|say more|dig deeper)\b", re.I)
+_OTHER = re.compile(r"\b(?:the )?other (?:one|reading|chart|line|number)s?\b|\bthe rest\b|\bthe second one\b", re.I)
+_PROBLEM = re.compile(r"\b(?:weird|wrong|off|odd|strange|unusual|abnormal|problems?|issues?|dragging|holding (?:it|me|things) back|"
+                      r"spikes?|spiked|spiking|hiccups?|glitch\w*|broken|slow\w*|stands? out|red flags?|anomal\w*|"
+                      r"drops?|dropping|what happened)\b", re.I)
+_WORRY = re.compile(r"\b(?:worr\w*|concern\w*|bad|alarm\w*|panic|freak\w*)\b", re.I)
+_SPIKE = re.compile(r"\b(?:spikes?|spiked|spiking|jump\w*|surge\w*|that peak)\b", re.I)
+_OVERVIEW = re.compile(r"\b(?:overall|overview|summar\w*|sum (?:it )?up|tl;?dr|big picture|status|health check|"
+                       r"how am i doing|everything|things)\b", re.I)
+_PLACE = re.compile(r"\b(?:connection|internet|network|line|setup|it all|all of it)\b", re.I)
+_JUDGE = re.compile(r"\b(?:ok|okay|fine|good|alright|all right|healthy|doing|looking|lookin|look|going|working|"
+                    r"decent|solid|normal|stable|reliable|status|how)\b", re.I)
+_ADVICE = re.compile(r"\b(?:what (?:should|can|do) i do|should i (?:do|check)|recommend\w*|suggest\w*|fix|improve|tips?|"
+                     r"advice|next steps?|how (?:can|do) i (?:fix|improve|make|get|speed))\b", re.I)
+_WHY = re.compile(r"\b(?:why|how come|caus\w*|reason|what made)\b", re.I)
+_WHEN = re.compile(r"\b(?:when|what time|which (?:hour|day))\b", re.I)
+_COMPARE = re.compile(r"\b(?:compare|versus|vs|related|correlat\w*|difference|which (?:one|is) (?:better|worse|more|bigger))\b", re.I)
+_REFER = re.compile(r"\b(?:this|that|it|those|them|these)\b", re.I)
+_RANK = re.compile(r"\b(?:which|what) (?:one |of them |of these )?(?:matters?|is) (?:more|most|worse|the biggest)\b|"
+                   r"\bmatters? (?:more|most)\b|\bmore important\b|\bbiggest (?:problem|issue|factor)\b", re.I)
+
+
+@dataclass
+class Ask:
+    intent: str
+    topics: set = field(default_factory=set)
+    use: str = ""
+    spike: bool = False
+    by_model: bool = False
+    worry: bool = False
+
+
+@dataclass
+class Item:
+    index: int
+    topic: str | None
+    subject: str
+    grade: str = ""
+    rating: str = ""
+    basis: str = ""
+    flag: str = ""
+    severity: int = 0
+    check: str = ""
+    meaning: str = ""
+    value: float | None = None
+    median: float | None = None
+    usage: bool = False
+    spike: bool = False
+
+
+@dataclass
+class Plan:
+    intent: str
+    points: list
+    sources: list
+    compose: bool = True
+    missing: bool = False
+
+
+def topics_in(text):
+    return {k for k, pattern in _TOPIC_RE.items() if pattern.search(text or "")}
+
+
+# ---------------------------------------------------------------- snapshot
+
+_PEAK = re.compile(r"(?:peaked at|reached a low of) (?P<peak>.+?) at (?P<when>.+?), compared with a median of (?P<median>.+?)\.$")
+_LATENCY = {"lmLat", "latChart", "cnChart"}
+_USAGE = {"lmTput", "tpChart", "rlLive", "trLive", "devChart", "fcChart", "heatmap", "tfDaily"}
+
+
+def _num(value):
+    return f"{value:,.2f}".rstrip("0").rstrip(".")
+
+
+def _topic(fact, note, row):
+    m = note.metric
+    if row:
+        return "uptime"
+    if not m:
+        found = [k for k in TOPICS if _TOPIC_RE[k].search(fact + " " + note.chart)]
+        return found[0] if found else None
+    if m.paired:
+        return None
+    name, chart = m.name.lower(), m.id
+    if chart in _LATENCY or chart in {"hmHero", "hourChart"}:
+        if "loss" in name:
+            return "loss"
+        if "router" in name:
+            return "router"
+        if "jitter" in name:
+            return "jitter"
+        return "ping"
+    if chart in {"stHero", "stChart"}:
+        return name if name in ("ping", "jitter") else "speed"
+    if chart in {"mobNow", "mobChart", "mobCompare"}:
+        return "signal"
+    if chart in {"rhChart", "rtMs", "rtLoad", "rtMem", "rtHealth"}:
+        return "router_health"
+    if chart == "relDays":
+        return "incidents"
+    if chart == "fcChart":
+        return "forecast"
+    if chart == "pingTbl":
+        return "loss"
+    if "upload" in name:
+        return "upload"
+    if "download" in name or name == "data down":
+        return "download"
+    return "traffic"
+
+
+def _subject(note, topic, row):
+    m = note.metric
+    if row:
+        return "internet uptime over the last " + uptime_chat._LABELS[row.period]
+    if not m:
+        return note.chart.split("·")[0].strip()
+    if m.id in _LATENCY:
+        if "loss" in m.name.lower():
+            return "packet loss"
+        return {"Internet": "internet ping", "Router": "router ping"}.get(m.name, m.name.lower())
+    if m.id == "hmHero":
+        return {"Ping": "current ping", "Jitter": "current jitter", "Packet loss": "current packet loss",
+                "Wi-Fi to router": "Wi-Fi ping to the router"}.get(m.name, m.name.lower())
+    if m.id == "stHero":
+        return "latest speed test " + m.name.lower()
+    return m.name
+
+
+def items(req):
+    """Grade every reading and flag what stands out. All sentences are code-written."""
+    result = []
+    for i, (fact, note) in enumerate(zip(req.facts, req.notes)):
+        row = uptime_chat.reading(fact, note)
+        m = note.metric
+        topic = _topic(fact, note, row)
+        it = Item(i, topic, _subject(note, topic, row), check=note.check, meaning=note.meaning)
+        if row:
+            label = uptime_chat._LABELS[row.period]
+            it.grade, it.value = row.grade, row.pct
+            it.rating = f"Your internet uptime over the last {label} was {row.grade}."
+            if row.outages:
+                noun = "outage" if row.outages == 1 else "outages"
+                total = ""
+                if row.down_s:
+                    minutes, seconds = divmod(row.down_s, 60)
+                    total = ", " + (f"{minutes}m " if minutes else "") + f"{seconds}s in total"
+                it.flag = f"NetCheck recorded {row.outages} internet {noun} in the last {label}{total}."
+                it.severity = 3 if row.grade == "poor" else 2 if row.grade == "fair" else 1
+            result.append(it)
+            continue
+        if not m or m.paired:
+            result.append(it)
+            continue
+        it.value, it.median = m.value, m.median
+        it.usage = m.id in _USAGE or topic in ("download", "upload", "traffic")
+        assessed = chart_assessment.evaluate(m)
+        if assessed is not None:
+            it.grade = assessed.grade if assessed.grade in ("good", "fair", "poor", "excellent") else ""
+            it.rating, it.basis = assessed.text, assessed.basis
+        if it.grade in ("fair", "poor"):
+            it.flag = assessed.text
+            it.severity = 3 if it.grade == "poor" else 2
+        peak = _PEAK.search(fact)
+        latency = m.id in _LATENCY | {"rhChart", "rtMs"} and topic in ("ping", "router", "router_health")
+        if (latency and peak and not m.flat and (m.count or 0) > 1 and m.median and m.value is not None
+                and m.value >= 3 * m.median and m.value - m.median >= (50 if topic == "ping" else 20)):
+            subject = it.subject.replace("median ", "")
+            spike = f"Your {subject} spiked to {peak['peak']} at {peak['when']}, against a typical {peak['median']}."
+            it.flag = (it.flag + " " + spike).strip()
+            it.spike = True
+            it.severity = max(it.severity, 2 if m.value >= (150 if topic == "ping" else 50) else 1)
+        if topic == "loss" and m.id in _LATENCY and m.value:
+            it.flag = f"Some pings went unanswered: packet loss reached {_num(m.value)}% at its worst."
+            it.severity = 1 if m.value < 2 else 2 if m.value < 10 else 3
+        if topic == "loss" and m.id in _LATENCY and m.value == 0:
+            it.rating = "No packet loss was recorded in these readings."
+            it.grade = "good"
+        if m.id == "stHero" and topic == "speed" and m.value is not None and m.reference and m.value < .7 * m.reference:
+            it.flag = f"Your latest {m.name.lower()} speed test came in well below your usual result."
+            it.severity = 1
+        result.append(it)
+    return result
+
+
+# ---------------------------------------------------------------- understanding
+
+def _words(text):
+    return re.findall(r"[a-z0-9']+", text.lower())
+
+
+def understand(req, classify=None):
+    """Read the question with patterns first; ask Qwen only when they find nothing."""
+    q = req.question.strip()
+    history = req.history
+    topics = topics_in(q)
+    if "router_health" in topics:
+        topics.discard("router")
+    use = next((k for k, pattern in _USE_RE.items() if pattern.search(q)), "")
+    words = _words(q)
+    if not q:
+        return Ask("status")
+    if words and all(w in _SMALL_WORDS for w in words):
+        return Ask("smalltalk")
+    if _SIMPLIFY.search(q):
+        return Ask("simplify", topics)
+    if _MORE.search(q) and not topics:
+        return Ask("more")
+    if _OTHER.search(q) and not topics:
+        return Ask("other")
+    if use:
+        return Ask("use", topics, use)
+    # "Is this bad?" points at the selected reading, even on the first question.
+    refers = bool(_REFER.search(q)) and not topics
+    together = _COMPARE.search(q) or re.search(r"\b(?:same time|at once|together|while|during)\b", q, re.I)
+    if _PROBLEM.search(q) and not (_WHEN.search(q) and topics) and not (together and topics):
+        if re.search(r"\bdrops?\b|\bdropping\b", q, re.I) and not topics - {"loss", "uptime"}:
+            topics |= {"loss", "uptime"}
+        return Ask("problems", topics, spike=bool(_SPIKE.search(q)))
+    if _WORRY.search(q) and not refers and not topics:
+        return Ask("problems", worry=True)
+    if not topics and _JUDGE.search(q) and (_PLACE.search(q) or _OVERVIEW.search(q)) and not refers:
+        return Ask("overview")
+    if _OVERVIEW.search(q) and not topics and not refers:
+        return Ask("overview")
+    if _ADVICE.search(q):
+        return Ask("advice", topics)
+    for intent, pattern in (("why", _WHY), ("when", _WHEN), ("compare", _COMPARE)):
+        if pattern.search(q):
+            return Ask(intent, topics)
+    pointing = refers and (len(words) <= 6 or _JUDGE.search(q) or _WORRY.search(q))
+    if topics or pointing or (history and len(words) <= 4):
+        return Ask("status", topics)
+    if classify:
+        guess = classify(q, history[-1].question if history else "")
+        if guess:
+            return guess
+    return Ask("unknown", topics)
+
+
+_CLASSIFY = """Classify a question someone asked about their home internet dashboard. Reply with JSON.
+intent: status (how one reading looks), overview (is everything ok), problems (what is wrong or unusual),
+use (is it good for an activity), why, when, compare, advice (what to do), simplify (explain simply),
+more (more detail), smalltalk (thanks, greetings), unknown (not about the network).
+topics: readings the question names. use: the activity, or none."""
+
+
+def classifier(narrator, slot):
+    """Return a classify function that uses Qwen only when it is ready and free."""
+    def classify(question, previous):
+        state = narrator.status()
+        if state.get("state") != "ready" or state.get("busy") or not slot.acquire(blocking=False):
+            return None
+        try:
+            schema = {"type": "object", "additionalProperties": False, "required": ["intent", "topics", "use"],
+                      "properties": {"intent": {"enum": list(INTENTS)},
+                                     "topics": {"type": "array", "maxItems": 3, "items": {"enum": list(TOPICS)}},
+                                     "use": {"enum": ["none", *USES]}}}
+            data = {"question": question}
+            if previous:
+                data["previous question"] = previous
+            source = json.dumps(data, ensure_ascii=False).replace("<", " ").replace(">", " ")
+            raw = json.loads(narrator._chat(source, model=MODEL, system=_CLASSIFY, schema=schema))
+            intent = raw.get("intent")
+            if intent not in INTENTS or intent in ("unknown", "other", "more"):
+                return None
+            topics = {t for t in raw.get("topics", []) if t in TOPICS}
+            use = raw.get("use") if raw.get("use") in USES else ""
+            if intent == "use" and not use:
+                return None
+            return Ask(intent, topics, use, by_model=True)
+        except (ValueError, TypeError, KeyError, AttributeError, OSError, TimeoutError):
+            return None
+        finally:
+            slot.release()
+    return classify
+
+
+# ---------------------------------------------------------------- planning
+
+_DIALOG = {"smalltalk", "overview", "problems", "use", "simplify", "more", "other"}
+
+
+def plan(req, ask, indexes):
+    """Return a code-written plan for conversational questions, or None for the per-chart route."""
+    pool = items(req)
+    previous = req.history[-1] if req.history else None
+    prior = [pool[i] for i in (previous.sources if previous else []) if i < len(pool)]
+    present = {it.topic for it in pool if it.topic}
+    intent = ask.intent
+    if ask.by_model:
+        # A small model can attach a reading to an unrelated question. Keep only readings that exist.
+        ask.topics &= present
+        if intent in ("status", "why", "when", "compare") and not ask.topics:
+            return None
+    if intent in ("more", "other", "simplify") and not prior and not ask.topics:
+        intent = "overview"
+    if intent == "smalltalk":
+        return _smalltalk(req.question)
+    if intent in ("overview", "problems"):
+        return _overview(pool, ask, intent)
+    if intent == "use":
+        ranking = bool(_RANK.search(req.question))
+        recent = {pool[i].topic for t in req.history[-2:] for i in t.sources if i < len(pool) and pool[i].topic}
+        return _use(pool, ask.use, ask.topics or (recent if ranking else set()), ranking)
+    if intent == "simplify":
+        chosen = [p for p in pool if p.topic in ask.topics] or prior
+        return _simplify(chosen[:2])
+    if intent == "more":
+        return _more(req, pool, prior)
+    missing = ask.topics - present - {"traffic", "speed"}
+    if missing and intent in ("status", "unknown") and ask.topics - missing:
+        # "What's my Wi-Fi signal?" Say what is absent, then answer with what is there.
+        names = _and(_NAMES[t] for t in sorted(missing))
+        found = [it for it in pool if it.topic in ask.topics - missing][:2]
+        lines = [f"This snapshot doesn't include any {names} readings."]
+        lines += [it.rating or req.facts[it.index] for it in found]
+        return Plan("status", lines, [it.index for it in found])
+    if intent == "other":
+        return _other(pool, prior, req)
+    if intent == "advice" and not ask.topics and not (previous and previous.sources):
+        return _advice(pool)
+    if not indexes and ask.topics and intent in ("status", "unknown", "why", "when", "compare") \
+            and not any(it.topic in ask.topics for it in pool):
+        # Say what is missing. When the reading exists, the chart route had its own reason to decline.
+        return _overview(pool, Ask("problems", ask.topics), "status")
+    return None
+
+
+def _smalltalk(question):
+    if _THANKS.search(question):
+        text = "You're welcome! Ask me anything else about these readings."
+    elif _HELLO.search(question):
+        text = "Hi! Ask me how your connection looks, or about any reading in this snapshot."
+    else:
+        text = "Anything else you'd like to know about these readings?"
+    return Plan("smalltalk", [text], [], compose=False)
+
+
+def _and(names):
+    names = list(dict.fromkeys(names))
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def _overview(pool, ask, intent):
+    graded = [it for it in pool if it.topic]
+    if ask.topics:
+        graded = [it for it in graded if it.topic in ask.topics]
+        if not graded:
+            names = _and(_NAMES[t] for t in sorted(ask.topics))
+            return Plan(intent, [f"This snapshot doesn't include any {names} readings. "
+                                 "Add that chart to the selection to ask about it."], [], compose=False, missing=True)
+    flagged = sorted((it for it in graded if it.flag), key=lambda it: -it.severity)
+    if ask.spike:
+        flagged = [it for it in flagged if it.spike] or flagged
+    goods = [it for it in graded if it.grade in ("good", "excellent") and not it.flag]
+    good_line = ""
+    rated = [it for it in goods if not (it.topic == "loss" and it.value == 0)]
+    if rated:
+        names = [it.subject if it.topic in ("uptime",) else _median_name(it) for it in rated[:3]]
+        verb = "was" if len(names) == 1 else "were"
+        good_line = f"Your {_and(names)} {verb} good."
+    if len(rated) < len(goods):
+        good_line = (good_line + " No packet loss was recorded.").strip()
+    if not flagged:
+        if ask.topics and not goods:
+            # Usage, rankings and other ungraded readings have no problem threshold.
+            first = graded[0]
+            lines = [first.rating or "These readings show activity, not a problem."]
+            if first.usage:
+                lines.append(_USAGE_NOTE)
+            return Plan(intent, lines, [it.index for it in graded[:3]])
+        lead = "Nothing stands out as a problem in these readings." if intent != "overview" or ask.topics \
+            else "Everything in this snapshot looks healthy."
+        if ask.worry:
+            lead = "No, nothing in these readings looks worrying."
+        return Plan(intent, [lead] + ([good_line] if good_line else []), [it.index for it in goods[:3]])
+    if ask.spike:
+        top = flagged[0]
+        lines = [top.flag, "The chart shows when it happened, not why."]
+        if top.check:
+            lines.append(top.check)
+        return Plan(intent, lines, [top.index])
+    worst = flagged[0].severity
+    if intent == "overview" or ask.worry:
+        lead = "There are some real problems in this snapshot." if worst >= 3 else \
+            "Your connection looks mostly fine, but a few things stand out." if len(flagged) > 1 else \
+            "Your connection looks mostly fine, but one thing stands out."
+        if ask.worry:
+            lead = "Yes, some of this deserves attention." if worst >= 3 else \
+                "Not seriously, but a few things are worth knowing." if len(flagged) > 1 else \
+                "Not seriously, but one thing is worth knowing."
+        lines = [lead] + [it.flag for it in flagged[:3]]
+        if good_line and len(flagged) < 3:
+            lines.insert(1, good_line)
+    else:
+        lines = [it.flag for it in flagged[:3]]
+        if good_line and len(lines) < 3:
+            lines.append(good_line)
+    sources = [it.index for it in flagged[:3]]
+    sources += [it.index for it in goods if it.index not in sources][:3 - len(sources)]
+    return Plan(intent, lines, sources)
+
+
+def _median_name(it):
+    if it.topic in ("ping", "router") and it.median is not None and not it.subject.startswith(("current", "latest")):
+        return "median " + it.subject
+    return it.subject
+
+
+_NEEDS = {
+    # (comfortable, workable) limits; lower is better.
+    "gaming": {"ping": (50, 100), "jitter": (15, 30), "loss": (0.5, 2), "order": ("ping", "jitter", "loss", "uptime")},
+    "calls": {"ping": (100, 200), "jitter": (30, 50), "loss": (1, 3), "order": ("loss", "jitter", "ping", "uptime")},
+    "work": {"ping": (100, 200), "jitter": (30, 50), "loss": (1, 3), "order": ("loss", "uptime", "jitter", "ping")},
+    # Players buffer ahead, so ping and brief loss barely matter for streaming.
+    "streaming": {"order": ("speed", "uptime")},
+}
+_IMPACT = {
+    "loss": {"gaming": "lost packets make the game skip or rubber-band", "default": "lost packets make voices cut out"},
+    "jitter": {"gaming": "uneven delays make movement jumpy", "default": "uneven delays make audio choppy"},
+    "ping": {"default": "a high ping adds a delay to everything you do"},
+    "uptime": {"default": "an outage drops you completely while it lasts"},
+    "speed": {"default": "the line's speed decides the video quality you can get"},
+}
+
+
+def _use(pool, use, focus, ranking):
+    needs, label = _NEEDS[use], _USE_LABEL[use]
+    found = {}
+    for it in pool:
+        if it.topic in ("ping", "jitter", "loss", "uptime", "speed") and it.topic not in found:
+            if it.topic == "speed" and "download" not in it.subject.lower():
+                continue
+            found[it.topic] = it
+    found = {k: v for k, v in found.items() if k in needs["order"]}
+    if focus:
+        found = {k: v for k, v in found.items() if k in focus} or found
+    if use == "streaming" and "speed" not in found:
+        lines = ["These charts can't tell whether streaming will buffer: usage shows what you used, not what your line can carry.",
+                 "Run a speed test to check that."]
+        if "uptime" in found:
+            lines.append(_requirement(found["uptime"], "uptime", needs, label)[0])
+        return Plan("use", lines, [found["uptime"].index] if "uptime" in found else [])
+    if not found:
+        return Plan("use", [f"This snapshot has no ping, packet loss or speed readings, so I can't judge {label} from it. "
+                            "Add a latency or speed test chart and ask again."], [], compose=False)
+    lines, marks = [], []
+    for topic in needs["order"]:
+        it = found.get(topic)
+        if not it:
+            continue
+        line, mark = _requirement(it, topic, needs, label)
+        if line:
+            lines.append(line)
+            marks.append(mark)
+    if ranking and len(found) > 1:
+        top = next(t for t in needs["order"] if t in found)
+        impact = _IMPACT[top].get(use, _IMPACT[top]["default"])
+        lead = f"For {label}, {_NAMES[top]} matters more: {impact}."
+    elif "bad" in marks:
+        lead = f"Probably not great for {label} right now."
+    elif "meh" in marks:
+        lead = f"Mostly yes for {label}, with a catch."
+    else:
+        lead = f"Yes, these readings look good for {label}."
+    order = sorted(range(len(lines)), key=lambda k: {"bad": 0, "meh": 1}.get(marks[k], 2))
+    body = [lines[k] for k in order][:2]
+    sources = [found[t].index for t in needs["order"] if t in found][:3]
+    return Plan("use", [lead] + body, sources)
+
+
+def _requirement(it, topic, needs, label):
+    if topic == "uptime":
+        if not it.flag:
+            return f"No outages were recorded, so you weren't cut off.", "ok"
+        return it.flag + " Each one would have interrupted you.", "meh"
+    if topic == "speed":
+        if it.value is None:
+            return "", ""
+        mbps = it.value
+        if mbps >= 25:
+            return f"Your latest download test of {_num(mbps)} Mb/s is enough for 4K video.", "ok"
+        if mbps >= 5:
+            return f"Your latest download test of {_num(mbps)} Mb/s handles HD video but not 4K.", "meh"
+        return f"Your latest download test of {_num(mbps)} Mb/s is too slow for smooth HD video.", "bad"
+    if topic == "loss":
+        if not it.value:
+            return "No packet loss was recorded.", "ok"
+        good, fair = needs["loss"]
+        current = "current" in it.subject
+        line = f"Packet loss reached {_num(it.value)}% " + ("right now" if current else "at its worst")
+        if it.value <= good:
+            return line + ", which is minor.", "ok"
+        # The worst interval is not the overall rate, so only heavy peak loss counts as a clear "no".
+        bad = it.value > fair if current else it.value >= 10
+        return line + f", which can cause stutters during {label}.", "bad" if bad else "meh"
+    value = it.median if it.median is not None else it.value
+    if value is None:
+        return "", ""
+    good, fair = needs[topic]
+    noun = "typical ping" if topic == "ping" else "jitter"
+    head = f"Your {noun} of {_num(value)} ms"
+    if value <= good:
+        line, mark = head + f" is quick enough for {label}.", "ok"
+    elif value <= fair:
+        line, mark = head + f" is workable for {label} but not ideal.", "meh"
+    else:
+        line, mark = head + f" is too high for smooth {label}.", "bad"
+    if it.spike:
+        peak = re.search(r"spiked to (.+?) at (.+?),", it.flag)
+        if peak:
+            line += f" The spike to {peak[1]} at {peak[2]} would have felt like lag."
+            mark = "meh" if mark == "ok" else mark
+    return line, mark
+
+
+_PLAIN = {
+    "ping": "Ping is how long your internet takes to answer a message, like the pause before someone replies. Lower is better.",
+    "router": "Router ping is just the hop from this PC to your router, the first step of every trip online. Lower is better.",
+    "loss": "Packet loss means some messages never got an answer, a bit like words dropping out of a phone call.",
+    "jitter": "Jitter is how much the delay wobbles from one message to the next. Steady is better, especially for calls.",
+    "uptime": "Uptime is how much of the time your internet was reachable.",
+    "download": "Download is data coming in to you, like videos and web pages.",
+    "upload": "Upload is data you send out, like your camera's video in a call.",
+    "traffic": "This shows how much data moved, not how fast your line can go.",
+    "signal": "Signal quality is how clearly your router hears the mobile tower over background noise. Higher is better.",
+    "router_health": "Router health shows whether the router itself has enough memory and power to keep up.",
+    "speed": "A speed test measures the most your connection could move at that moment.",
+    "incidents": "Incidents are moments NetCheck noticed something going wrong, like an outage or a slow patch.",
+    "forecast": "The forecast is NetCheck's estimate of upcoming usage, based on earlier days.",
+}
+_PLAIN_GRADE = {"good": "in good shape", "excellent": "in excellent shape", "fair": "okay but not great", "poor": "poor"}
+
+
+def _simplify(chosen):
+    if not chosen:
+        return None
+    lines = []
+    for it in chosen:
+        if it.topic in _PLAIN and _PLAIN[it.topic] not in lines:
+            lines.append(_PLAIN[it.topic])
+        if it.grade in _PLAIN_GRADE:
+            lines.append(f"Yours is {_PLAIN_GRADE[it.grade]}.")
+        if it.spike:
+            lines.append("There was one slow moment, but it was a short spike rather than the usual.")
+        elif it.flag and not it.grade:
+            lines.append(it.flag)
+        elif it.usage and len(chosen) == 1:
+            lines.append("A tall peak just means something was downloading or updating at that moment.")
+    return Plan("simplify", lines[:4], [it.index for it in chosen])
+
+
+_USAGE_NOTE = "Short bursts like this are normal when something downloads or updates, and usage on its own isn't a problem."
+
+
+def _norm(text):
+    return " ".join(re.findall(r"[a-z0-9]+", (text or "").lower()))
+
+
+def _more(req, pool, prior):
+    said = _norm(req.history[-1].answer if req.history else "")
+    judging = bool(_JUDGE.search(req.question) or _WORRY.search(req.question))
+    lines = []
+    for it in prior[:2]:
+        usage = _USAGE_NOTE if it.usage else ""
+        order = (usage, it.flag, it.basis, it.meaning, it.check) if judging else \
+            (it.flag, it.basis, it.meaning, usage, it.check)
+        for text in order:
+            if text and _norm(text) not in said and text not in lines:
+                lines.append(text)
+    lines = lines[:2]
+    if not lines:
+        names = _and(it.subject for it in prior[:2])
+        return Plan("more", [f"That's everything these readings show about the {names}. "
+                             "Select another chart, or use Investigate on a peak to look at nearby history."],
+                    [it.index for it in prior], compose=False)
+    return Plan("more", lines[:3], [it.index for it in prior][:3])
+
+
+def _other(pool, prior, req):
+    done = {it.index for it in prior}
+    charts = {req.notes[it.index].chart for it in prior}
+    rest = [it for it in pool if it.index not in done and it.topic]
+    same = [it for it in rest if req.notes[it.index].chart in charts]
+    # A loss row in a latency chart is usually not what "the other one" means after a ping answer.
+    same.sort(key=lambda it: it.topic == "loss")
+    choice = (same or rest)[:1]
+    if not choice:
+        return Plan("other", ["There's no other reading in this snapshot. Select more charts to compare."], [], compose=False)
+    it = choice[0]
+    lines = [it.rating or req.facts[it.index]]
+    if it.flag and it.flag != it.rating:
+        lines.append(it.flag)
+    return Plan("other", lines, [it.index])
+
+
+def _advice(pool):
+    flagged = sorted((it for it in pool if it.flag and it.check), key=lambda it: -it.severity)
+    if not flagged:
+        return Plan("advice", ["Nothing in these readings needs fixing right now."], [], compose=False)
+    top = flagged[0]
+    return Plan("advice", [f"Start with the {top.subject}: {top.flag[0].lower() + top.flag[1:]}", top.check], [top.index])
+
+
+# ---------------------------------------------------------------- polishing answers from the per-chart route
+
+_LOOKUP = re.compile(r"\b(?:when|what time|how (?:high|low|much|many)|exact\w*|define|what is|what does)\b", re.I)
+
+
+def polish(req, result):
+    """Avoid verbatim repeats and mention a flagged spike or loss the per-chart answer left out."""
+    answer = result.get("answer")
+    sources = result.get("sources") or []
+    if (not req.notes or not answer or not sources or result.get("dialog")
+            or result.get("source") == "investigation" or result.get("finding")):
+        return result
+    pool = items(req)
+    previous = req.history[-1] if req.history else None
+    if previous and previous.answer and _norm(previous.answer) == _norm(answer):
+        more = _more(req, pool, [pool[i] for i in sources if i < len(pool)])
+        return {**result, "answer": " ".join(more.points), "source": "measurements", "assessment": True,
+                "dialog": True, "intent": "more"}
+    if _LOOKUP.search(req.question) or _WHY.search(req.question):
+        return result
+    it = pool[sources[0]] if sources[0] < len(pool) else None
+    # Mention the flag only when the answer is silent about it: a spike needs the word, other flags their topic.
+    if not it:
+        return result
+    if it.spike:
+        covered = re.search(r"\b(?:spike|peak)", answer, re.I)
+    elif it.topic == "uptime":
+        covered = re.search(r"outage|downtime", answer, re.I)
+    else:
+        covered = it.topic in topics_in(answer)
+    if it.flag and not covered and _norm(it.flag) not in _norm(answer):
+        extra = it.flag
+        if it.grade in ("fair", "poor") and it.rating and it.rating in extra:
+            extra = extra.replace(it.rating, "").strip()
+        if extra:
+            return {**result, "answer": answer.rstrip() + " " + extra}
+    return result
+
+
+# ---------------------------------------------------------------- wording
+
+_SYSTEM = """You are NetCheck, chatting with someone about their home internet.
+Answer their latest question in two or three short, friendly sentences.
+Use only the facts in "points", keeping the first point first.
+Keep each rating word with its own measurement and copy numbers and times exactly.
+Add no causes, advice or numbers that are not in the points. Never mention the points or the data."""
+
+_GRADES = re.compile(r"\b(?:good|fair|poor|bad|excellent|great|terrible|fine|ok|okay|healthy|weak|strong|"
+                     r"perfect|ideal|stable|unstable|reliable|normal|abnormal|concerning|serious|minor)\b", re.I)
+_CAUSAL = re.compile(r"\b(?:because|due to|caus\w*|result of|led to|leads to|blame\w*|fault|dragging|"
+                     r"that's why|which is why|thanks to|so your)\b", re.I)
+_ACTION = re.compile(r"\b(?:restart\w*|reboot\w*|reset\w*|upgrad\w*|contact\w*|isp|provider|ethernet|cables?|"
+                     r"move closer|switch\w*|replac\w*|buy|install\w*|updat\w*|disabl\w*|enabl\w*|turn (?:off|on)|"
+                     r"call (?:your|them)|check|run|select|open)\b", re.I)
+# Judgements of size or impact. "The high ping" is wrong when only one spike was high.
+_LEVEL = re.compile(r"\b(?:high\w*|low\w*|slow\w*|fast\w*|quick\w*|smooth\w*|lag\w*|issues?|problems?|disrupt\w*|"
+                    r"significant\w*|severe|major|frequent\w*|often|constant\w*|always|usually|rarely)\b", re.I)
+_NEGATION = re.compile(r"\b(?:not|no|never|isn't|wasn't|aren't|weren't|don't|doesn't|didn't|can't|cannot|nothing|none)\b", re.I)
+
+
+def accepts(answer, points, previous=""):
+    """Every claim in Qwen's wording must already be in the code-written points."""
+    text = " ".join(points)
+    low = answer.lower()
+    if not answer or len(answer) > 460 or not answer.endswith((".", "!", "?")):
+        return False
+    if len(re.findall(r"[.!?](?:\s|$)", answer)) > 4 or _BAD_MARKUP.search(answer) or _UNSAFE.search(answer):
+        return False
+    if previous and _norm(previous) == _norm(answer):
+        return False
+    if _number_errors(answer, text):
+        return False
+    for pattern in _DIRECTION.values():
+        if pattern.search(answer) and not pattern.search(text):
+            return False
+    for pattern in (_CAUSAL, _ACTION, _LEVEL):
+        if {m.lower() for m in pattern.findall(answer)} - {m.lower() for m in pattern.findall(text)}:
+            return False
+    if {g.lower() for g in _GRADES.findall(answer)} - {g.lower() for g in _GRADES.findall(text)}:
+        return False
+    if bool(_NEGATION.search(answer)) and not _NEGATION.search(text):
+        return False
+    # Stay on the same readings and keep every reading the first points name.
+    said, planned = topics_in(answer), topics_in(text)
+    if said - planned:
+        return False
+    if topics_in(" ".join(points[:3])) - said:
+        return False
+    lead = {g.lower() for g in _GRADES.findall(points[0])}
+    if lead and not lead <= {g.lower() for g in _GRADES.findall(answer)}:
+        return False
+    for grade in ("good", "fair", "poor", "excellent"):
+        # A rating may only sit next to a reading it was given to.
+        for match in re.finditer(rf"\b{grade}\b", low):
+            window = low[max(0, match.start() - 60):match.end() + 20]
+            if not any(_norm(s) and grade in s.lower() and topics_in(s) & topics_in(window)
+                       for s in re.split(r"(?<=[.!?])\s+", text)) and topics_in(window):
+                return False
+    return True
+
+
+def reply(req, plan_, narrator, slot):
+    """Show the code-written plan, reworded by Qwen when it is free and its wording checks out."""
+    previous = req.history[-1].answer if req.history else ""
+    result = {"source": "measurements", "answer": " ".join(plan_.points), "sources": plan_.sources[:3],
+              "assessment": True, "dialog": True, "intent": plan_.intent}
+    if plan_.missing:
+        result["reason"] = "outside"
+    if not plan_.compose:
+        return result
+    state = narrator.status()
+    if not state.get("enabled") or state.get("state") != "ready" or state.get("busy") or not slot.acquire(blocking=False):
+        return result
+    try:
+        earlier = [{"question": t.question, "answer": t.answer} for t in req.history[-2:] if t.answer]
+        data = {"earlier": earlier, "question": req.question or "What stands out?", "points": plan_.points}
+        source = json.dumps(data, ensure_ascii=False).replace("<", " ").replace(">", " ")
+        answer = " ".join(narrator._chat(source, model=MODEL, system=_SYSTEM, predict=150).split())
+    except (ValueError, TypeError, KeyError, AttributeError, OSError, TimeoutError):
+        return result
+    finally:
+        slot.release()
+    if accepts(answer, plan_.points, previous):
+        result.update(source="ollama", model=MODEL, answer=answer)
+    return result

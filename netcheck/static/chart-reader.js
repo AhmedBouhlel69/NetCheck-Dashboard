@@ -14,11 +14,11 @@ function median(values) {
   const a = values.slice().sort((a, b) => a - b), mid = Math.floor(a.length / 2);
   return a.length % 2 ? a[mid] : (a[mid - 1] + a[mid]) / 2;
 }
-function line(label, value, detail = "", publicLabel = label) {
-  return {label, value, detail, publicLabel};
+function line(label, value, detail = "", publicLabel = label, stats = {}) {
+  return {label, value, detail, publicLabel, stats};
 }
 function point(label, value, format = num) {
-  return finite(value) ? line(label, format(value)) : null;
+  return finite(value) ? line(label, format(value), "", label, {value}) : null;
 }
 function reading(rows, check, more = {}) {
   rows = rows.filter(Boolean);
@@ -32,7 +32,8 @@ function ranking(rows, label, key, format, check, share = false) {
   const total = sum(rows.map(d => d[key]).filter(finite));
   const ranked = rows.filter(d => finite(d[key])).slice().sort((a,b) => b[key] - a[key]);
   return reading(ranked.slice(0, 3).map((d, i) => line(d[label] || "Unknown", format(d[key]),
-    share && total ? pct(100 * d[key] / total) + " of tracked data" : "", "Rank " + (i + 1))), check);
+    share && total ? pct(100 * d[key] / total) + " of tracked data" : "", "Rank " + (i + 1),
+    {value:d[key], share:share && total ? d[key]/total : null})), check);
 }
 const latencyCheck = "Compare the internet and router lines at the same time. A jump on both is a reason to check the local link first.";
 const rateCheck = "Check whether the busiest interval also had high ping. Traffic here measures usage, not the speed limit of the line.";
@@ -93,7 +94,8 @@ function describePlot(id, p, specs, check) {
       const gap = extreme > typical ? "The peak was " + difference + " above the median." : "";
       meaning = ("NetCheck rates the median internet ping as " + rating + ". " + (meaning || gap)).trim();
     }
-    rows.push({...line(label,format(extreme),detail), sentence, meaning, trace:values, mark:flat ? null : times[i]});
+    rows.push({...line(label,format(extreme),detail), sentence, meaning, trace:values, mark:flat ? null : times[i],
+      stats:{value:extreme, median:typical, count:valid.length, flat}});
     if (!trace || (mark == null && !flat)) {
       trace = values;
       if (!flat && id !== "stChart") mark = times[i];
@@ -102,7 +104,11 @@ function describePlot(id, p, specs, check) {
   });
   if (p.loss) {
     const loss = p.loss.filter(finite);
-    if (loss.length) rows.push(line("Peak loss", pct(Math.max(...loss) * (id === "lmLat" ? 100 : 1))));
+    if (loss.length) {
+      const factor = id === "lmLat" ? 100 : 1;
+      const peak = Math.max(...loss)*factor;
+      rows.push(line("Peak loss", pct(peak), "", "Peak loss", {value:peak, count:loss.length}));
+    }
   }
   return reading(rows, check, {trace, mark, series});
 }
@@ -113,16 +119,18 @@ function daily(days, incidents) {
   const peak = Math.max(...values), d = days[values.indexOf(peak)];
   if (!incidents && !peak) return;
   const rows = [line(incidents ? "Recorded starts" : "Tracked total", incidents ? String(sum(values)) : fmtB(sum(values)))];
+  rows[0].stats = {value:sum(values), count:days.length, reference:values.filter(Boolean).length};
   if (peak) {
     const when = incidents ? date(d.day) : d.day;
     const amount = incidents ? peak + (peak === 1 ? " incident start" : " incident starts") : fmtB(peak) + " of tracked traffic";
     rows.push({...line("Busiest day", incidents ? String(peak) : fmtB(peak), when),
+      stats:{value:peak, median:median(values), count:days.length},
       meaning: incidents ? "Across the last " + days.length + " days, " + sum(values) + " incidents started on " + values.filter(Boolean).length + " different days." : "",
       sentence: when + " was " + (values.filter(v => v === peak).length > 1 ? "one of the busiest days" : "the busiest day") + " with " + amount + "."});
   }
   if (incidents) {
     const active = values.filter(Boolean).length;
-    rows.push(line("Days with incidents", active + " of " + days.length));
+    rows.push(line("Days with incidents", active + " of " + days.length, "", "Days with incidents", {value:active,count:days.length}));
   }
   return reading(rows, incidents ? "Select a day in the chart to see which incidents started then. The bars count starts, not time offline."
     : "Compare the busiest day with the widest paths in the flow diagram. The diagram covers the whole selected period.",
@@ -136,8 +144,9 @@ function scatter(points) {
   if (n >= 3 && a[n-1][0] < a.at(-n)[0]) {
     const quiet = median(a.slice(0,n).map(p => p[1])), busy = median(a.slice(-n).map(p => p[1]));
     const sentence = "Median ping was " + ms(busy) + " in the busiest quarter of readings and " + ms(quiet) + " in the quietest quarter.";
-    rows.push({...line("Lightest quarter", ms(quiet), "median ping"), sentence},
-      {...line("Busiest quarter", ms(busy), "median ping"), sentence});
+    rows[0].stats = {value:busy, reference:quiet, count:a.length};
+    rows.push({...line("Lightest quarter", ms(quiet), "median ping"), sentence, stats:rows[0].stats},
+      {...line("Busiest quarter", ms(busy), "median ping"), sentence, stats:rows[0].stats});
   }
   return reading(rows, rows.length > 1 ? "Compare the two medians. Higher ping in busy periods suggests a link worth testing, but the dots cannot establish a cause."
     : "More pairs at different traffic levels are needed to compare quiet and busy periods.");
@@ -147,23 +156,24 @@ function heatmap(hm) {
   const all = hm.grid.flat(), seen = all.filter(finite);
   if (!seen.length) return;
   const peak = Math.max(...seen), i = all.indexOf(peak);
-  return reading([line("Busiest hour", fmtB(peak), hm.days[Math.floor(i / 24)] + " " + String(i % 24).padStart(2,"0") + ":00"),
-    line("Recorded hours", seen.length + " of " + all.length)], "Check if the same hour is busy on several days. Hatched cells have no readings.", {cell: i});
+  return reading([line("Busiest hour", fmtB(peak), hm.days[Math.floor(i / 24)] + " " + String(i % 24).padStart(2,"0") + ":00",
+      "Busiest hour", {value:peak,median:median(seen),count:seen.length}),
+    line("Recorded hours", seen.length + " of " + all.length, "", "Recorded hours", {value:seen.length,count:all.length})], "Check if the same hour is busy on several days. Hatched cells have no readings.", {cell: i});
 }
 function flow(r) {
   if (!r?.pairs?.length) return;
   const c = r.by_category[0], p = r.pairs.reduce((a,b) => a.bytes > b.bytes ? a : b);
   const dev = r.by_device.find(d => d.mac === p.mac);
   return reading([point("Tracked traffic", r.total_bytes, fmtB),
-    c && {...line(c.category, fmtB(c.bytes), pct(c.share * 100) + " of tracked data", "Top category"),
+    c && {...line(c.category, fmtB(c.bytes), pct(c.share * 100) + " of tracked data", "Top category", {share:c.share}),
       display:c.category + " was the largest category with " + pct(c.share*100) + " of tracked traffic."},
-    {...line(p.service + " → " + (dev?.label || "device"), fmtB(p.bytes), "", "Largest app to device flow"),
+    {...line(p.service + " → " + (dev?.label || "device"), fmtB(p.bytes), "", "Largest app to device flow", {share:r.total_bytes > 0 ? p.bytes/r.total_bytes : null}),
       display:"The largest app-to-device flow was " + fmtB(p.bytes) + " between " + p.service + " and " + (dev?.label || "one device") + ".",
       meaning:r.total_bytes > 0 ? "That path represents " + pct(100*p.bytes/r.total_bytes) + " of the traffic NetCheck could follow." : ""}], shareCheck);
 }
 function drivers(shares) {
   if (!shares?.length) return;
-  return reading(shares.slice(0,3).map(d => line(d.f, pct(d.share * 100), "model contribution")),
+  return reading(shares.slice(0,3).map(d => line(d.f, pct(d.share * 100), "model contribution", d.f, {share:d.share})),
     "These bars explain the model’s estimate. Check the underlying readings before attributing a problem to the largest bar.");
 }
 
@@ -181,8 +191,13 @@ const other = {
   }],
   hmToday: ["Today’s activity", (el,d) => {
     const t = d.home?.today || {};
-    return reading([point("Data down", t.down, fmtB), point("Data up", t.up, fmtB), point("Devices online", t.devices_online),
-      point("24 h uptime", t.uptime?.pct, pct)], "Check Reliability for when interruptions occurred. The data totals start at midnight.");
+    const up = t.uptime, u = point("24 h uptime", up?.pct, pct);
+    if (u && finite(up.outages)) {
+      u.uptime = {period:"24h", pct:up.pct, outages:up.outages, down_s:up.down_s};
+      u.detail = up.outages + (up.outages === 1 ? " outage" : " outages");
+    }
+    return reading([point("Data down", t.down, fmtB), point("Data up", t.up, fmtB), point("Devices online", t.devices_online), u],
+      "Check Reliability for when interruptions occurred. The data totals start at midnight.");
   }],
   hmDev: ["Top devices", (el,d) => topDevices(d.home?.tops?.devices)],
   hmApps: ["Top apps", (el,d) => topApps(d.home?.tops?.apps)],
@@ -190,13 +205,15 @@ const other = {
   rtRadios: ["Wi-Fi radios", (el,d) => radioWidths(d.router_health?.radios)],
   rtHealth: ["Router health", (el,d) => {
     const h = d.router_health?.health;
-    return reading([point("Health", h?.score, v => num(v) + " of 100"),
+    const health = point("Health", h?.score, v => num(v) + " of 100");
+    if (health) health.stats.level = h.level;
+    return reading([health,
       h?.factors?.length && line("Checks rated good", h.factors.filter(f => f.level === "good").length + " of " + h.factors.length)], online);
   }],
   mobNow: ["Current mobile signal", (el,d) => reading([point("4G", d.radio?.now?.lte?.sinr, db),
     point("5G", d.radio?.now?.nr?.sinr, db), point("5G paired · 24 h", d.radio?.stats?.paired_pct, pct)], radioCheck)],
   mobCompare: ["Radio vs. ping · 7 d", (el,d) => reading((d.radio?.compare || []).map(r => finite(r.median) && line(r.label,
-    ms(r.median), "median ping · " + pct(r.loss) + " loss")), "Compare loss as well as ping between radio states.")],
+    ms(r.median), "median ping · " + pct(r.loss) + " loss", r.label, {median:r.median,reference:r.loss})), "Compare loss as well as ping between radio states.")],
   relTiles: ["Internet uptime", (el,d) => reading(["24h","7d","30d"].map(k => {
     const u = d.reliability?.uptime?.[k];
     if (!finite(u?.pct)) return;
@@ -205,14 +222,29 @@ const other = {
     const duration = (down >= 60 ? Math.floor(down/60) + "m " : "") + down%60 + "s";
     const outages = u.outages + (u.outages === 1 ? " outage" : " outages");
     const value = u.pct.toFixed(2) + "%";
+    const active = el.querySelector?.('[data-period][aria-pressed="true"]')?.dataset.period === k;
+    const watched = Math.round(u.observed_s / 60);
+    const coverage = finite(u.observed_s) ? "NetCheck monitored about " + (watched >= 60 ? Math.floor(watched / 60) + "h " : "") +
+      watched % 60 + "m of this period. Gaps in monitoring and time off Wi-Fi are excluded." : "";
     return {...line(period, value, outages + " · " + duration + " down"),
+      uptime:{period:k, pct:u.pct, outages:u.outages, down_s:down, active}, meaning:coverage,
       sentence:"Uptime over " + (k === "7d" ? "one week (7 days)" : period) + " was " + value + ", with " + outages +
         (down ? " lasting " + duration + " in total." : ".")};
   }), "Uptime covers monitored time. Check the incident log for Wi-Fi losses and slow periods that may not count as internet outages.")],
   relDays: ["Incident history · 30 d", el => daily(el.ncRows, true)],
   stHero: ["Latest speed test", el => {
     const r = el.ncTest;
-    return reading([point("Download", r?.download.mbps, mbps),point("Upload", r?.upload.mbps, mbps),point("Ping", r?.ping?.ms, ms)],speed);
+    const others = (byId("stChart")?.ncRows || []).filter(t => t.at !== r?.at);
+    function rate(label, value, key) {
+      const item = point(label,value,mbps), compared = others.map(t => t[key]).filter(finite);
+      if (item && compared.length) {
+        item.stats.reference = median(compared);
+        item.detail = "Other tests in the last 30 days · median " + mbps(item.stats.reference);
+      }
+      return item;
+    }
+    return reading([rate("Download",r?.download?.mbps,"down_mbps"),rate("Upload",r?.upload?.mbps,"up_mbps"),
+      point("Ping", r?.ping?.ms, ms),point("Jitter", r?.ping?.jitter, ms)],speed);
   }],
   stChart: ["Speed tests · 30 d", el => {
     const tests = el.ncRows || [];
@@ -234,20 +266,26 @@ const other = {
   anDrivers: ["Unusual activity factors", (el,d) => drivers(d.insights?.latency?.anomaly_drivers?.shares)],
   audBody: ["Weekly audit", () => {
     const r = byId("audCard").ncReport;
-    return reading([point("Weekly score",r?.score,Math.round), point("Previous score",r?.prev?.score,Math.round),
+    const score = point("Weekly score",r?.score,Math.round);
+    if (score && finite(r?.prev?.score)) {
+      score.stats.reference = r.prev.score;
+      score.detail = "Previous week " + Math.round(r.prev.score);
+    }
+    return reading([score, point("Previous score",r?.prev?.score,Math.round),
       point("Recorded incidents",r?.incidents?.length)],"Compare the monitoring coverage before drawing conclusions across weeks.");
   }],
   audSecKpi: ["Weekly targets", () => {
     const items = byId("audCard").ncReport?.kpis;
     if (!items?.length) return;
     return reading(["pass","warn","fail","nodata"].map((k,i) => line(["Met","Close","Missed","No data"][i],
-      items.filter(v => v.status === k).length + " of " + items.length)), "Check missed targets first, then confirm how much of the week was monitored.");
+      items.filter(v => v.status === k).length + " of " + items.length, "", ["Met","Close","Missed","No data"][i],
+      {value:items.filter(v => v.status === k).length,count:items.length,reference:items.filter(v => v.status === "fail").length})), "Check missed targets first, then confirm how much of the week was monitored.");
   }],
   audSecHours: ["Ping by hour", () => {
     const a = byId("audCard").ncReport?.hours?.filter(h => finite(h.latency_p50)).sort((x,y) => x.latency_p50-y.latency_p50);
     if (!a?.length) return;
     return reading([a[0],a.at(-1)].map((h,i) => line(i ? "Highest median" : "Lowest median",ms(h.latency_p50),
-      String(h.hour).padStart(2,"0") + ":00")), "Check loss and the number of readings for each hour.");
+      String(h.hour).padStart(2,"0") + ":00", i ? "Highest median" : "Lowest median", {median:h.latency_p50})), "Check loss and the number of readings for each hour.");
   }],
   audSecCap: ["Traffic & capacity", () => {
     const a = byId("audCard").ncReport?.info;
@@ -257,8 +295,8 @@ const other = {
   audTrend: ["Score by week", el => {
     const a = el.ncRows?.slice().sort((x,y) => x.score-y.score);
     if (!a?.length) return;
-    return reading([line("Best week",Math.round(a.at(-1).score),a.at(-1).week),
-      line("Weakest week",Math.round(a[0].score),a[0].week)],"Open a week to check which targets moved the score.");
+    return reading([line("Best week",Math.round(a.at(-1).score),a.at(-1).week,"Best week", {value:a.at(-1).score,count:a.length}),
+      line("Weakest week",Math.round(a[0].score),a[0].week,"Weakest week", {value:a[0].score,count:a.length})],"Open a week to check which targets moved the score.");
   }],
   devChart: ["Hourly device usage", el => {
     const a = el.ncRows || [];
@@ -268,12 +306,12 @@ const other = {
   pingTbl: ["Ping test", (el,d) => {
     const t = d.test;
     return reading([t?.gateway,...(t?.internet || [])].map((p,i) => finite(p?.loss_pct) &&
-      line(["Router","Cloudflare","Google"][i],pct(p.loss_pct) + " loss",finite(p.avg) ? ms(p.avg) + " average" : "no replies")),latencyCheck);
+      line(["Router","Cloudflare","Google"][i],pct(p.loss_pct) + " loss",finite(p.avg) ? ms(p.avg) + " average" : "no replies", ["Router","Cloudflare","Google"][i], {value:p.loss_pct,reference:p.avg})),latencyCheck);
   }]
 };
 function radioWidths(radios) {
   return reading((radios || []).map((r,i) => finite(r.width_mhz) && line(r.band || "Radio " + (i+1),
-    num(r.width_mhz) + " MHz", finite(r.channel) ? "channel " + r.channel : "")), "Channel width alone cannot tell you the speed each device gets.");
+    num(r.width_mhz) + " MHz", finite(r.channel) ? "channel " + r.channel : "", r.band || "Radio", {value:r.width_mhz})), "Channel width alone cannot tell you the speed each device gets.");
 }
 
 // Match the exact buckets. Never align by array index or mix past and forecast.
@@ -291,7 +329,7 @@ function compare(cards) {
     const peak = Math.max(...ping.values.filter(finite));
     const meaning = peak > p ? "The overall ping peak of " + ms(peak) + " has no matching download reading, so it is excluded here."
       : "A shared timestamp does not show whether traffic caused the lag.";
-    return {text,meaning,mark:t,heading:"At the same time"};
+    return {text,meaning,mark:t,heading:"At the same time",stats:{value:s,median:middle,count:pairs.length},card:cards.find(c => c.series === ping)};
   }
   const uptime = cards.find(c => c.id === "relTiles")?.rows.find(r => r.label === "30 days");
   const days = cards.find(c => c.id === "relDays");
@@ -323,18 +361,22 @@ function compare(cards) {
   }
   return "";
 }
-// Form complete statements before choosing a focus. A small local model can
-// rank these, but it never gets to move a value from one series to another.
+// Attach only numeric summaries and public labels to the snapshot. Ranked device
+// and app names stay in the display text in this tab.
 function observations(cards) {
   const result = [];
   const paired = compare(cards);
-  if (paired) result.push({...paired, fact:paired.text, card:paired.card || cards.find(c => c.series), paired:true});
+  if (paired) {
+    const card = paired.card || cards.find(c => c.series);
+    result.push({...paired, fact:paired.text,card,paired:true,
+      metric:{id:card.id, name:paired.heading, paired:true, ...paired.stats}});
+  }
   for (const card of cards) {
     const livePing = card.id === "lmLat" && card.rows.find(r => r.label === "Internet");
     for (const row of card.rows) {
       const text = label => card.title + " · " + label + " " + row.value + (row.detail ? " · " + row.detail : "") + ".";
       result.push({text:row.display || row.sentence || text(row.label), fact:row.sentence || text(row.publicLabel),
-        meaning:row.meaning, card, row,
+        meaning:row.meaning, card, row, metric:{id:card.id,name:String(row.publicLabel).slice(0,100),...row.stats},
         // Keep a live latency overview useful if Qwen leads with loss or the router hop.
         context:livePing && row !== livePing ? [livePing.sentence, livePing.meaning].filter(Boolean).join(" ") : ""});
     }

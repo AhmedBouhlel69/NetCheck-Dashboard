@@ -1,4 +1,4 @@
-"""Phase 6: an LLM agent that chooses which evidence to read next, orchestrated and checked by code.
+"""Shared evidence planner for live investigations and offline evaluation.
 
 The loop, for one incident:
 
@@ -16,7 +16,6 @@ and is counted.
 
     python -m netcheck.agent.planner --incident 32            one investigation, step by step
     python -m netcheck.agent.planner --score --budget 3       the agent against fixed-order baselines
-    python -m netcheck.agent.planner --score --model qwen3:4b
 """
 from __future__ import annotations
 
@@ -27,21 +26,16 @@ import random
 import sys
 import tempfile
 import time
-import urllib.error
-import urllib.request
 from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
 from typing import Callable
 
-from . import causes, sim
+from . import causes
+from .llm import MODEL as DEFAULT_MODEL, Narrator
 from .evidence import MAX_WINDOW_S, Evidence, EvidenceSet, open_readonly, read_evidence
 from .label import DB, LABELS
 
-OLLAMA = "http://127.0.0.1:11434"
-DEFAULT_MODEL = "qwen2.5:1.5b-instruct"
-REQUEST_TIMEOUT_S = 20.0
-WARMUP_TIMEOUT_S = 180.0   # loading a model that only partly fits the GPU can take a minute
 ROW_CAP = 500
 
 # The checks the agent can choose: (source table, metric or None for every metric of that table).
@@ -62,7 +56,8 @@ CHECKS: dict[str, dict] = {
                      "text": "the router's 4G/5G radio: 5G attached or not, 5G cell changes, signal quality. "
                              "The key check when the internet was down or bad",
                      "causes": ("lte_fallback", "cell_switching", "weak_signal")},
-    "traffic": {"reads": (("quality", "wan_down"), ("quality", "wan_up"), ("speedtests", None), ("usage_hourly", None)),
+    "traffic": {"reads": (("quality", "wan_down"), ("quality", "wan_up"), ("quality", "device_count"),
+                         ("speedtests", None), ("usage_hourly", None)),
                 "text": "how much the home connection was downloading and uploading, and speed tests. Useful "
                         "when the connection was slow or bad but not down",
                 "causes": ("busy_network",)},
@@ -90,6 +85,10 @@ def _matches(row: Evidence, reads) -> bool:
     return any(row.source_table == table and (metric is None or row.metric == metric) for table, metric in reads)
 
 
+def check_rows(full: EvidenceSet, action: str) -> list[Evidence]:
+    return [row for row in full.records if _matches(row, CHECKS[action]["reads"])]
+
+
 def partial(full: EvidenceSet, read: list[str]) -> EvidenceSet:
     """The evidence an investigation has read: the alarm plus the chosen checks."""
     reads = ALARM + tuple(r for name in read for r in CHECKS[name]["reads"])
@@ -100,23 +99,32 @@ def partial(full: EvidenceSet, read: list[str]) -> EvidenceSet:
     return replace(full, records=records, source_counts=counts)
 
 
-def judge(incident: dict, full: EvidenceSet, baseline: EvidenceSet, read: list[str]) -> tuple[list, dict]:
+def assess(incident: dict, full: EvidenceSet, baseline: EvidenceSet, read: list[str]):
     """The rules' hypotheses and verdict on what was read. Never high while a check is unread."""
     ev = partial(full, read)
-    hyps, _usual = causes.evaluate(incident, ev, baseline)
-    verdict = causes.verdict(hyps, ev)
+    hyps, usual = causes.evaluate(incident, ev, partial(baseline, read))
+    verdict = causes.verdict([] if incident.get("kind") == "observation" else hyps, ev)
+    if incident.get("kind") == "observation":
+        verdict["missing"] = ["no incident logged at this point"]
     unread = [name for name in CHECKS if name not in read]
     if verdict["confidence"] == "high" and unread:
         verdict["confidence"] = "medium"
         verdict["missing"] = list(verdict.get("missing") or []) + [f"unread checks: {', '.join(unread)}"]
+    return ev, hyps, usual, verdict
+
+
+def judge(incident: dict, full: EvidenceSet, baseline: EvidenceSet, read: list[str]) -> tuple[list, dict]:
+    _, hyps, _, verdict = assess(incident, full, baseline, read)
     return hyps, verdict
 
 
 def observation(incident: dict, hyps: list, read: list[str], remaining: list[str], budget_left: int) -> str:
     """What the model sees: code-written words only (cause names, rule findings), never raw network text."""
     duration = (incident.get("end") or incident["start"]) - incident["start"]
-    lines = [f"Incident: {KIND_WORDS.get(incident.get('kind'), 'a connection problem')}, for {duration:.0f} seconds.",
-             "Checks read so far: " + (", ".join(read) if read else "none (only the alarm itself)") + "."]
+    subject = ("Chart observation with no logged incident. Check nearby readings."
+               if incident.get("kind") == "observation" else
+               f"Incident: {KIND_WORDS.get(incident.get('kind'), 'a connection problem')}, for {duration:.0f} seconds.")
+    lines = [subject, "Checks read so far: " + (", ".join(read) if read else "none") + "."]
     strong = [h for h in hyps if h.cause != "not_explained" and (h.direct or h.score >= causes.STRONG_SCORE)]
     weak = [h for h in hyps if h.cause != "not_explained" and h not in strong and h.score > 0]
     against = [h for h in hyps if h.cause != "not_explained" and h.score <= 0 and h.contradicting]
@@ -145,44 +153,65 @@ def random_order(seed: int) -> Decider:
     return lambda _obs, remaining, _read: (rng.choice(remaining), "random")
 
 
+def request_action(narrator: Narrator, obs: str, allowed: list[str]) -> str:
+    """Only check IDs cross the model boundary, never commands or a verdict."""
+    schema = {"type": "object", "properties": {"action": {"type": "string", "enum": allowed}},
+              "required": ["action"], "additionalProperties": False}
+    prompt = obs + "\nAllowed actions: " + ", ".join(allowed) + "."
+    raw = narrator._chat(prompt, model=DEFAULT_MODEL, system=SYSTEM, schema=schema)
+    result = json.loads(raw)
+    if not isinstance(result, dict) or set(result) != {"action"} or result["action"] not in allowed:
+        raise ValueError("invalid planner action")
+    return result["action"]
+
+
+def choose_live(narrator, incident, hypotheses, read, remaining, budget_left, can_finish=False):
+    """Choose one step on a background worker. Code always has a safe next step."""
+    fallback, _ = fixed_order("", remaining, read)
+    if narrator is None:
+        return fallback, "rules", "disabled"
+    if len(remaining) == 1 and not can_finish:
+        return fallback, "rules", "last_check"
+    try:
+        status = narrator.wait_ready(timeout=2.0)
+        if not status.get("enabled"):
+            return fallback, "rules", "disabled"
+        if status.get("state") != "ready" or status.get("model") != DEFAULT_MODEL:
+            return fallback, "fallback", "unavailable"
+        obs = observation(incident, hypotheses, read, remaining, budget_left)
+        allowed = remaining + (["finish"] if can_finish else [])
+        action = request_action(narrator, obs, allowed)
+        return action, "model", None
+    except (OSError, TimeoutError):
+        return fallback, "fallback", "unavailable"
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return fallback, "fallback", "invalid_action"
+
+
 def warm_up(model: str) -> float:
-    """Load the model before timing anything, so the first decisions aren't lost to a load-time timeout."""
     started = time.monotonic()
-    body = {"model": model, "stream": False, "keep_alive": "30m", "think": False,
-            "messages": [{"role": "user", "content": "ok"}], "options": {"num_ctx": 2048, "num_predict": 1}}
-    req = urllib.request.Request(f"{OLLAMA}/api/chat", json.dumps(body).encode(), {"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=WARMUP_TIMEOUT_S) as r:
-        r.read()
+    narrator = Narrator(enabled=lambda: True, model=model)
+    if narrator.wait_ready()["state"] != "ready":
+        raise RuntimeError(f"{DEFAULT_MODEL} is unavailable")
     return time.monotonic() - started
 
 
-def ollama_decider(model: str, stats: dict, think: bool = False) -> Decider:
-    """The LLM picks; anything invalid falls back to the rules' order for that step."""
+def ollama_decider(model: str, stats: dict) -> Decider:
+    """Use the same pinned model and validation for offline comparisons."""
+    narrator = Narrator(enabled=lambda: True, model=model)
+
     def decide(obs: str, remaining: list[str], read: list[str]) -> tuple[str, str]:
         allowed = remaining + (["finish"] if read else [])
-        schema = {"type": "object", "properties": {"action": {"type": "string", "enum": allowed}},
-                  "required": ["action"]}
-        body = {"model": model, "stream": False, "keep_alive": "30m", "format": schema, "think": think,
-                "options": {"temperature": 0, "num_ctx": 2048},
-                "messages": [{"role": "system", "content": SYSTEM},
-                             {"role": "user", "content": f"<data>\n{obs}\n</data>\nAllowed actions: "
-                                                         f"{', '.join(allowed)}. Reply as {{\"action\": \"...\"}}."}]}
         started = time.monotonic()
         try:
-            req = urllib.request.Request(f"{OLLAMA}/api/chat", json.dumps(body).encode(),
-                                         {"Content-Type": "application/json"})
-            with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT_S * (6 if think else 1)) as r:
-                text = json.loads(r.read(1_000_000))["message"]["content"]
-            action = json.loads(text).get("action")
-        except (urllib.error.URLError, TimeoutError, OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+            action = request_action(narrator, obs, allowed)
+        except (OSError, TimeoutError, ValueError, KeyError, TypeError, AttributeError) as exc:
             stats["errors"] = stats.get("errors", 0) + 1
-            stats.setdefault("error_kinds", set()).add(type(e).__name__)
+            stats.setdefault("error_kinds", set()).add(type(exc).__name__)
             action = None
         stats["calls"] = stats.get("calls", 0) + 1
         stats["seconds"] = stats.get("seconds", 0.0) + time.monotonic() - started
-        if action not in allowed:
-            if action is not None:
-                stats["invalid"] = stats.get("invalid", 0) + 1
+        if action is None:
             return fixed_order(obs, remaining, read)[0], "fallback"
         return action, "model"
     return decide
@@ -249,8 +278,8 @@ def best_possible(db: Path, truth: dict[int, str], budget: int) -> int:
     return hits
 
 
-def score_all(model: str | None, budget: int, real_db: Path = DB, seed: int = 7, show: bool = False,
-              think: bool = False) -> int:
+def score_all(model: str | None, budget: int, real_db: Path = DB, seed: int = 7, show: bool = False) -> int:
+    from . import sim
     with tempfile.TemporaryDirectory(prefix="netcheck-planner-") as d:
         sim_db = Path(d) / "netcheck.db"
         scenarios = sim.build(sim_db, seed=seed)
@@ -264,8 +293,8 @@ def score_all(model: str | None, budget: int, real_db: Path = DB, seed: int = 7,
         stats: dict = {}
         if model:
             print(f"Loading {model}: {warm_up(model):.0f} s\n")
-            contenders.append((f"agent ({model}{', thinking' if think else ''}), up to {budget}",
-                               ollama_decider(model, stats, think), budget, True))
+            contenders.append((f"agent ({model}), up to {budget}",
+                               ollama_decider(model, stats), budget, True))
         print(f"{'who picks the checks':42} {'real':>8} {'sim':>7} {'wrong high':>11} {'checks used':>12}")
         print(f"{f'best possible {budget} checks (ceiling)':42} {best_possible(real_db, real_truth, budget):>4}/"
               f"{len(real_truth):<3} {best_possible(sim_db, sim_truth, budget):>3}/{len(sim_truth):<3}")
@@ -296,20 +325,19 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m netcheck.agent.planner", description=__doc__.split("\n\n")[0])
     ap.add_argument("--incident", type=int, help="run one investigation and print each step")
     ap.add_argument("--score", action="store_true", help="score the agent against the baselines")
-    ap.add_argument("--model", default=DEFAULT_MODEL, help="Ollama model (use 'none' for the baselines only)")
+    ap.add_argument("--model", choices=(DEFAULT_MODEL, "none"), default=DEFAULT_MODEL, help="Ollama model (use 'none' for the baselines only)")
     ap.add_argument("--budget", type=int, default=3, help="most checks per investigation (1-5)")
-    ap.add_argument("--think", action="store_true", help="let a thinking model (Qwen3) reason before each choice")
     ap.add_argument("--show", action="store_true", help="with --score: list the agent's wrong answers")
     ap.add_argument("--db", type=Path, default=DB)
     args = ap.parse_args(argv)
     budget = max(1, min(5, args.budget))
     model = None if args.model == "none" else args.model
     if args.score:
-        return score_all(model, budget, args.db, show=args.show, think=args.think)
+        return score_all(model, budget, args.db, show=args.show)
     if args.incident is None:
         ap.error("give --incident ID or --score")
     stats: dict = {}
-    decide = ollama_decider(model, stats, args.think) if model else fixed_order
+    decide = ollama_decider(model, stats) if model else fixed_order
     r = investigate(args.db, args.incident, decide, budget)
     for n, s in enumerate(r["steps"], 1):
         print(f"step {n}: {s['action']} (chosen by {s['by']})")

@@ -1,20 +1,16 @@
-"""Local, extractive chart interpretation.
-
-The browser computes complete observations from the plotted data. Qwen reads
-them and chooses which answers the question. It cannot rewrite a number, an
-axis, a date or a recommendation. No model-generated prose goes to the page.
-"""
+"""Snapshot chat with a compatible extractive route for earlier dashboard tabs."""
 import json
 import threading
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from . import chart_assessment, chart_chat, chart_dialog, uptime_chat
 from .llm import MODEL, Narrator
 
 
 Reading = Annotated[str, Field(min_length=1, max_length=300)]
-ReadingList = Annotated[list[Reading], Field(min_length=1, max_length=24)]
+ReadingList = Annotated[list[Reading], Field(min_length=1, max_length=chart_chat.MAX_NOTES)]
 # Tabs opened before the chart picker update send one line per chart and
 # display the selected line directly. Keep those snapshots usable on retry.
 LegacySummary = Annotated[str, Field(min_length=1, max_length=1900)]
@@ -25,16 +21,28 @@ class ChartRequest(BaseModel):
     facts: ReadingList | LegacySummary
     question: str = Field(default="", max_length=240)
     previous_question: str = Field(default="", max_length=240)
+    notes: list[chart_chat.Note] | None = Field(default=None, min_length=1, max_length=chart_chat.MAX_NOTES)
+    history: list[chart_chat.Turn] = Field(default_factory=list, max_length=4)
+    investigation_source: int | None = Field(default=None, ge=0, lt=chart_chat.MAX_NOTES)
+    investigation_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
 
-    @field_validator("facts")
-    @classmethod
-    def fit_context(cls, facts):
-        if isinstance(facts, str):
-            if len(facts.splitlines()) > 24:
+    @model_validator(mode="after")
+    def match_snapshot(self):
+        if self.notes is not None:
+            if isinstance(self.facts, str) or len(self.notes) != len(self.facts):
+                raise ValueError("one note per chart observation is required")
+            if self.investigation_source is not None and self.investigation_source >= len(self.facts):
+                raise ValueError("investigation reference is outside this snapshot")
+            if any(i >= len(self.facts) for t in self.history for i in t.sources):
+                raise ValueError("prior reference is outside this snapshot")
+        # Earlier clients send every reading to the model. With retrieval,
+        # a full dashboard can be larger, but only the best few notes are sent.
+        elif isinstance(self.facts, str):
+            if len(self.facts.splitlines()) > 24:
                 raise ValueError("too many chart summaries")
-        elif sum(map(len, facts)) > 2600:
+        elif len(self.facts) > 24 or sum(map(len, self.facts)) > 2600:
             raise ValueError("chart summary too long")
-        return facts
+        return self
 
 
 _SYSTEM = """You are the NetCheck chart interpreter. Pick the best observation to answer the user's question.
@@ -43,9 +51,51 @@ Use the reading exactly as given. For a question about something else choose 0."
 _slot = threading.BoundedSemaphore(1)
 
 
-def interpret(req: ChartRequest, narrator: Narrator) -> dict:
+def interpret(req: ChartRequest, narrator: Narrator, investigation=None) -> dict:
+    result = _interpret(req, narrator, investigation)
+    return chart_dialog.polish(req, result) if req.notes else result
+
+
+def _interpret(req: ChartRequest, narrator: Narrator, investigation=None) -> dict:
+    context = {}
+    assessment = None
+    if req.notes:
+        indexes = chart_chat.retrieve(req)
+        finding = chart_chat.investigation_note(req, investigation, indexes)
+        if not finding:
+            # Conversational questions (overall status, problems, activities,
+            # follow-ups and small talk) are planned across the whole snapshot.
+            ask = chart_dialog.understand(req, chart_dialog.classifier(narrator, _slot))
+            plan = chart_dialog.plan(req, ask, indexes)
+            if plan:
+                return chart_dialog.reply(req, plan, narrator, _slot)
+        if finding and req.investigation_source is not None:
+            indexes = [req.investigation_source]
+        context = {"sources": indexes, "finding": finding.statement if finding else "",
+                   "window_readings": finding.readings if finding else ""}
+        if finding and finding.trace and indexes:
+            # The exact sequence and authorship already exist in the saved log.
+            return {"source": "investigation", **context}
+        if not finding and chart_chat.asks_for_job(req.question):
+            return {"source": "measurements", "reason": "no_job", **context, "sources": []}
+        if not indexes:
+            return {"source": "measurements", "reason": "outside", **context}
+
+        if not finding:
+            assessment = uptime_chat.assess(req, indexes) or chart_assessment.assess(req, indexes)
+            if assessment:
+                context["assessment"] = True
+                context["basis"] = assessment.basis
+                context["lookup"] = bool(chart_assessment._LOOKUP.search(req.question))
+                if assessment.direct:
+                    return {"source": "measurements", "answer": assessment.text, **context}
+
     def fallback(reason):
-        return {"source": "measurements", "reason": reason}
+        if assessment:
+            context["answer"] = assessment.text
+        elif req.notes:
+            context["excerpt"] = chart_chat.excerpt(req, indexes, finding)
+        return {"source": "measurements", "reason": reason, **context}
 
     state = narrator.status()
     if not state["enabled"]:
@@ -55,6 +105,11 @@ def interpret(req: ChartRequest, narrator: Narrator) -> dict:
     if state.get("busy") or not _slot.acquire(blocking=False):
         return fallback("busy")
     try:
+        if req.notes:
+            answer = chart_chat.compose(req, narrator, indexes, finding, assessment)
+            if not answer:
+                return fallback("unverified")
+            return {"source": "ollama", "model": MODEL, "answer": answer, **context}
         legacy = isinstance(req.facts, str)
         readings = [s.strip() for s in req.facts.splitlines() if s.strip()] if legacy else req.facts
         options = {str(i): fact for i, fact in enumerate(readings, 1)}
@@ -74,7 +129,7 @@ def interpret(req: ChartRequest, narrator: Narrator) -> dict:
         if legacy:
             return {"source": "ollama", "model": MODEL, "answer": options[focus]}
         return {"source": "ollama", "model": MODEL, "index": int(focus) - 1}
-    except ValueError:
+    except (ValueError, TypeError, KeyError, AttributeError):
         return fallback("unverified")
     except (OSError, TimeoutError):
         return fallback("offline")
