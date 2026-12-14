@@ -158,8 +158,25 @@ The models were checked on synthetic history with known answers:
 
 `NETCHECK_DATA=<folder>` runs NetCheck on a different data folder (useful for demos).
 
+## Assistant
+
+The **Assistant** button in the bottom-right corner opens Interpreter or Analyst.
+
+### Interpreter
+
+Choose a chart, several charts or **Entire page** to start a conversation. Interpreter captures the readings once so the values stay the same as you ask follow-up questions. Select a citation to view the original measurements. Refreshing the snapshot, changing the selection or leaving Interpreter starts a new conversation.
+
+- Ask in your own words. NetCheck grades every reading in the snapshot and notes anything unusual, such as a ping spike, packet loss or outages. Questions about the whole connection (“Is my connection OK?”, “Anything weird?”, “Should I be worried?”, “Any drops?”) are answered from all of these readings, not just the closest one. A rating answer also mentions a spike that the median hides.
+- Ask whether the connection suits an activity (“Good enough for gaming?”, “Can I do Zoom calls?”, “Will Netflix buffer?”). Each activity is judged on the readings that matter for it. Streaming needs a speed test, because usage charts can't show what the line can carry.
+- Follow-ups use the conversation so far: “Tell me more” adds something not yet said, “Explain like I'm 5” rephrases the last answer in plain words, “What about the other one?” moves to the next reading, and repeated questions never get a word-for-word repeat. Interpreter also replies to greetings and thanks, and says when a reading you ask about is not in the snapshot.
+- NetCheck writes each answer from the measurements. When Qwen 2.5 1.5B is on, it classifies questions the built-in patterns don't recognise and may reword the answer. That wording is shown only if every rating, number, time and topic in it matches NetCheck's version and it adds no causes or advice. Otherwise NetCheck's own wording is shown.
+- Ask “Is that good?”, “Why?” or “What should I check next?” to follow up on a reading. Interpreter uses the dashboard's rating thresholds where available. For traffic, rankings and other charts without a quality rating, it compares readings with the selected baseline or explains which information is missing. Exact comparisons and fallback answers are labeled **NetCheck · Measurements**.
+- **Investigate** checks stored network history from five minutes before a selected measurement to two minutes after it, stopping at the snapshot time. These samples can be less frequent than the live measurements. Ask about nearby jitter, the recorded findings or the checks Qwen selected. The investigation is saved locally. The conversation stays in the dashboard tab.
+- Qwen can choose the order of a limited set of read-only investigation checks. NetCheck rules determine causes and confidence. If the local model is unavailable or switched off, the checks run in a predefined order and the readings remain available.
+
 ## NetCheck Analyst
-The **Analyst** button (bottom right, or press `/`) opens a side panel that interprets NetCheck's own measurements. It is not a chatbot: it only talks about this network, runs entirely on this PC (nothing is sent anywhere), and never invents a number. Every figure in an answer is read from the same data the pages show, and each one can show how it was computed.
+
+Choose **Assistant → Analyst** or press `/` to open the existing network analysis panel. It works on this PC and can show how it calculated the figures in an answer.
 
 - **Briefing**: opening it on a page gives a plain summary of that page, plus *Things I noticed*: findings compared with your own normal (an outage, latency or data use well above usual, more 5G drops than usual, a data plan that will run out early, a device using far more than usual, a new device, a slow speed test).
 - **Questions** in everyday words, with suggestions and autocomplete: *Why is it slow?* · *Is it my Wi-Fi or the internet?* · *What was the worst ping yesterday evening?* · *How often was latency above 200 ms today?* · *How much did the TV use this week vs last week?* · *Will my data last the month?* · *Why does 5G keep dropping?* · *When is the best time for video calls?* · *What is SINR?* Times ("tonight", "at 9pm", "between 8 and 10pm", "last week", "on Saturday"), devices (by name, even misspelled, or by kind: "the cameras"), worst/best/average/total, thresholds and comparisons are understood, and follow-ups like *and yesterday?* or *what about the TV?* keep the topic.

@@ -31,6 +31,7 @@ All screenshots show **sample data**: device names, addresses, network names, pr
 - **Weekly SLA and QoS audit.** A report card with a score, KPIs against targets you can edit, findings and actions, as a web page, PDF or CSV.
 - **Forecasts and unusual activity.** Data-plan run-out dates, anomaly detection and "why" explanations (SHAP) for every model.
 - **The Analyst.** A local assistant that explains your own figures in everyday words. It is not a chatbot and sends nothing anywhere.
+- **The Interpreter.** A local chat about the charts you pick, or the whole page. Ask in your own words ("Is my connection OK?", "Anything weird?", "Good enough for gaming?", "Explain like I'm 5") and it answers from every reading in the snapshot, flags spikes, packet loss and outages, remembers the conversation and cites the charts it used. NetCheck writes each answer from the measurements. With the optional local Qwen 2.5 1.5B model (through [Ollama](https://ollama.com)), Qwen understands unusual wording, rewords answers that pass a fact check, and can choose the order of read-only **Investigate** checks around a peak. Without Ollama, everything except the rewording still works.
 - **Phone view.** Open NetCheck on your phone over the home Wi-Fi, behind a PIN, with a QR code to get there.
 
 ## Quick start
@@ -129,7 +130,7 @@ Turn it on in **Settings > NetCheck app**. Windows asks once for admin permissio
 
 ## Privacy and security
 
-**What leaves your PC.** NetCheck runs locally. The Analyst and all the models run on your machine, with no accounts and no telemetry. It contacts these services:
+**What leaves your PC.** NetCheck runs locally. The Analyst, the Interpreter and all the models run on your machine, with no accounts and no telemetry. Qwen is reached only through Ollama on `127.0.0.1`, and chart questions and readings are never sent anywhere else. It contacts these services:
 
 - `ipinfo.io`: your public IP, provider and city, when you press "Run check" on the Connection page.
 - `api.macvendors.com`: only the first 3 bytes of a device's MAC (its maker), automatically for each new device the scan finds. Results are cached in `data/vendors.json`.
@@ -163,7 +164,11 @@ There is no build step: the dashboard is plain JavaScript, HTML and CSS under `n
 pip install -r requirements.txt
 python -m uvicorn netcheck.server:app --host 127.0.0.1 --port 8765 --reload
 python -m netcheck.analyst.eval   # checks the Analyst on phrasings it was not trained on
+python -m pytest tests            # Interpreter, investigations and planner tests (some need Node)
+node --test tests/chart-reader.test.js
 ```
+
+To try the Interpreter's local model, install [Ollama](https://ollama.com), run `ollama pull qwen2.5:1.5b-instruct`, then switch on Local AI in Settings.
 
 Set `NETCHECK_DATA=<folder>` to run against a separate data folder, for demos or experiments. Keep `data/` out of every commit, issue and screenshot: it holds your devices, addresses and router login.
 

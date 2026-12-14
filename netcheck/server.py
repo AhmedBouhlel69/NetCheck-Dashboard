@@ -2032,7 +2032,7 @@ def investigation_start(req: InvestigationStartReq):
         elif req.window:
             job = investigations.start_window(req.window.get("start"), req.window.get("end"),
                                               req.objective or "Investigate these measurements",
-                                              req.intent or "analyst", req.budget)
+                                              req.intent or "analyst", req.budget, req.window.get("focus"))
         else:
             raise ValueError("provide an incident id, anomaly id, or time window")
     except LookupError as exc:
@@ -2075,7 +2075,8 @@ def narrator_feedback(investigation_id: str, req: NarratorFeedbackReq):
 
 @app.post("/api/agent/interpret")
 def interpret_charts(req: ChartRequest):
-    return interpret(req, narrator)
+    job = investigations.get(req.investigation_id) if req.investigation_id and req.notes else None
+    return interpret(req, narrator, job)
 
 
 @app.get("/api/agent/narrator")

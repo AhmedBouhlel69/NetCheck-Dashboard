@@ -105,7 +105,7 @@ function paintMarks() {
     if (!snapshot || i < 0) continue;
     const {day,cell} = chosen[i], p = el.ncPlot;
     const focus = snapshot.focus;
-    const mark = focus?.paired ? focus.mark : focus?.card === chosen[i] ? focus.row?.mark ?? chosen[i].mark : chosen[i].mark;
+    const mark = focus?.paired ? focus.mark : focus?.card === chosen[i] ? focus.row?.mark : chosen[i].mark;
     if (mark != null && p && p.times.some(t => +t === mark)) {
       const step = p.step || 0, from = +p.times[0], to = +p.times.at(-1) + step;
       if (to > from) {
@@ -233,16 +233,17 @@ function run() {
   const chosen = NC.chartReader.list().filter(c => c.rows && (page || selected.has(c.id)));
   if (!chosen.length) { reset(); return; }
   const readings = NC.chartReader.observations(chosen);
-  snapshot = {cards:chosen, readings, previous:""};
-  const stamp = new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"});
-  main.innerHTML = `<div class="ip-row ip-snap"><button data-ip="edit">${icon("back")} Change charts</button><small>${stamp}</small>${tool("refresh","Refresh snapshot")}</div>
-    <div class="ip-results"><div><div class="ip-answer" aria-live="polite"></div>
-    <div class="ip-compare" hidden></div>
-    <div class="ip-next"><b>Next check</b><p>${esc(chosen[0].check)}</p></div></div>
+  snapshot = {cards:chosen, readings, history:[], captured:Date.now(), job:null};
+  const stamp = new Date(snapshot.captured).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"});
+  main.innerHTML = `<div class="ip-row ip-snap"><button data-ip="edit">${icon("back")} Charts</button>
+    <button data-ip="sources" aria-expanded="false">Evidence · ${chosen.length}</button>
+    <small>${stamp}</small>${tool("refresh","New snapshot and chat")}</div>
+    <div class="ip-results"><div class="ip-thread" role="log" aria-label="Conversation about these charts" aria-live="polite"></div>
     <div class="ip-evidence"><h3>Evidence <span>· ${chosen.length}</span></h3>${chosen.map(evidence).join("")}</div></div>`;
   foot.hidden = false;
-  foot.innerHTML = `<form><input required maxlength="240" aria-label="Ask about this snapshot" placeholder="Ask about these readings…" autocomplete="off"><button aria-label="Ask Interpreter">${icon("send")}</button></form>
-    <small>Follow-ups use the snapshot from ${stamp}.</small>`;
+  foot.innerHTML = `<div class="ip-prompts"></div>
+    <form><input required maxlength="240" aria-label="Ask about this snapshot" placeholder="Ask about these charts…" autocomplete="off"><button type="submit" aria-label="Ask Interpreter">${icon("send")}</button></form>
+    <small>Local chat · Refreshing starts a new snapshot.</small>`;
   foot.querySelector("form").onsubmit = e => {
     e.preventDefault();
     const input = foot.querySelector("input"), q = input.value.trim();
@@ -250,12 +251,78 @@ function run() {
   };
   main.scrollTop = 0; paintMarks(); ask("");
 }
+function showEvidence(on) {
+  const b = find('[data-ip="sources"]');
+  b.setAttribute("aria-expanded", String(on));
+  b.textContent = on ? "Back to chat" : "Evidence · " + snapshot.cards.length;
+  find(".ip-results").classList.toggle("ip-show-sources",on);
+}
+function appendTurn(q) {
+  showEvidence(false);
+  const thread = find(".ip-thread");
+  const turn = document.createElement("div");
+  turn.className = "ip-turn";
+  turn.innerHTML = (q ? '<div class="ip-q">' + esc(q) + '</div>' : "") +
+    '<div class="ip-answer"><p class="ip-reading">Reading your charts…</p></div>';
+  thread.append(turn); thread.scrollTop = thread.scrollHeight;
+  return turn.querySelector(".ip-answer");
+}
+function focusReading(picked) {
+  snapshot.focus = picked;
+  find(".ip-evidence").querySelectorAll(".ip-card").forEach((el,i) => {
+    const focus = picked?.card === snapshot.cards[i];
+    el.classList.toggle("ip-focus",focus);
+    const trace = focus && picked.row?.trace || snapshot.cards[i].trace;
+    const old = el.querySelector(".ip-spark");
+    if (old && trace) old.outerHTML = sparkline(trace);
+    el.querySelectorAll(".ip-measure").forEach((m,j) => m.classList.toggle("ip-emphasis",picked?.row === snapshot.cards[i].rows[j]));
+  });
+  paintMarks();
+}
+function prompts() {
+  const list = find(".ip-prompts");
+  list.innerHTML = "";
+  if (snapshot.job && !snapshot.investigating) {
+    list.innerHTML = '<button data-ask="What did the investigation find?">Explain findings</button>' +
+      '<button data-ask="Which checks did Qwen choose?">Check order</button>';
+  }
+  if (!snapshot.investigating) {
+    const r = snapshot.focus;
+    // Only time-based, measured network readings have a point to investigate.
+    const t = r?.mark ?? r?.row?.mark;
+    if (t > 0 && t !== snapshot.job?.ms && t <= snapshot.captured && !["fcChart","hourChart","devChart","stChart"].includes(r.card.id)) {
+      const label = new Date(t).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+      list.innerHTML += `<button data-investigate="${t}" title="Check recorded network conditions around this time">${icon("locate")} Investigate ${esc(label)}</button>`;
+    }
+  }
+  const current = snapshot.focus, last = snapshot.history.at(-1)?.question || "";
+  const suggest = (label, question) => {
+    if (last === question || list.childElementCount >= 4) return;
+    const b = document.createElement("button");
+    b.textContent = label; b.dataset.ask = question;
+    list.append(b);
+  };
+  if (current && !snapshot.job) {
+    if (current.row?.uptime && current.card.rows.length > 1) {
+      suggest("Compare uptime", "Compare my uptime across all periods");
+    } else if (!current.paired && /^(lmLat|latChart|cnChart|hmHero|mobNow|mobChart|pingTbl|rtHealth|stHero|audBody)$/.test(current.card.id)) {
+      if (!last) suggest("Is this good?", "Is this good?");
+      else suggest("Why?", "Why is that?");
+    } else if (current.row?.mark && !/when/i.test(last)) {
+      suggest("When?", "When was that?");
+    }
+    if (snapshot.cards.length > 1) suggest("Compare", "Compare these charts");
+    else if (current.card.rows.length > 1 && !current.row?.uptime) suggest("Compare", "Compare these readings");
+  }
+  suggest("Next check", "What should I check next?");
+  if (current && !list.childElementCount) suggest("Explain", "What does that mean?");
+}
 const reasons = {
   disabled:"Local AI is off in Settings.",
   loading:"Qwen is starting. Try again in a moment.",
   busy:"Qwen is finishing another answer.",
   offline:"Ollama or Qwen is unavailable on this PC.",
-  unverified:"The reply didn’t pass the measurement checks.",
+  unverified:"Showing chart notes because Qwen’s wording couldn’t be verified.",
   rejected:"NetCheck couldn’t read this chart snapshot. Refresh the page and select the charts again.",
   blocked:"NetCheck denied this request. Open the dashboard on the monitoring PC.",
   unavailable:"This NetCheck service doesn’t have the Interpreter endpoint. Reload the dashboard after updating NetCheck.",
@@ -263,30 +330,32 @@ const reasons = {
   server:"NetCheck had an error while interpreting the snapshot.",
   failed:"Couldn’t connect to the NetCheck service on this PC."
 };
-async function ask(q) {
+async function ask(q, retryTarget=null) {
   if (!snapshot || request) return;
   const ctl = new AbortController();
   request = ctl;
-  const target = find(".ip-answer"), submit = foot.querySelector("button");
-  const question = q ? '<div class="ip-q">' + esc(q) + '</div>' : "";
-  const title = '<b>' + icon("spark") + ' Selected by Qwen 2.5 1.5B</b>';
-  target.innerHTML = question + '<p class="ip-reading">Reading the snapshot…</p>';
-  main.scrollTop = 0; submit.disabled = true;
-  const timeout = setTimeout(() => ctl.abort(),14000);
-  const {readings, previous} = snapshot;
-  const candidates = NC.chartReader.candidates(readings,q);
-  const body = JSON.stringify({facts:candidates.map(r => r.fact),question:q,previous_question:previous});
+  const target = retryTarget || appendTurn(q);
+  const submit = foot.querySelector("form button");
+  target.innerHTML = '<p class="ip-reading">Reading your charts…</p>';
+  submit.disabled = true;
+  find(".ip-prompts").innerHTML = "";
+  const timeout = setTimeout(() => ctl.abort(),16000);
+  const {readings, history, job} = snapshot;
+  const body = JSON.stringify({
+    facts:readings.map(r => r.fact),
+    notes:readings.map(r => ({chart:r.card.title, meaning:r.meaning || "", check:r.card.check, uptime:r.row?.uptime, metric:r.metric})),
+    question:q,history:history.slice(-4),investigation_id:job?.id,investigation_source:job?.source
+  });
   let data;
   try {
     for (let attempt=0; attempt<5 && !ctl.signal.aborted; attempt++) {
       const res = await fetch("/api/agent/interpret", {method:"POST", signal:ctl.signal, headers:{"Content-Type":"application/json"},body});
       if (!res.ok) {
         const reason = {400:"rejected", 403:"blocked", 404:"unavailable", 413:"rejected", 422:"rejected"}[res.status];
-        data = {reason:reason || "server"};
-        break;
+        data = {reason:reason || "server"}; break;
       }
       data = await res.json();
-      if (!["loading","busy"].includes(data.reason) || attempt === 4) break;
+      if (data.answer || !["loading","busy"].includes(data.reason) || attempt === 4) break;
       await new Promise(resolve => setTimeout(resolve, 500 + 400 * attempt));
     }
     if (ctl.signal.aborted) data = {reason:"timeout"};
@@ -296,38 +365,174 @@ async function ask(q) {
   if (request !== ctl) return;
   request = null; submit.disabled = false;
   const model = data.source === "ollama";
-  const picked = model ? candidates[data.index] : candidates[0];
-  const extra = find(".ip-compare");
-  const related = readings[0].paired && picked !== readings[0] && !q ? readings[0] : null;
-  const context = !q && picked?.context;
-  const detail = related?.text || context || picked?.meaning;
-  extra.hidden = !detail;
-  if (detail) extra.innerHTML = "<b>" + (related?.heading || (context ? "Internet ping" : "What it means")) +
-    "</b><p>" + esc(detail) + "</p>";
-  find(".ip-next p").textContent = (picked || readings[0]).card.check;
-  if (model) {
-    target.innerHTML = question + title + "<p>" + esc(picked?.text || "These charts don’t contain the answer. Try asking about a peak, median or time.") + "</p>";
-    snapshot.previous = picked ? q : "";
-  } else {
-    snapshot.retry = q;
-    const summary = picked.text;
-    target.innerHTML = question + '<b>Measurements only</b><p>' + esc(summary) + '</p><small>' + esc(reasons[data.reason] || reasons.server) +
-      '</small> <button data-ip="retry">Try again</button>';
+  const indexes = data.sources || [0];
+  const picked = readings[indexes[0]];
+  if (!picked && data.answer) {
+    // Small talk and questions about readings that are not in the snapshot.
+    target.innerHTML = `<b>${icon("spark")}${model ? "Qwen 2.5 1.5B" : "NetCheck"}</b><p>${esc(data.answer)}</p>`;
+    if (!retryTarget) history.push({question:q,sources:[],investigation:false,answer:data.answer.slice(0,600),intent:data.intent || ""});
+    prompts(); return;
   }
-  snapshot.focus = picked;
-  find(".ip-evidence").querySelectorAll(".ip-card").forEach((el,i) => {
-    const focus = picked?.card === snapshot.cards[i];
-    el.classList.toggle("ip-focus", focus);
-    const trace = focus && picked.row?.trace || snapshot.cards[i].trace;
-    const old = el.querySelector(".ip-spark");
-    if (old && trace) old.outerHTML = sparkline(trace);
-    el.querySelectorAll(".ip-measure").forEach((m,j) => m.classList.toggle("ip-emphasis",picked?.row === snapshot.cards[i].rows[j]));
-  });
-  paintMarks();
+  if (!picked) {
+    target.innerHTML = data.reason === "no_job"
+      ? "<b>No linked investigation yet</b><p>Choose a measured peak and use Investigate to check nearby network history.</p>"
+      : "<b>Outside this snapshot</b><p>I can’t answer that from the selected charts. Try asking about a measured peak, a median or a comparison.</p>";
+    prompts(); return;
+  }
+  const cited = indexes.map(i => readings[i]);
+  const direct = data.source === "measurements" && data.assessment;
+  const link = (r,i) => {
+    const num = snapshot.cards.indexOf(r.card) + 1;
+    const showRow = r.row?.uptime || (r.row && cited.some(other => other !== r && other.card === r.card));
+    const title = showRow ? r.card.title + " · " + r.row.publicLabel : r.card.title;
+    return `<button data-cite="${indexes[i]}" title="View chart evidence"><i>${num}</i>${esc(title)}</button>`;
+  };
+  const proof = [...new Set(cited.map(r => r.text))].map(t => '<p>' + esc(t) + '</p>').join("");
+  const next = /check next|what (can|should) i do|recommend/i.test(q);
+  const explanation = data.answer || data.excerpt;
+  let detail = data.dialog ? "" : next ? picked.card.check : picked.meaning || (!q && picked.context);
+  if (detail && (explanation?.includes(detail) || (picked.row?.uptime && cited.length > 1))) detail = "";
+  if ((model || direct) && !next && detail && detail.startsWith("NetCheck rates the median") && /median/i.test(explanation)) {
+    detail = detail.slice(detail.indexOf(".") + 1).trim();
+  }
+  const basis = data.basis && !explanation?.includes(data.basis) ? data.basis : "";
+  const timing = data.lookup && cited.length === 1 && /\b(?:when|what time)\b/i.test(q) && picked.row?.mark;
+  if (timing) detail = "";
+  const finding = data.finding && job ? `<button data-ip="finding" data-job="${esc(job.id)}">${icon("locate")} Investigation</button>` : "";
+  const repeated = q && history.at(-1)?.sources.join() === indexes.join() && !data.basis &&
+    !/\b(?:when|how (?:high|low|much|many)|time|value|peak|median|uptime|coverage)\b/i.test(q);
+  let evidence = `<div class="ip-proof">${proof}${detail ? "<p>" + esc(detail) + "</p>" : ""}</div>`;
+  if (finding) {
+    evidence = data.window_readings ? `<div class="ip-proof"><small>Stored readings near the selected point</small><p>${esc(data.window_readings)}</p></div>` : "";
+  } else if (explanation && repeated && !data.lookup) {
+    evidence = '<details class="ip-repeated"><summary>View readings</summary>' + evidence + '</details>';
+  }
+  const trace = data.source === "investigation";
+  const heading = trace ? "Investigation log" : timing ? "NetCheck · Measurements" : model ? "Qwen 2.5 1.5B" :
+    direct ? "NetCheck · Measurements" : explanation ? "NetCheck · Chart notes" : "Measurements only";
+  target.innerHTML = `<b>${icon("spark")}${heading}</b>
+    ${data.lookup && !finding ? evidence : ""}
+    ${!timing && explanation && explanation !== data.finding ? '<p>' + esc(explanation) + '</p>' : ""}
+    ${data.finding && !explanation?.includes(data.finding) ? '<p>' + esc(data.finding) + '</p>' : ""}
+    ${basis && !timing ? '<small>' + esc(basis) + '</small>' : ""}
+    ${data.lookup && !finding ? "" : evidence}
+    <div class="ip-refs">${cited.map(link).join("")}${finding}</div>`;
+  if (!model && !trace && !direct) {
+    target.insertAdjacentHTML("beforeend",'<small>' + esc(reasons[data.reason] || reasons.server) + '</small>');
+    if (["loading","busy","offline","failed","server","timeout"].includes(data.reason)) {
+      const retry = document.createElement("button"); retry.textContent = "Try again"; retry.dataset.ip = "retry";
+      retry.onclick = () => ask(q,target); target.append(retry);
+    }
+  }
+  if (!retryTarget) history.push({question:q,sources:indexes.slice(0,3),investigation:!!finding,
+    answer:(explanation || "").slice(0,600),intent:data.intent || ""});
+  if (matchMedia("(pointer:fine)").matches && (document.activeElement === document.body || document.activeElement === submit))
+    foot.querySelector("input").focus({preventScroll:true});
+  focusReading(picked); prompts();
+  if (!retryTarget) {
+    const thread = find(".ip-thread");
+    thread.scrollTop = Math.min(thread.scrollHeight - thread.clientHeight, target.parentElement.offsetTop);
+  }
+}
+
+const checkNames = {restart:"Restart history",router_health:"Router health",local_path:"Wi-Fi link",
+  mobile_radio:"Mobile signal",traffic:"Traffic",outside_path:"Final review"};
+function paintJob(target, job) {
+  const steps = job.steps || [], done = ["complete","cancelled","error","budget_exhausted"].includes(job.status);
+  const title = ({complete:"Investigation complete",cancelled:"Investigation cancelled",error:"Investigation failed",
+    budget_exhausted:"Check limit reached",cancelling:"Cancelling…"})[job.status] || "Checking network history…";
+  const cause = key => window.NCAI?.causeName(key) || key.replaceAll("_"," ");
+  const ordered = steps.some(s => s.by === "model");
+  let html = `<b>${icon("locate")}${title}</b><small>${ordered ? "Qwen 2.5 1.5B + NetCheck" : steps.length ? "NetCheck rules" : "Read-only investigation"} · ${steps.length} checks</small>`;
+  const plan = steps.map(s => {
+    const detail = job.matched_incident && s.supported?.length ? s.supported.map(cause).join(", ") : s.evidence_ids.length ? "Reviewed" : "No readings";
+    return `<li><span>${esc(checkNames[s.check] || s.check)}<small>${esc(detail)}</small></span><em>${s.by === "model" ? "Qwen" : "Rules"}</em></li>`;
+  }).join("");
+  if (plan) html += '<ol class="ip-plan">' + plan + '</ol>';
+  if (steps.some(s => s.by === "fallback")) html += '<small>NetCheck used its rules where Qwen couldn’t choose a check.</small>';
+  if (job.planner?.finished_early) html += '<small>No further recorded evidence was available.</small>';
+  if (job.window_readings?.length && done) {
+    const fmt = v => v.toLocaleString(undefined,{maximumFractionDigits:2});
+    const stamp = t => new Date(t * 1000).toLocaleTimeString();
+    html += '<small>Stored readings · ' + esc(stamp(job.window.start)) + ' – ' + esc(stamp(job.window.end)) + '</small>';
+    html += job.window_readings.map(r =>
+      `<div class="ip-measure"><span>${esc(r.name)}</span><b>${esc(fmt(r.median))} ${esc(r.unit)}</b>
+       <small>${r.count === 1 ? "One reading" : "Median of " + r.count + " · range " + esc(fmt(r.min)) + " – " + esc(fmt(r.max))}</small></div>`).join("");
+  }
+  target.querySelector(".ip-progress").innerHTML = html;
+  const stop = target.querySelector("[data-stop]");
+  stop.hidden = done;
+  if (done) target.querySelector("details").open = false;
+  return done;
+}
+
+async function investigate(ms) {
+  if (!snapshot || snapshot.investigating || request || !Number.isFinite(ms) || ms > snapshot.captured) return;
+  const context = snapshot, source = snapshot.readings.indexOf(snapshot.focus);
+  context.investigating = true; prompts();
+  const t = ms/1000, stamp = new Date(ms).toLocaleString();
+  const target = appendTurn("Investigate " + stamp);
+  target.innerHTML = '<details open><summary>Investigation steps</summary><div class="ip-progress"></div></details><div class="ip-outcome"></div><button data-stop hidden>Cancel investigation</button>';
+  const stop = target.querySelector("[data-stop]");
+  try {
+    const response = await fetch("/api/investigations",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({intent:"chart",objective:"Investigate chart readings around " + stamp,
+        window:{start:t-300,end:Math.min(context.captured/1000,t+120),focus:t}})});
+    if (!response.ok) throw new Error();
+    const {id} = await response.json();
+    const path = "/api/investigations/" + encodeURIComponent(id);
+    stop.onclick = async () => {
+      stop.disabled = true; stop.textContent = "Cancelling…";
+      try { if (!(await fetch(path+"/cancel",{method:"POST"})).ok) throw new Error(); }
+      catch { stop.textContent = "Retry cancellation"; stop.disabled = false; }
+    };
+    while (snapshot === context) {
+      const response = await fetch(path,{cache:"no-store"});
+      if (!response.ok) throw new Error();
+      const job = await response.json();
+      if (snapshot !== context) return;
+      const thread = find(".ip-thread"), near = thread.scrollHeight - thread.clientHeight - thread.scrollTop < 72;
+      if (paintJob(target,job)) {
+        const outcome = target.querySelector(".ip-outcome");
+        if (["complete","budget_exhausted"].includes(job.status)) {
+          context.job = {id:job.id, ms, source};
+          target.id = "ipJob-" + job.id;
+          const v = job.verdict;
+          outcome.innerHTML = `<b>${icon("spark")}${job.planner?.model ? "Qwen + NetCheck" : "NetCheck rules"}</b>
+            <p>${esc(job.narrative || "No clear finding in this window.")}</p>
+            <small>${job.matched_incident ? esc(v.confidence) + " confidence · " : ""}${job.steps.length} checks</small>`;
+        } else {
+          outcome.textContent = job.status === "cancelled" ? "Investigation cancelled." : "The investigation couldn’t finish.";
+          target.removeAttribute("id");
+        }
+        if (near) thread.scrollTop = thread.scrollHeight;
+        break;
+      }
+      if (near) thread.scrollTop = thread.scrollHeight;
+      await new Promise(resolve => setTimeout(resolve,650));
+    }
+  } catch {
+    target.removeAttribute("id");
+    target.textContent = "Couldn’t read the investigation. Check that NetCheck is running.";
+  } finally {
+    context.investigating = false;
+    if (context === snapshot && !request) prompts();
+  }
 }
 win.addEventListener("click",e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.pick) { pick(b.dataset.pick); return; }
+  if (b.dataset.ask) { ask(b.dataset.ask); return; }
+  if (b.dataset.investigate) { investigate(Number(b.dataset.investigate)); return; }
+  if (b.dataset.cite !== undefined) {
+    const r = snapshot.readings[Number(b.dataset.cite)];
+    focusReading(r); showEvidence(true);
+    if (!request) prompts();
+    const card = find(".ip-card.ip-focus");
+    card?.scrollIntoView({block:"nearest"});
+    card?.querySelector("button")?.focus({preventScroll:true});
+    return;
+  }
   if (b.dataset.show) {
     full = false; layout();
     const el = document.getElementById(b.dataset.show);
@@ -350,7 +555,16 @@ win.addEventListener("click",e => {
     case "page": case "chosen": page = b.dataset.ip === "page"; picker(); find('[data-ip="' + b.dataset.ip + '"]').focus(); break;
     case "run": case "refresh": run(); break;
     case "edit": cancel(); snapshot = null; scan(true); main.scrollTop = 0; break;
-    case "retry": ask(snapshot.retry || ""); break;
+    case "sources": showEvidence(b.getAttribute("aria-expanded") !== "true"); break;
+    case "finding": {
+      showEvidence(false);
+      const target = document.getElementById("ipJob-" + b.dataset.job);
+      if (target) {
+        target.querySelector("details").open = true;
+        target.scrollIntoView({block:"start"});
+      }
+      break;
+    }
   }
 });
 })();

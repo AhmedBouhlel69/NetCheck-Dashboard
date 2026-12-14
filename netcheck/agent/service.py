@@ -23,7 +23,7 @@ class InvestigationService:
     def __init__(self, db_path: str | Path, network_info: Callable[[], dict] | None = None,
                  router_snapshot: Callable[[], dict] | None = None, workers: int = 2, narrator=None):
         self.db_path = Path(db_path)
-        self.engine = Engine(self.db_path, self.db_path)
+        self.engine = Engine(self.db_path, self.db_path, narrator=narrator)
         self.store: StateStore = self.engine.store
         self.network_info = network_info or (lambda: {})
         self.router_snapshot = router_snapshot or (lambda: {})
@@ -57,6 +57,9 @@ class InvestigationService:
         subject = state.get("subject_id") or f"investigation:{state['id']}"
         with self.lock:
             existing = self._by_subject(subject)
+            if (existing and subject.startswith("window:chart:")
+                    and existing.get("status") in ("cancelled", "error") and subject not in self.active):
+                existing = None
             if existing:
                 if existing.get("status") in ("pending", "running"):
                     active = self.active.get(subject)
@@ -80,7 +83,7 @@ class InvestigationService:
 
     def _run(self, state: dict, cancel_event: threading.Event) -> dict:
         try:
-            result = self.engine.run_state(state, cancel_event=cancel_event)
+            result = self.engine.run_state(state, cancel_event=cancel_event, finalize=False)
             final_status = result.get("status")
             if final_status in ("complete", "budget_exhausted"):
                 # Keep status nonterminal until optional narration and incident
@@ -88,7 +91,12 @@ class InvestigationService:
                 result["status"] = "running"
                 result["updated_at"] = time.time()
                 self.store.put(result)
-                if self.narrator and not cancel_event.is_set() and not result.get("narration_attempted"):
+                if result["incident"].get("kind") == "observation":
+                    result["narrative"] = ("No incident was logged at this point. The readings describe the surrounding window."
+                                           if result.get("window_readings") else
+                                           "No incident or comparable measurements were recorded around this point.")
+                    result["narrator"] = {"source": "template", "reason": "observation"}
+                elif self.narrator and not cancel_event.is_set() and not result.get("narration_attempted"):
                     from .llm import template
                     result["narration_attempted"] = True
                     result["narrative"], result["narrator"] = template(
@@ -141,22 +149,26 @@ class InvestigationService:
             return self._schedule(state)
 
     def start_window(self, start: float, end: float, objective: str, intent: str = "investigation",
-                     budget: int = DEFAULT_BUDGET) -> dict:
+                     budget: int = DEFAULT_BUDGET, focus: float | None = None) -> dict:
         now = time.time()
         start, end = float(start), min(float(end), now)
         if not start < end:
             raise ValueError("window must end after it starts and cannot be in the future")
         if end - start > MAX_WINDOW_S:
             start = end - MAX_WINDOW_S
+        focus = float(focus) if intent == "chart" and focus is not None else None
+        if focus is not None and not start <= focus <= end:
+            raise ValueError("the chart reading must fall in this window")
         connection = open_readonly(self.db_path)
         try:
             row = connection.execute(
                 "SELECT id, start, end, kind, worst_rtt, max_loss, samples FROM incidents "
-                "WHERE start < ? AND COALESCE(end, ?) >= ? ORDER BY start DESC LIMIT 1",
-                (end, now, start),
+                "WHERE start < ? AND COALESCE(end, ?) >= ? "
+                "AND (? IS NULL OR (start <= ? AND COALESCE(end, ?) >= ?)) ORDER BY start DESC LIMIT 1",
+                (end, now, start, focus, focus, now, focus),
             ).fetchone()
             sample = None
-            if row is None:
+            if row is None and intent != "chart":
                 sample = connection.execute(
                     "SELECT ts, rtt_gw, rtt, jitter, loss FROM quality "
                     "WHERE ts >= ? AND ts < ? AND (away IS NULL OR away != 1) "
@@ -166,12 +178,23 @@ class InvestigationService:
                 ).fetchone()
         finally:
             connection.close()
-        if row:
-            incident_id = int(row["id"])
-            return self.start_incident(incident_id, objective, budget)
+        if row and intent != "chart":
+            return self.start_incident(int(row["id"]), objective, budget)
+        # Chart chat investigates the selected moment, independently of an
+        # incident's automatic analysis. Keep the original timeline link.
         subject = f"window:{intent}:{int(start)}:{int(end)}"
+        if focus is not None:
+            subject += f":{focus:.3f}"
         incident = None
-        if sample:
+        if row:
+            incident = dict(row)
+            incident["id"] = None
+            incident["start"] = max(float(incident["start"]), start)
+            incident["end"] = min(float(incident["end"] or end), end)
+        elif intent == "chart":
+            # A user-selected maximum is not itself evidence of a fault.
+            incident = {"kind": "observation", "start": focus if focus is not None else start}
+        elif sample:
             gw, rtt, loss = sample["rtt_gw"], sample["rtt"], sample["loss"]
             kind = "wifi" if gw is not None and float(gw) > 50 else (
                 "down" if gw is not None and float(gw) <= 50 and (rtt is None or float(rtt) >= 2000 or float(loss or 0) >= 100)
@@ -179,6 +202,9 @@ class InvestigationService:
             incident = {"id": None, "start": float(sample["ts"]), "end": end, "kind": kind,
                         "worst_rtt": rtt, "max_loss": loss or 0, "samples": 1}
         state = self.engine.prepare_window(start, end, objective, subject, incident=incident, budget=budget)
+        if intent == "chart":
+            state["focus"] = focus
+            state["matched_incident"] = int(row["id"]) if row else None
         return self._schedule(state)
 
     def start_anomaly(self, anomaly_id: str, anomaly: dict, objective: str | None = None,
@@ -399,7 +425,7 @@ class InvestigationService:
                     continue
                 unavailable = str(meta.get("reason", "")).startswith("model_")
                 stale = meta.get("version") != NARRATOR_VERSION
-                if not (unavailable or stale):
+                if meta.get("reason") == "observation" or not (unavailable or stale):
                     continue
                 try:
                     if state.get("usage"):
@@ -580,7 +606,7 @@ def summary(state: dict) -> dict:
     """Small response shape for the job list and start/cancel APIs."""
     return {key: state.get(key) for key in ("id", "subject_id", "incident_id", "objective", "window", "status",
                                             "created_at", "updated_at", "budget", "verdict", "live_checks", "error",
-                                            "narrative", "narrator", "title", "usage")}
+                                            "narrative", "narrator", "planner", "title", "usage")}
 
 
 def _mb(value: float) -> str:

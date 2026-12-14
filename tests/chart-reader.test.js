@@ -68,6 +68,21 @@ test("busiest day question binds date, count and downtime units", () => {
   assert.match(readings[0].fact,/99.90%.*5m 56s/);
 });
 
+test("uptime captures the active period, sampling coverage and outages", () => {
+  const relTiles = {querySelector:() => ({dataset:{period:"7d"}})};
+  const reader = fixture({relTiles},{reliability:{uptime:{
+    "24h":{pct:100, outages:0, down_s:0, observed_s:33856},
+    "7d":{pct:99.88, outages:1, down_s:206, observed_s:167791}
+  }}});
+  const [day, week] = reader.observations(reader.list());
+  assert.equal(day.fact, "Uptime over 24 hours was 100.00%, with 0 outages.");
+  assert.match(day.meaning, /9h 24m/);
+  assert.equal(day.row.uptime.active, false);
+  assert.equal(week.row.uptime.active, true);
+  assert.equal(week.row.uptime.pct, 99.88);
+  assert.equal(week.row.uptime.down_s, 206);
+});
+
 test("device names remain in the UI and out of model evidence", () => {
   const reader = fixture({hmDev:{}},{home:{tops:{devices:[{name:"Private laptop",down_bps:1000000}]}}});
   const [reading] = reader.observations(reader.list());
