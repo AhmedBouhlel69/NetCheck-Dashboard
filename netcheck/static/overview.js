@@ -130,7 +130,7 @@ $("#modOverview").addEventListener("click", async e => {
   const a = b.dataset.hm;
   if (a === "speed") { location.hash = "connection/speed"; setTimeout(() => { const s = $("#btnSpeed"); s?.scrollIntoView({block: "center"}); s?.focus(); }, 250); }
   else if (a === "pause-dev") { location.hash = "devices"; NC.toast("Open a device's row, then Control → Pause", {tone: "info"}); }
-  else if (a === "analyst") document.querySelector(".an-fab")?.click();
+  else if (a === "analyst") window.dispatchEvent(new Event("nc:analyst"));
   else if (a === "pause-ads") {
     const ok = await NC.confirm({title: "Pause ad & malware blocking for 30 minutes?", sub: "Every device on your Wi-Fi",
       body: "Handy when a site or app breaks. Blocking switches back on by itself after 30 minutes.", okLabel: "Pause 30 minutes"});

@@ -585,7 +585,7 @@ const TAB = {connection: "Connection", "connection/live": "Live monitor", "conne
   router: "Health", "router/blocking": "Ad blocking", "router/history": "Last 30 days",
   audit: "Audit", "audit/kpis": "Scorecard", "audit/detail": "Latency & incidents", "audit/traffic": "Traffic & stability", "audit/weeks": "Week by week", insights: "Forecast", "insights/lag": "Lag & latency", "insights/usage": "Usage patterns", "insights/models": "Devices & models",
   help: "Guide", "help/signs": "Colours & signs", "help/words": "Words",
-  settings: "NetCheck app", "settings/notifications": "Notifications", "settings/appearance": "Appearance"};
+  settings: "General", "settings/notifications": "Notifications", "settings/appearance": "Appearance"};
 // the one-line description under each page's title (a page with several tabs describes the tab you are on, not the whole group)
 const TAB_SUB = {
   connection: "Run a check of your internet right now: ping, jitter, loss, DNS and your public address, with the last 24 hours behind it.",
@@ -617,9 +617,9 @@ const TAB_SUB = {
   help: "What the pages in NetCheck are for, and where to find them.",
   "help/signs": "What the colours, dots and signs in NetCheck mean.",
   "help/words": "Plain-language meanings of the words and abbreviations used here.",
-  settings: "How NetCheck runs on this PC and phone view.",
-  "settings/notifications": "Which events send a Windows notification, and automatic router recovery.",
-  "settings/appearance": "Theme and how the pages look."};
+  settings: "How NetCheck runs on this PC, phone view and explanations.",
+  "settings/notifications": "What NetCheck tells you about, and automatic router recovery.",
+  "settings/appearance": "Theme, and where the other settings live."};
 const ALL_TABS = GROUPS.flatMap(g => g.tabs);
 const groupOf = m => GROUPS.find(g => g.mods.includes(m)) || GROUPS[0];
 // every page, for the search in the top bar: its address, its name and the group it is in
@@ -663,12 +663,14 @@ const moreBtn = document.getElementById("navMore"), moreSheet = document.getElem
 if (moreBtn && moreSheet) {
   moreSheet.innerHTML = [...document.querySelectorAll("#modnav a[data-more]")].map(a =>
     `<a href="${a.getAttribute("href")}" data-group="${a.dataset.group}">${a.querySelector(".ni").outerHTML}<span>${escH(a.querySelector(".nl").textContent)}</span></a>`).join("") +
-    // on a phone the floating Analyst button would sit on top of page content, so it lives here instead (analyst.js builds the button later)
-    `<button type="button" class="nav-more-analyst"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 9.5h7M8.5 12.5h4"/></svg></span><span>Ask the Analyst</span></button>`;
+    // The two Assistant actions live in More on narrow screens.
+    `<button type="button" class="nav-more-analyst"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 9.5h7M8.5 12.5h4"/></svg></span><span>Ask the Analyst</span></button>
+     <button type="button" class="nav-more-interpreter"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M3 14l5-6 5 5 7-9m-6 0h6v6"/></svg></span><span>Chart Interpreter</span></button>`;
   const setOpen = open => { moreSheet.hidden = !open; moreBtn.setAttribute("aria-expanded", String(open)); };
   moreBtn.addEventListener("click", () => setOpen(moreSheet.hidden));
   moreSheet.addEventListener("click", e => {
-    if (e.target.closest(".nav-more-analyst")) { setOpen(false); document.querySelector(".an-fab")?.click(); }
+    if (e.target.closest(".nav-more-analyst")) { setOpen(false); window.dispatchEvent(new Event("nc:analyst")); }
+    else if (e.target.closest(".nav-more-interpreter")) { setOpen(false); window.dispatchEvent(new Event("nc:interpreter")); }
     else if (e.target.closest("a")) setOpen(false);
   });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && !moreSheet.hidden) { setOpen(false); moreBtn.focus(); } });

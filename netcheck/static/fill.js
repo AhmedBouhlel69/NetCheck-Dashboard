@@ -20,6 +20,7 @@ const hhmm = ms => { const d = new Date(ms); return `${pad2(d.getHours())}:${pad
 // ---------------------------------------------------------------- a small line chart: lines, optional bars along the bottom
 function chart(el, c) {
   if (!el) return;
+  el.ncPlot = {times: c.x, series: c.lines.map(l => l.v), loss: c.bars?.v, left: 52, right: 12};
   const n = c.x.length; if (n < 2) { el.innerHTML = `<p class="sub" style="margin:8px 0">${esc(c.empty || "Collecting data…")}</p>`; return; }
   const W = Math.max(el.clientWidth, 300), H = c.h || 230, pl = 52, pr = 12, pt = 10, pb = 26, iw = W - pl - pr, ih = H - pt - pb;
   const t0 = c.x[0], t1 = c.x[n - 1], X = t => pl + iw * (t - t0) / Math.max(1, t1 - t0);

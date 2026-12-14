@@ -405,14 +405,15 @@ def summarize_group(group: dict) -> dict[str, Any] | None:
     cause, count = causes.most_common(1)[0] if causes else (None, 0)
     elapsed = max(0, float(group.get("end", 0)) - float(group.get("start", 0)))
     hours = max(1, round(elapsed / 3600))
+    span = "an hour" if hours == 1 else f"{hours} hours"
     if cause and count == len(incidents):
-        fallback = (f"{len(incidents)} problems within {hours} hours, all involving "
+        fallback = (f"{len(incidents)} problems within {span}, all involving "
                     f"{SENTENCE_PHRASES[cause]}.")
     elif cause:
-        fallback = (f"{len(incidents)} problems within {hours} hours; the most common explanation was "
+        fallback = (f"{len(incidents)} problems within {span}; the most common explanation was "
                     f"{SENTENCE_PHRASES[cause]}.")
     else:
-        fallback = f"{len(incidents)} problems were grouped within {hours} hours; their causes were unclear."
+        fallback = f"{len(incidents)} problems were grouped within {span}; their causes were unclear."
     facts = {"incident_count": len(incidents), "duration_hours": hours,
              "cause_counts": {SENTENCE_PHRASES[k]: v for k, v in causes.items()},
              "incident_kinds": dict(Counter(item.get("kind", "incident") for item in incidents))}

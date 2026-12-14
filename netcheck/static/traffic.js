@@ -20,6 +20,8 @@ try { days = +(localStorage.getItem("nc_tf_days") || 30) || 30; } catch {}
 // ---------- right now ----------
 function renderLive() {
   if (!L) return;
+  $("#tfTopDev").ncRows = L.devices;
+  $("#tfTopApps").ncRows = L.apps;
   const devIcon = d => NC.deviceIcon(d);
   $("#tfTopDev").innerHTML = L.devices.length ? L.devices.map(d => `<div class="tf-tile" data-tip="${esc(`<b>${esc(d.name)}</b><br>↓ ${esc(fmtRate(d.down_bps))} · ↑ ${esc(fmtRate(d.up_bps))}${d.top_service ? `<br>Busiest app: ${esc(svcName(d.top_service))}` : ""}`)}">
       ${NC.deviceTile(d, "tf-ic", d.top_service ? (NC.brandIcon(d.top_service, "badge") || `<span class="badge">${esc(letter(d.top_service))}</span>`) : "")}
@@ -145,6 +147,7 @@ function render() { if (!R) return; renderTiles(); renderFlow(); renderDaily(); 
 async function loadPeriod() {
   try {
     R = await api(`/api/traffic?days=${days}`);
+    $("#tfCard").ncReport = R;
     svcCat = Object.fromEntries((R.by_service || []).map(s => [s.service, s.category]));
     render(); renderLive();
   } catch (e) { $("#tfFlow").innerHTML = `<p class="err">Couldn't load traffic: ${esc(e.message)}</p>`; }

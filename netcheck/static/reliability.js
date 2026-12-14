@@ -103,6 +103,7 @@ function renderDays() {
     const rows = incidents.filter(i => dayKey(i.start) === day);
     return {day, count: rows.length, counts: kinds.map(k => rows.filter(i => i.kind === k).length)};
   });
+  $("#relDays").ncRows = days;
   const peak = Math.max(2, ...days.map(d => d.count));
   const legend = kinds.map(k => `<span><i style="background:var(--${barColor(k)})"></i>${KIND[k][2]}</span>`).join("");
   const bars = days.map(({day, count, counts}) => {
@@ -256,17 +257,30 @@ function render() {
   // notifications (+ automatic recovery); don't redraw while a dropdown is open
   if (document.activeElement?.id === "arMin") return renderAlerts();
   const AR = R.auto_recover || {minutes: 0};
-  $("#relNotify").innerHTML = `<div class="toggles">${(R.notify || []).map(n => `<label><input type="checkbox" data-notify="${esc(n.id)}" ${n.on ? "checked" : ""}>${esc(n.label)}</label>
-      ${n.rule ? `<div class="sub rule">Fires ${esc(n.rule.charAt(0).toLowerCase() + n.rule.slice(1))}</div>` : ""}`).join("")}</div>
-    <div style="display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap"><button type="button" id="btnNotifyTest">Send a test notification</button><span class="sub" id="notifyMsg">${esc(notifyMsg)}</span></div>
-    <p class="sub" style="margin:6px 0 0">Notifications come while NetCheck is running, even with this page closed.</p>
-    <div class="recover-box">
-      <h3><span class="dot ${AR.minutes > 0 ? "warning" : ""}" style="box-shadow:none"></span>Automatic router recovery</h3>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px">Restart the router when the internet has been down for
-        <select id="arMin">${[[0, "never (off)"], [5, "5 min"], [10, "10 min"], [15, "15 min"], [30, "30 min"]].map(([v, l]) => `<option value="${v}" ${+AR.minutes === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
-      <p class="sub" style="margin:6px 0 0">Only when the router still answers but the mobile network doesn't (“Internet down”). At most once every 2 hours.
-        Everyone loses internet for about 2 minutes while it restarts.${AR.last ? ` Last automatic restart: ${esc(when(AR.last))}.` : ""}</p>
-    </div>`;
+  const focusId = document.activeElement?.id;   // the page is redrawn after every change: keep keyboard focus where it was
+  const GROUPS = [["Internet", ["outage", "degraded"]], ["Devices", ["new_device", "device_watch", "usage_spike", "behavior"]],
+    ["Data and reports", ["quota", "audit"]], ["Security", ["phone_pin"]]];
+  const notes = R.notify || [], placed = new Set(GROUPS.flatMap(g => g[1]));
+  const rest = notes.filter(n => !placed.has(n.id)).map(n => n.id);
+  const row = n => `<div class="set-row"><div class="set-t"><label class="set-name" for="nt-${esc(n.id)}">${esc(n.label)}</label>
+      ${n.rule ? `<p>${esc(n.rule)}</p>` : ""}</div>
+    <div class="set-ctl"><input type="checkbox" class="sw" role="switch" id="nt-${esc(n.id)}" data-notify="${esc(n.id)}" ${n.on ? "checked" : ""}></div></div>`;
+  const group = (title, ids) => {
+    const rows = ids.map(id => notes.find(n => n.id === id)).filter(Boolean);
+    return rows.length ? `<section class="set-group"><h3 class="set-h">${title}</h3><div class="set-list">${rows.map(row).join("")}</div></section>` : "";
+  };
+  $("#relNotify").innerHTML = `<section class="set-group"><h3 class="set-h">Windows notifications</h3><div class="set-list"><div class="set-row">
+      <div class="set-t"><b class="set-name">Notifications show in Windows</b><p>They come while NetCheck runs, even with this page closed. Choose which events send one below.</p>
+        <p class="set-msg" id="notifyMsg" aria-live="polite">${esc(notifyMsg)}</p></div>
+      <div class="set-ctl"><button type="button" id="btnNotifyTest">Send a test</button></div></div></div></section>
+    ${GROUPS.map(([title, ids]) => group(title, ids)).join("")}${group("Other", rest)}
+    <section class="set-group"><h3 class="set-h">Automatic router recovery</h3><div class="set-list"><div class="set-row">
+      <div class="set-t"><label class="set-name" for="arMin">Restart the router after the internet is down for</label>
+        <p>Only when the router still answers but the mobile network doesn't (“Internet down”). At most once every 2 hours.
+          Everyone loses internet for about 2 minutes while it restarts.${AR.last ? ` Last automatic restart: ${esc(when(AR.last))}.` : ""}</p></div>
+      <div class="set-ctl"><select id="arMin">${[[0, "Never (off)"], [5, "5 min"], [10, "10 min"], [15, "15 min"], [30, "30 min"]].map(([v, l]) => `<option value="${v}" ${+AR.minutes === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+    </div></div></section>`;
+  if (focusId && document.getElementById(focusId)) document.getElementById(focusId).focus();
   $("#arMin").onchange = async e => {
     try {
       await api("/api/autorecover", {method: "POST", body: JSON.stringify({minutes: +e.target.value})});
@@ -282,9 +296,9 @@ function render() {
     } catch (err) { cb.checked = !cb.checked; NC.toast("Couldn't save setting: " + err.message, {tone: "error"}); }
   });
   $("#btnNotifyTest").onclick = async e => { const b = e.target; b.disabled = true; b.classList.add("spin");
-    try { await api("/api/notify/test", {method: "POST"}); notifyMsg = "Sent — check Windows notifications."; NC.toast("Test notification sent"); }
+    try { await api("/api/notify/test", {method: "POST"}); notifyMsg = "Sent. Check the Windows notifications corner."; NC.toast("Test notification sent"); }
     catch (err) { notifyMsg = err.message; NC.toast("Notification failed: " + err.message, {tone: "error"}); }
-    b.disabled = false; b.classList.remove("spin"); $("#notifyMsg").textContent = notifyMsg; };
+    b.disabled = false; b.classList.remove("spin"); $("#notifyMsg").textContent = notifyMsg; $("#notifyMsg").classList.toggle("is-err", !notifyMsg.startsWith("Sent")); };
 
   renderAlerts();
 }

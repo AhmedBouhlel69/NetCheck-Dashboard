@@ -22,7 +22,8 @@ from .identify import DATA_DIR, clean_name
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)  # router uses a self-signed cert: pinned instead (below)
 NULL_SESSION = "0" * 32
 _CRED_FILE = DATA_DIR / "router.cred"
-_TLS_FILE = DATA_DIR / "router_tls.json"   # {host: {"sha256": fingerprint, "at": first seen}}: not secret
+_TLS_FILE = DATA_DIR / "router_tls.json"   # {host: {"sha256": fingerprint, "at": first seen} or {"http": true, "at": when
+                                            # you allowed plain HTTP}}: not secret
 _NO_TLS_RETRY_S = 600                       # a router without working HTTPS: look again this often
 
 
@@ -57,6 +58,16 @@ class CertChanged(UbusError):
         super().__init__(f"NetCheck stopped talking to the router at {host}: {what}. If you reset, updated or replaced the "
                          "router, log in again and trust the new certificate. Otherwise another device on your network may "
                          "be pretending to be the router.")
+
+
+class NoHttps(UbusError):
+    """The router doesn't answer HTTPS and you haven't said plain HTTP is fine for it: NetCheck sends nothing, the
+    password least of all. A router that never had HTTPS needs your OK once; one that had it never falls back."""
+
+    def __init__(self, host: str):
+        self.host = host
+        super().__init__(f"The router at {host} doesn't answer on HTTPS, so your password would cross the network "
+                         "unencrypted. NetCheck waits for your OK before sending it.")
 
 
 class _PinnedAdapter(HTTPAdapter):
@@ -133,6 +144,7 @@ class Router:
         self._pin_lock = threading.Lock()
         self._no_tls_until = 0.0      # this router has no usable HTTPS (and never had): plain HTTP until then
         self.cert_changed = False     # the pinned certificate didn't match: nothing is sent until you trust it again
+        self.needs_http_ok = False    # the router has no HTTPS and you haven't allowed plain HTTP for it yet: nothing is sent
         # UCI changes are staged per login session and `uci apply` commits everything staged in it. Device control and
         # ad blocking share this session, so each holds this lock from its first staged change until the apply is confirmed
         # (or reverted): otherwise one could commit, or undo, the other's half-finished change.
@@ -146,25 +158,30 @@ class Router:
             self._tls.http = s
         return s
 
-    # ---- HTTPS pinned to the router's certificate; plain HTTP only for a router that never had HTTPS ----
+    # ---- HTTPS pinned to the router's certificate; plain HTTP only for a router that never had HTTPS, with your OK ----
     def _fingerprint(self) -> str | None:
         """The pinned fingerprint for this router, pinning it now if it's the first time (trust on first use).
-        None: no usable HTTPS here and none was ever pinned, so plain HTTP, as before."""
+        None: plain HTTP, only for a router you allowed it for that still has no working HTTPS (it's tried again every
+        10 minutes, and pinned for good once it works). NoHttps: no HTTPS and no OK yet, so nothing is sent."""
         host = self.host
         pin = self._pins.get(host)
-        if pin:
+        if pin and pin.get("sha256"):
             return pin["sha256"]
-        if time.time() < self._no_tls_until:
+        if pin and time.time() < self._no_tls_until:
             return None
         with self._pin_lock:
             pin = self._pins.get(host)
-            if pin:
+            if pin and pin.get("sha256"):
                 return pin["sha256"]
             try:
                 fp = peer_fingerprint(host)
-            except ssl.SSLError:
-                self._no_tls_until = time.time() + _NO_TLS_RETRY_S
-                return None
+            except (ssl.SSLError, ConnectionRefusedError):
+                # nothing (or not TLS) on the HTTPS port. An attacker on the network can cause this too, so it's never
+                # a reason by itself to send the password unencrypted: only your earlier OK for this router is.
+                if pin and pin.get("http"):
+                    self._no_tls_until = time.time() + _NO_TLS_RETRY_S
+                    return None
+                raise NoHttps(host) from None
             except socket.timeout as e:
                 raise RouterTimeout("router didn't answer HTTPS within 8 s") from e
             except OSError as e:
@@ -173,6 +190,14 @@ class Router:
             _TLS_FILE.write_text(json.dumps(pins, indent=1), "utf-8")
             self._pins = pins
             return fp
+
+    def allow_http(self, host: str):
+        """You said this router may be reached over plain HTTP (it has no HTTPS). Kept until it gets HTTPS."""
+        with self._pin_lock:
+            if not (self._pins.get(host) or {}).get("sha256"):
+                self._pins = dict(self._pins, **{host: {"http": True, "at": time.time()}})
+                _TLS_FILE.write_text(json.dumps(self._pins, indent=1), "utf-8")
+            self._no_tls_until = 0.0
 
     def forget_pin(self, host: str):
         """Trust whatever certificate the router presents next (you chose to, after it changed)."""
@@ -215,7 +240,7 @@ class Router:
     @property
     def can_retry(self) -> bool:
         """Saved credentials exist, the router never rejected them, but there's no working session."""
-        return (bool(self._password) and not self.auth_failed and not self.cert_changed
+        return (bool(self._password) and not self.auth_failed and not self.cert_changed and not self.needs_http_ok
                 and (self.session is None or self.expired_since is not None))
 
     def status(self) -> dict:
@@ -247,16 +272,19 @@ class Router:
             raise UbusError(f"Login failed ({res})")
         return res[1]
 
-    def login(self, host: str, username: str, password: str, trust_cert: bool = False) -> dict:
+    def login(self, host: str, username: str, password: str, trust_cert: bool = False, allow_http: bool = False) -> dict:
         """Explicit login (form or saved credentials at startup). trust_cert: accept the router's current HTTPS
-        certificate even though it differs from the pinned one (you said you reset, updated or replaced the router)."""
+        certificate even though it differs from the pinned one (you said you reset, updated or replaced the router).
+        allow_http: you said this router, which has no HTTPS, may get the password over plain HTTP."""
         host = host.strip().removeprefix("https://").removeprefix("http://").rstrip("/")
         if trust_cert:
             self.forget_pin(host)
+        if allow_http:
+            self.allow_http(host)
         with self._web_lock:
             self._web, self._web_next = None, 0.0
         self.host, self.username, self._password = host, username, password
-        self.auth_failed, self._denied, self.cert_changed = False, set(), False
+        self.auth_failed, self._denied, self.cert_changed, self.needs_http_ok = False, set(), False, False
         self._wifi_ifaces, self._assoc_checked, self._assoc_works = None, 0.0, True
         try:
             info = self._login_rpc(username, password)
@@ -265,6 +293,9 @@ class Router:
             raise
         except CertChanged:
             raise  # no retries: it waits for you to log in and trust the new certificate
+        except NoHttps as e:
+            self.session, self.needs_http_ok, self.last_error = None, True, str(e)
+            raise  # no retries either: it waits for your OK on the login form
         except Exception:
             self.session = None  # keep the password: the router may just be unreachable (retried with backoff)
             self._backoff()
@@ -320,7 +351,7 @@ class Router:
             self.session = None
             self._password = None
             self.auth_failed, self.expired_since, self._login_fails, self._next_login_at = False, None, 0, 0.0
-            self.last_error, self.cert_changed = None, False
+            self.last_error, self.cert_changed, self.needs_http_ok = None, False, False
             self._denied = set()
             self._wifi_ifaces, self._assoc_checked, self._assoc_works = None, 0.0, True
             self.last_ct = {}
@@ -360,6 +391,9 @@ class Router:
                 raise
             except CertChanged:
                 raise  # last_error already says what happened; no retries until you trust it
+            except NoHttps as e:
+                self.session, self.needs_http_ok, self.last_error = None, True, str(e)
+                raise  # its HTTPS went away: no plain-HTTP retries until you say so on the login form
             except Exception as e:
                 self._backoff()
                 self.last_error = f"Router session expired and logging in again failed ({type(e).__name__}); retrying"

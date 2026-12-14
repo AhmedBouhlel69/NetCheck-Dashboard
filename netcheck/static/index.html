@@ -228,17 +228,17 @@ header h1 { font-size: 16px; margin: 0; font-weight: 700; letter-spacing: -.018e
 .spark .area { fill: var(--down); opacity: .18; } .spark .line { fill: none; stroke: var(--down); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
 .spark .base { stroke: var(--line-2); stroke-width: 1; stroke-dasharray: 2 3; } .spark .now { fill: var(--down); }
 @media (max-width: 1470px) { .hdr-pulse .pc { display: none; } }
-/* the bar never changes size with what it says: each pill is as wide as its widest state ("Working, some loss · 999 ms · 100% loss",
-   "↓999.9 Mb/s"), so a new reading, a login or a reboot never nudges the search box or the button beside it */
+/* the bar never changes size with what it says: each pill is as wide as its widest state ("Working, some loss · 12% loss",
+   "↓99.9 Mb/s"), so a new reading, a login or a reboot never nudges the search box or the button beside it */
 @media (min-width: 701px) {
-  .hdr-verdict { width: 276px; }
+  .hdr-verdict { width: 216px; gap: 8px; padding: 0 12px 0 11px; }
   .hdr-verdict b { flex: none; }
   .hdr-verdict .m { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .hdr-pulse .v { width: 160px; }
-  .hdr-pulse .v > span { flex: none; width: 75px; }
+  .hdr-pulse { gap: 8px; padding: 0 14px; }
+  .hdr-pulse .v { width: 142px; gap: 8px; }
+  .hdr-pulse .v > span { flex: none; width: 67px; }
   .hdr-pulse .v > :only-child { width: auto; }  /* "Log in to router", "measuring…" */
 }
-@media (min-width: 701px) and (max-width: 1200px) { .hdr-verdict { width: 236px; } }  /* icon-rail windows: the metrics give way first */
 @media (max-width: 1080px) { .spark { display: none; } }
 .rate-d { color: var(--down-text); font-weight: 700; margin-right: 1px; }
 .rate-u { color: var(--up-text); font-weight: 700; margin-right: 1px; }
@@ -924,11 +924,6 @@ a.btnlink:hover { background: var(--surface-3); border-color: var(--line-2); }
 .spd-row:last-child { border-bottom: 0; }
 .spd-row .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 600px) { .spd-row { grid-template-columns: 1fr auto auto; } .spd-row .bar-track, .spd-row .spd-bytes { display: none; } }
-.toggles { display: grid; gap: 8px; font-size: 13px; }
-.toggles label { display: flex; gap: 9px; align-items: center; cursor: pointer; }
-.recover-box { margin-top: 16px; padding: 13px 14px; border-radius: 12px; background: var(--surface-2);
-  border: 1px solid color-mix(in srgb, var(--warning) 35%, var(--line)); }
-.recover-box h3 { color: var(--text); font-size: 13px; display: flex; align-items: center; gap: 7px; margin: 0 0 8px; }
 .inc-list { display: grid; gap: 8px; }
 .inc { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 14px; font-size: 13px; }
 /* Outages & alerts */
@@ -1092,17 +1087,7 @@ form.plan label > span { display: inline-flex; align-items: center; gap: 6px; wh
 @media (max-width: 600px) { form.plan, form.plan label { width: 100%; } form.plan button { margin-left: auto; } }
 form.plan input { width: 70px; padding: 4px 8px; min-block-size: 30px; }
 .copy-row { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.lan-qr { display: flex; gap: 14px; align-items: center; margin: 0 0 12px; }
-.lan-qr svg { width: 148px; height: 148px; flex: none; border-radius: 8px; border: 1px solid var(--line); }
-.lan-qr .sub { margin: 0; max-width: 30ch; line-height: 1.5; }
 .btn-xs { padding: 3px 8px; min-block-size: 26px; font-size: 12px; border-radius: 6px; }
-.theme-seg { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); flex-wrap: wrap; }
-.theme-seg button { border: 1px solid transparent; border-radius: 6px; padding: 5px 12px; min-block-size: 32px; font-size: 13px; background: transparent;
-  color: var(--text-2); font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
-.theme-seg button svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.theme-seg button:hover:not([aria-pressed="true"]) { color: var(--text); background: color-mix(in srgb, var(--surface) 60%, transparent); border-color: transparent; }
-.theme-seg button[aria-pressed="true"] { background: var(--surface); border-color: var(--line); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 10%, transparent); }
-.theme-seg button[aria-pressed="true"] svg { color: var(--accent); }
 /* ---- explanations (XAI, see xai.js) ---- */
 details.why { margin: 8px 0 0; font-size: 13px; }
 details.why > summary { min-block-size: 24px; cursor: pointer; color: var(--accent); font-size: 12px; font-weight: 500; list-style: none;
@@ -1139,7 +1124,6 @@ details.why > summary:focus-visible { outline: 2px solid var(--accent); outline-
 .xfac-x { display: flex; gap: 2px; font-size: 11px; font-weight: 500; color: var(--muted); margin-top: 2px; } .xfac-x span { flex: 1; overflow: visible; white-space: nowrap; }
 .xadvice { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 12px; }
 .xadvice li::before { content: "→ "; color: var(--muted); }
-.toggles .rule { margin: -4px 0 4px 25px; font-size: 12px; }
 /* ---- NetCheck Analyst (analyst.js): a floating window with fluid motion; a bottom sheet on phones ---- */
 .an-fab { position: fixed; right: 20px; bottom: 20px; z-index: 29; display: flex; align-items: center; gap: 7px; padding: 10px 16px 10px 13px;
   min-block-size: 42px; border-radius: 999px; background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 600;
@@ -1207,6 +1191,7 @@ details.why > summary:focus-visible { outline: 2px solid var(--accent); outline-
 .anoticed ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; } .anoticed li { display: flex; gap: 8px; }
 .anoticed .dot { margin-top: 5px; flex: none; }
 .an-mini { margin-top: 3px; font-size: 12px; display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+.an-narrative { flex-basis: 100%; color: var(--text-2); }
 /* Local AI: one colour, one glow and one badge wherever the local model's words appear.
    Violet is the palette's --cat-7, so AI never reads as the blue of buttons and links. */
 :root { --ai: var(--cat-7);
@@ -1228,6 +1213,12 @@ details.why > summary:focus-visible { outline: 2px solid var(--accent); outline-
 .ai-text { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--text); max-width: 75ch; text-wrap: pretty; }
 .ai-by { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 7px; font-size: 11.5px; color: var(--muted); }
 .ai-mark { display: inline-grid; place-items: center; } .ai-mark .ai-ico { width: 15px; height: 15px; }
+/* buttons that hand work to the local model carry the sparkle too */
+:is([data-investigate], [data-investigate-anomaly]):not(:disabled) { border-color: var(--ai-line); }
+:is([data-investigate], [data-investigate-anomaly])::before { content: ""; display: inline-block; width: 13px; height: 13px; margin: 0 6px -2px 0; background: var(--ai);
+  -webkit-mask: var(--ai-mask) center / contain no-repeat; mask: var(--ai-mask) center / contain no-repeat; }
+:is([data-investigate], [data-investigate-anomaly]):hover:not(:disabled) { box-shadow: 0 4px 16px -6px color-mix(in srgb, var(--ai) 65%, transparent); }
+:root { --ai-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5l2.1 6.4 6.4 2.1-6.4 2.1L12 19.5l-2.1-6.4L3.5 11l6.4-2.1zM19 16l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z'/%3E%3C/svg%3E"); }
 /* Settings: grouped rows, name and description on the left, the control on the right (app.js, reliability.js, agent.js) */
 .set-page { grid-column: 1 / -1; display: grid; gap: 26px; width: 100%; align-content: start; }
 .set-page-in { display: grid; gap: 26px; }
@@ -1248,6 +1239,24 @@ label.set-name { cursor: pointer; }
 .set-t .note { margin-top: 6px; }
 .set-ctl { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .set-ctl select { min-width: 150px; }
+.set-ic { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--surface-2); border: 1px solid var(--line); color: var(--text-2); }
+.set-ic svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.set-ic.is-app { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); }
+.set-ic.is-app.is-off { color: var(--muted); background: var(--surface-2); border-color: var(--line); }
+a.set-row.is-link { color: inherit; text-decoration: none; transition: background .15s ease; }
+a.set-row.is-link:hover { background: var(--surface-2); }
+a.set-row.is-link:hover .set-chev { color: var(--text); transform: translateX(2px); }
+a.set-row.is-link:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.set-chev { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; color: var(--muted); transition: transform .15s ease, color .15s ease; }
+.set-foot { margin: 2px 0 0 4px; font-size: 12px; color: var(--muted); }
+.set-more { margin-top: 4px; font-size: 12.5px; color: var(--text-2); }
+.set-more summary { width: fit-content; cursor: pointer; color: var(--muted); font-size: 12px; list-style: none; display: inline-flex; align-items: center; gap: 4px; border-radius: 4px; }
+.set-more summary::-webkit-details-marker { display: none; }
+.set-more summary::before { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform .15s ease; margin-right: 2px; }
+.set-more[open] summary::before { transform: rotate(45deg); }
+.set-more summary:hover { color: var(--text); }
+.set-more summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.set-more p { margin: 6px 0 0; line-height: 1.55; max-width: 68ch; }
 /* the switch: a checkbox with role="switch" */
 input[type="checkbox"].sw { appearance: none; -webkit-appearance: none; position: relative; display: inline-block; flex: none; margin: 0; padding: 0;
   width: 40px; height: 24px; min-block-size: 0; border-radius: 99px; border: 1px solid var(--line-2); background: var(--surface-3); cursor: pointer;
@@ -1266,6 +1275,16 @@ input[type="checkbox"].sw:disabled { opacity: .55; cursor: progress; }
   input[type="checkbox"].sw:checked::before { transform: translateX(20px); }
 }
 @media (prefers-reduced-motion: reduce) { input[type="checkbox"].sw, input[type="checkbox"].sw::before { transition: none; } }
+/* phone view: QR next to the address and PIN */
+.set-lan { grid-template-columns: 132px minmax(0, 1fr); align-items: start; gap: 18px 22px; }
+.set-lan .set-qr svg { display: block; width: 132px; height: 132px; border-radius: 10px; border: 1px solid var(--line); }
+.set-lan .set-qr p { margin: 8px 0 0; font-size: 11.5px; line-height: 1.45; color: var(--muted); }
+.set-fields { display: grid; gap: 14px; min-width: 0; align-content: start; }
+.set-field { display: grid; gap: 3px; min-width: 0; }
+.set-field > span { font-size: 12px; color: var(--muted); }
+.set-field > div { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.set-field b { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; min-width: 0; }
+.set-field b.pin { letter-spacing: .16em; }
 /* Explanations: status pill with a state dot */
 #agentLlmStatus { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; padding: 4px 10px; font-size: 12.5px; font-weight: 500; border: 1px solid var(--line);
   border-radius: 999px; color: var(--text-2); background: var(--surface-2); }
@@ -1275,12 +1294,75 @@ input[type="checkbox"].sw:disabled { opacity: .55; cursor: progress; }
 #agentLlmStatus[data-state="loading"]::before { background: var(--warning); }
 #agentLlmStatus[data-state="error"]::before { background: var(--critical); }
 #agentLlmPanel[data-ollama-enabled="false"] .set-row:has(#agentLlmModel) { opacity: .6; }
+/* theme picker: three small previews */
+.theme-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 260px)); gap: 12px; }
+.theme-pick button { display: grid; gap: 10px; padding: 8px 8px 11px; min-block-size: 0; border-radius: 14px; border: 1px solid var(--line); background: var(--surface);
+  color: var(--text-2); text-align: left; transition: border-color .15s ease, box-shadow .15s ease, color .15s ease; }
+.theme-pick button:hover:not([aria-pressed="true"]) { border-color: var(--line-2); color: var(--text); background: var(--surface); }
+.theme-pick button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 6px 18px -10px color-mix(in srgb, var(--accent) 70%, transparent); color: var(--text); }
+.theme-pick button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.tp-prev { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); }
+.tp-win { position: absolute; inset: 0; background: var(--w-bg); }
+.tp-win.l { --w-bg: var(--bg-l); --w-side: var(--surface-2-l); --w-card: var(--surface-l); --w-line: #dcdbd3; }
+.tp-win.d { --w-bg: var(--bg-d); --w-side: var(--surface-d); --w-card: var(--surface-2-d); --w-line: #34342f; }
+.tp-win.half { clip-path: polygon(62% 0, 100% 0, 100% 100%, 38% 100%); }
+.tp-win::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 17%; background: var(--w-side); border-right: 1px solid var(--w-line); }
+.tp-win::after { content: ""; position: absolute; left: 25%; right: 8%; top: 18%; height: 40%; border-radius: 5px; border: 1px solid var(--w-line);
+  background: linear-gradient(var(--accent) 0 0) 9% 30% / 34% 9% no-repeat, linear-gradient(var(--w-line) 0 0) 9% 62% / 58% 7% no-repeat, var(--w-card); }
+.tp-name { display: flex; align-items: center; gap: 7px; padding: 0 4px; font-size: 13px; font-weight: 500; }
+.tp-name svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.theme-pick button[aria-pressed="true"] .tp-name { font-weight: 600; }
+.theme-pick button[aria-pressed="true"] .tp-name svg { color: var(--accent); }
 @media (max-width: 600px) {
   .set-row, .set-row.has-ic { grid-template-columns: minmax(0, 1fr); padding: 14px 15px; }
   .set-row:has(> .set-ctl > .sw), .set-row.is-link { grid-template-columns: minmax(0, 1fr) auto; }
   .set-row.has-ic > .set-ic { display: none; }
   .set-ctl { justify-content: flex-start; }
+  .set-lan { grid-template-columns: minmax(0, 1fr); }
+  .theme-pick { gap: 8px; }
+  .theme-pick button { padding: 6px 6px 9px; }
 }
+/* Notifications: the bell in the top bar and the list under it (notifications.js) */
+.hdr-bell { position: relative; display: inline-grid; place-items: center; width: 36px; height: 36px; min-block-size: 36px; padding: 0; border-radius: 12px; cursor: pointer;
+  color: var(--text-2); background: var(--surface-2); border: 1px solid var(--line); transition: border-color .15s ease, color .15s ease, box-shadow .2s ease; }
+.hdr-bell:hover, .hdr-bell[aria-expanded="true"] { color: var(--text); border-color: var(--line-2); }
+.hdr-bell svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.hdr-bell-n { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; display: grid; place-items: center;
+  font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; color: #fff; background: var(--critical); border: 2px solid var(--bg); }
+.hdr-bell-n[hidden] { display: none; }
+.hdr-bell.ai-new { border-color: var(--ai-line); box-shadow: 0 4px 18px -6px color-mix(in srgb, var(--ai) 70%, transparent); }
+.hdr-bell.ai-new .hdr-bell-n { background: var(--ai); }
+.nc-notif { position: fixed; inset: 58px 16px auto auto; margin: 0; padding: 0; width: min(460px, calc(100vw - 24px)); max-height: min(78vh, 760px);
+  flex-direction: column; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+  box-shadow: 0 24px 60px -18px rgb(0 0 0 / .55), 0 4px 14px -6px rgb(0 0 0 / .3);
+  opacity: 1; transform: none; transition: opacity .18s ease-out, transform .22s cubic-bezier(.2, .8, .2, 1), display .22s allow-discrete, overlay .22s allow-discrete; }
+.nc-notif:popover-open { display: flex; }
+@starting-style { .nc-notif:popover-open { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .nc-notif { transition: none; } }
+.nc-notif-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px 10px; border-bottom: 1px solid var(--line); }
+.nc-notif-head h2 { margin: 0; font-size: 15px; font-weight: 600; flex: 1; }
+.nc-notif-filters { display: inline-flex; padding: 2px; gap: 2px; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--line); }
+.nc-notif-filters button { height: 26px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: var(--text-2); font-size: 12px; font-weight: 500; cursor: pointer; }
+.nc-notif-filters button[aria-pressed="true"] { background: var(--surface-3); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgb(0 0 0 / .25); }
+.nc-notif-filters button:hover { color: var(--text); }
+.nc-notif-list { overflow-y: auto; overscroll-behavior: contain; padding: 4px 8px; flex: 1; }
+.nc-item { display: grid; grid-template-columns: 9px minmax(0, 1fr); gap: 12px; padding: 12px 8px; border-radius: 10px; color: var(--text); text-decoration: none; }
+.nc-item + .nc-item { border-top: 1px solid var(--line); border-radius: 0; }
+a.nc-item:hover { background: var(--surface-2); border-radius: 10px; }
+.nc-item > .dot { margin-top: 5px; }
+.nc-item-top { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.nc-item-top b { font-size: 13.5px; font-weight: 600; }
+.nc-item.is-new .nc-item-top b { font-weight: 700; }
+.nc-item-top time { margin-left: auto; font-size: 11.5px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nc-pill { font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 99px; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.nc-pill.ai { color: color-mix(in srgb, var(--ai) 80%, var(--text)); background: color-mix(in srgb, var(--ai) 16%, transparent);
+  box-shadow: 0 2px 10px -3px color-mix(in srgb, var(--ai) 60%, transparent); }
+.nc-item-sub { margin: 2px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+.nc-item .ai-block { margin-top: 8px; }
+.nc-item .ai-text { font-size: 13px; }
+.nc-notif-empty { margin: 28px 8px; text-align: center; color: var(--muted); font-size: 13px; }
+.nc-notif-foot { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; border-top: 1px solid var(--line); font-size: 13px; }
+@media (max-width: 760px) { .nc-notif { inset: 56px 8px auto 8px; width: auto; } }
 /* Outages & alerts: the weekly report shares the same AI surface as the latest explanations. */
 .rel-ai h2 > .ai-ico { width: 17px; height: 17px; }
 .rel-status { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 500; color: var(--text-2); }
@@ -1417,7 +1499,9 @@ table.xchecks tr.hit td { background: color-mix(in srgb, var(--warning) 12%, tra
   stroke-linecap: round; stroke-linejoin: round; }
 .btn-icon:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .btn-icon.danger:hover:not(:disabled) { border-color: color-mix(in srgb, var(--critical) 65%, var(--line)); }
-.hdr-actions { display: flex; align-items: center; }
+.hdr-actions { display: flex; align-items: center; gap: 10px; }
+.hdr-sep { width: 1px; height: 24px; flex: none; background: color-mix(in srgb, var(--text) 24%, transparent); }
+.hdr-actions:not(:has(#btnHdrReboot:not([hidden]))) .hdr-sep { display: none; }  /* nothing to separate */
 .hdr-round { position: relative; display: inline-grid; place-items: center; width: 36px; height: 36px; min-block-size: 36px; padding: 0;
   border-radius: 50%; color: var(--critical); cursor: pointer;
   background: color-mix(in srgb, var(--critical) 9%, var(--surface)); border: 1.5px solid color-mix(in srgb, var(--critical) 50%, var(--line));
@@ -1647,6 +1731,7 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
 .week-bars b { font-size: 12px; } .week-bars span { font-size: 11px; font-weight: 500; color: var(--muted); white-space: nowrap; }
 
 </style>
+<link rel="stylesheet" href="/static/interpreter.css">
 </head>
 <body>
 <a href="#mainContent" class="skip-link visually-hidden">Skip to main content</a>
@@ -2064,29 +2149,33 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
 <!-- ================= SETTINGS ================= -->
 <div class="module" data-mod="settings" hidden>
   <div class="mod-head"><h2 class="mod-title">Settings</h2><span class="sub">How NetCheck runs, phone view and notifications.</span></div>
-  <div class="tiles" id="appStats" data-v="main"></div>
-  <section class="card span-12" id="appCard" data-v="main">
-    <h2>NetCheck app <span class="sub" id="appMeta" style="text-transform:none;letter-spacing:0"></span>
-      <span class="right">
-        <button type="button" id="btnRestart" class="btn-icon"><svg class="ic ic-rot" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span>Restart NetCheck</span></button>
-        <button type="button" id="btnQuit" class="btn-icon danger"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9"/><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/></svg><span>Quit NetCheck</span></button>
-      </span></h2>
-    <div class="ins-grid">
-      <div class="panel"><h3>Start with Windows</h3><div id="appStart"><p class="sub">Checking…</p></div></div>
-      <div class="panel"><h3>Phone view</h3><div id="appLan"><p class="sub">Checking…</p></div></div>
-    </div>
-  </section>
   <div class="set-page" data-v="main">
+    <div class="set-list">
+      <div class="set-row has-ic">
+        <span class="set-ic is-app" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 5 12 2.5-6h4"/></svg></span>
+        <div class="set-t"><b class="set-name" id="appMeta">NetCheck</b><p id="appSince">Checking…</p></div>
+        <div class="set-ctl">
+          <button type="button" id="btnRestart" class="btn-icon"><svg class="ic ic-rot" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span>Restart</span></button>
+          <button type="button" id="btnQuit" class="btn-icon danger"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9"/><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/></svg><span>Quit</span></button>
+        </div>
+      </div>
+    </div>
+    <section class="set-group"><h3 class="set-h">Startup</h3>
+      <div class="set-list" id="appStart"><div class="set-row"><div class="set-t"><b class="set-name">Start with Windows</b><p>Checking…</p></div></div></div>
+    </section>
+    <section class="set-group"><h3 class="set-h">Phone view</h3>
+      <div class="set-list" id="appLan"><div class="set-row"><div class="set-t"><b class="set-name">Phone view</b><p>Checking…</p></div></div></div>
+    </section>
     <section class="set-group" id="agentLlmPanel" data-ollama-enabled="false" data-ollama-state="off"><h3 class="set-h">Explanations</h3>
       <div class="set-list ai-surface">
         <div class="set-row">
           <div class="set-t"><label class="set-name" for="agentLlmEnabled">Write explanations with the model on this PC</label>
-            <p>NetCheck still picks the cause with its own rules. The model only puts the result into plain words, and each answer is checked against the measurements before it's shown.</p></div>
+            <p>Let Qwen explain incidents and interpret selected charts. NetCheck checks answers against the measurements and uses its own rules to identify causes.</p></div>
           <div class="set-ctl"><input type="checkbox" class="sw" role="switch" id="agentLlmEnabled"></div>
         </div>
         <div class="set-row">
-          <div class="set-t"><label class="set-name" for="agentLlmModel">Model</label><p>Runs in Ollama on this PC. Nothing is sent anywhere.</p></div>
-          <div class="set-ctl"><select id="agentLlmModel"><option value="qwen2.5:1.5b-instruct">Qwen 2.5 1.5B</option><option value="qwen3:1.7b">Qwen 3 1.7B</option></select></div>
+          <div class="set-t"><b class="set-name">Model</b><p>Runs in Ollama on this PC. Nothing is sent anywhere.</p></div>
+          <div class="set-ctl"><span id="agentLlmModel">Qwen 2.5 1.5B</span></div>
         </div>
         <div class="set-row">
           <div class="set-t"><b class="set-name">Status</b><p id="agentLlmWhy"></p><p id="agentLlmStats"></p></div>
@@ -2095,39 +2184,35 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
       </div>
     </section>
   </div>
-  <section class="card span-12" id="notifyCard" data-v="notifications">
-    <h2>Windows notifications &amp; automatic recovery</h2>
-    <div id="relNotify"><div class="skel-wrap" aria-hidden="true"><div class="skel md"></div><div class="skel sm"></div></div></div>
-  </section>
-  <div class="span-12" data-v="appearance" style="display:grid;gap:18px;align-content:start">
-    <section class="card" id="appearanceCard" data-noterm>
-      <h2>Appearance</h2>
-      <p class="sub" style="margin:0 0 10px">Follows your Windows theme by default, or pin light or dark mode on this browser.</p>
-      <div class="theme-seg" id="themeControl" role="group" aria-label="Color theme">
+  <div class="set-page" id="notifyCard" data-v="notifications">
+    <div id="relNotify" class="set-page-in"><div class="set-list"><div class="set-row"><div class="skel-wrap" aria-hidden="true"><div class="skel md"></div><div class="skel sm"></div></div></div></div></div>
+  </div>
+  <div class="set-page" data-v="appearance">
+    <section class="set-group" id="appearanceCard" data-noterm><h3 class="set-h">Theme</h3>
+      <div class="theme-pick" id="themeControl" role="group" aria-label="Color theme">
         <button type="button" data-theme="system" aria-pressed="true">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
-          <span id="themeSysLbl">System</span>
+          <span class="tp-prev" aria-hidden="true"><span class="tp-win l"></span><span class="tp-win d half"></span></span>
+          <span class="tp-name"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span id="themeSysLbl">System</span></span>
         </button>
         <button type="button" data-theme="light" aria-pressed="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
-          <span>Light</span>
+          <span class="tp-prev" aria-hidden="true"><span class="tp-win l"></span></span>
+          <span class="tp-name"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg><span>Light</span></span>
         </button>
         <button type="button" data-theme="dark" aria-pressed="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
-          <span>Dark</span>
+          <span class="tp-prev" aria-hidden="true"><span class="tp-win d"></span></span>
+          <span class="tp-name"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span>Dark</span></span>
         </button>
       </div>
+      <p class="set-foot">System follows your Windows setting. Your choice is saved in this browser.</p>
     </section>
-    <section class="card">
-      <h2>Other settings</h2>
-      <p class="sub" style="margin:0 0 10px">These live next to what they change:</p>
-      <ul class="links">
-        <li><a href="#connection/router">Router login</a><span class="sub">Internet, Router login tab</span></li>
-        <li><a href="#insights">Data plan and billing day</a><span class="sub">Reports, Forecast tab, top of the card</span></li>
-        <li><a href="#connection/speed">Scheduled speed tests</a><span class="sub">Internet, Speed test tab</span></li>
-        <li><a href="#mobile">Saved router spots</a><span class="sub">Internet, Mobile signal tab, Placement mode</span></li>
-        <li><a href="#devices">Device names</a><span class="sub">Devices page: click a device, then Rename</span></li>
-      </ul>
+    <section class="set-group"><h3 class="set-h">Elsewhere in NetCheck</h3>
+      <div class="set-list">
+        <a class="set-row is-link" href="#connection/router"><div class="set-t"><span class="set-name">Router login</span><p>Internet › Router login</p></div><svg class="set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+        <a class="set-row is-link" href="#insights"><div class="set-t"><span class="set-name">Data plan and billing day</span><p>Reports › Forecast, top of the card</p></div><svg class="set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+        <a class="set-row is-link" href="#connection/speed"><div class="set-t"><span class="set-name">Scheduled speed tests</span><p>Internet › Speed test</p></div><svg class="set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+        <a class="set-row is-link" href="#mobile"><div class="set-t"><span class="set-name">Saved router spots</span><p>Internet › Mobile signal, Placement mode</p></div><svg class="set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+        <a class="set-row is-link" href="#devices"><div class="set-t"><span class="set-name">Device names</span><p>Devices › click a device, then Rename</p></div><svg class="set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+      </div>
     </section>
   </div>
 </div>
@@ -2230,7 +2315,8 @@ const api = async (path, opts={}) => {
 };
 const fmtB = b => { if (b == null) return "–"; const u = ["B","KB","MB","GB","TB"]; let i = 0; b = +b;
   while (b >= 1000 && i < u.length-1) { b /= 1000; i++; } return (b >= 100 || i === 0 ? b.toFixed(0) : b.toFixed(1)) + " " + u[i]; };
-const fmtRate = bps => bps == null ? "–" : (bps*8 >= 1e6 ? (bps*8/1e6).toFixed(1) + " Mb/s" : (bps*8/1e3).toFixed(0) + " kb/s");
+// three significant figures at most ("2.3 Mb/s", "125 Mb/s"), so a rate never needs more room than "99.9 Mb/s"
+const fmtRate = bps => bps == null ? "–" : (bps*8 >= 99.95e6 ? (bps*8/1e6).toFixed(0) + " Mb/s" : bps*8 >= 999.5e3 ? (bps*8/1e6).toFixed(1) + " Mb/s" : (bps*8/1e3).toFixed(0) + " kb/s");
 const fmtDur = s => { if (s == null) return "–"; s = Math.floor(s); const d = Math.floor(s/86400), h = Math.floor(s%86400/3600), m = Math.floor(s%3600/60);
   return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`; };
 const ago = t => t ? fmtDur(Date.now()/1000 - t) + " ago" : "never";
@@ -2397,25 +2483,39 @@ function renderRouter() {
     $("#loginForm").onsubmit = async e => {
       e.preventDefault(); const f = new FormData(e.target), btn = e.target.querySelector("button");
       btn.disabled = true; btn.classList.add("spin"); $("#loginErr").textContent = "";
-      const login = trust_cert => api("/api/router/login", {method: "POST", body: JSON.stringify({host: f.get("host"),
-        username: f.get("username"), password: f.get("password"), remember: !!f.get("remember"), trust_cert})});
+      const login = (trust_cert, allow_http = false) => api("/api/router/login", {method: "POST", body: JSON.stringify({host: f.get("host"),
+        username: f.get("username"), password: f.get("password"), remember: !!f.get("remember"), trust_cert, allow_http})});
       try {
         try { await login(false); }
         catch (err) {
-          if (err.detail?.code !== "cert_changed") throw err;
-          const d = err.detail;  // the router shows a different HTTPS certificate from the one NetCheck trusted before
-          const ok = await NC.confirm({
-            title: "The router's certificate changed",
-            sub: `Router at ${d.host}`,
-            body: (d.new ? `NetCheck trusted the certificate ${d.old} the first time. The router now shows ${d.new} instead. `
-                         : `The secure connection to the router failed, so NetCheck can't confirm it's the router it trusted before (${d.old}). `) +
-              "That's normal right after a reset, a firmware update or a new router. If none of those happened, another device on " +
-              "your network may be pretending to be the router: don't send it your password.",
-            okLabel: "Trust the new certificate",
-            tone: "danger",
-          });
-          if (!ok) throw err;
-          await login(true);
+          if (err.detail?.code === "no_https") {  // the router has no HTTPS: the password would go unencrypted, so ask first
+            const ok = await NC.confirm({
+              title: "Send the password unencrypted?",
+              sub: `Router at ${err.detail.host}`,
+              body: "This router doesn't answer on HTTPS, so your password would cross the network unencrypted, and another device " +
+                "on your Wi-Fi could read it. Some older routers simply have no HTTPS; if yours had it before, something on the " +
+                "network may be blocking it, so don't continue. NetCheck keeps checking and switches to HTTPS as soon as the router offers it.",
+              okLabel: "Send over HTTP",
+              tone: "danger",
+            });
+            if (!ok) throw err;
+            await login(false, true);
+          } else {
+            if (err.detail?.code !== "cert_changed") throw err;
+            const d = err.detail;  // the router shows a different HTTPS certificate from the one NetCheck trusted before
+            const ok = await NC.confirm({
+              title: "The router's certificate changed",
+              sub: `Router at ${d.host}`,
+              body: (d.new ? `NetCheck trusted the certificate ${d.old} the first time. The router now shows ${d.new} instead. `
+                           : `The secure connection to the router failed, so NetCheck can't confirm it's the router it trusted before (${d.old}). `) +
+                "That's normal right after a reset, a firmware update or a new router. If none of those happened, another device on " +
+                "your network may be pretending to be the router: don't send it your password.",
+              okLabel: "Trust the new certificate",
+              tone: "danger",
+            });
+            if (!ok) throw err;
+            await login(true);
+          }
         }
         routerFormShown = false; forceLoginForm = false; await refreshLive(); refreshDevices();
       } catch (err) { $("#loginErr").textContent = err.message; }
@@ -2664,6 +2764,7 @@ function drawChart(el, rows) {
   const key = t => `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")} ${String(t.getHours()).padStart(2,"0")}`;
   const map = Object.fromEntries(rows.map(r => [r.hour, r]));
   const data = hours.map(t => ({t, ...(map[key(t)] || {down: 0, up: 0})}));
+  el.ncRows = data;
   const total = data.reduce((s, r) => s + r.down + r.up, 0);
   if (!total) { el.innerHTML = `<p class="sub" style="margin:30px 0;text-align:center">No usage recorded yet${devData?.router_logged_in ? " — it fills in as NetCheck watches the router." : " — log in to the router to start recording."}</p>`; return; }
   const W = Math.max(el.clientWidth, 300), H = 170, padL = 54, padB = 22, padT = 8, iw = W - padL - 6, ih = H - padB - padT;
@@ -2777,6 +2878,9 @@ $("#btnOpt").onclick = () => { optMsg = {}; runOpt(); };
 <script src="/static/app.js"></script>
 <script src="/static/overview.js"></script>
 <script src="/static/analyst.js"></script>
+<script src="/static/chart-reader.js"></script>
+<script src="/static/interpreter.js"></script>
 <script src="/static/glossary.js"></script>
+<script src="/static/notifications.js"></script>
 </body>
 </html>

@@ -161,8 +161,18 @@ def live_tops(devices: list[dict], live: dict, names: dict, limit: int = 8) -> d
 
 
 # ---------------- the home page's status sentence and health parts ----------------
-def home_status(q: dict | None, incident: dict | None, radio: dict | None, router_level: str | None) -> dict:
-    """One plain sentence about the internet right now, plus Internet / Wi-Fi / mobile signal / router parts."""
+def home_status(q: dict | None, incident: dict | None, radio: dict | None, router_level: str | None,
+                away: dict | None = None) -> dict:
+    """One plain sentence about the internet right now, plus Internet / Wi-Fi / mobile signal / router parts.
+    away: this PC is on another network (homenet.py), so there is nothing to say about the home internet."""
+    if away:
+        st = {"level": "", "tag": "On another network", "title": "This PC isn't on your home network",
+              "text": "NetCheck watches your home router. While this PC is on another network it records no outages and "
+                      "no new devices, and these readings stay out of your history. It picks up again when you're home.",
+              "ping": None, "jitter": None, "loss": None, "wifi_ms": None, "at": away.get("at"), "gateway": away.get("gw_ip")}
+        return {"status": st, "parts": [{"key": k, "label": lab, "level": None} for k, lab in
+                                        (("internet", "Internet"), ("wifi", "Wi-Fi"), ("signal", "Mobile signal"), ("router", "Router"))],
+                "score": None}
     rtt, jit, loss, gw = (q or {}).get("rtt"), (q or {}).get("jitter"), (q or {}).get("loss"), (q or {}).get("rtt_gw")
     wifi_ok = gw is not None and gw <= 10
     where = ("The router and Wi-Fi are fine: the trouble is on the mobile network." if wifi_ok else

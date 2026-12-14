@@ -161,7 +161,7 @@ def evaluate(db: Path = DB, model: str = llm.MODEL, report: bool = False) -> tup
             counts["undetermined_accepted"] += 1
         if accepted:
             mode = "unsure" if confidence in ("low", "undetermined") else "explanation"
-            allowed = {llm._cause_key(x) for x in (facts[0].get("possible", []) if unsure else [])}
+            allowed = {llm._cause_key(x) for x in ((unsure or {}).get("possible", []) if unsure else [])}
             allowed.discard(None)
             valid, reason = llm._validate(model_text, source_facts, mode=mode, allowed_causes=allowed)
             if not valid:

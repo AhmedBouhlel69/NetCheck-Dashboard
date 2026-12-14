@@ -19,19 +19,21 @@ import io
 from datetime import date
 
 import os
+import re
 import sys
 
 from fastapi import Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
-from . import appctl, conn, optimize, radio, scanner, views
+from . import appctl, conn, localuser, optimize, radio, scanner, views
 from .audit import KPIS as AUDIT_KPIS, GROUPS as AUDIT_GROUPS, Audit, to_csv_rows as audit_csv, to_html as audit_html, to_pdf as audit_pdf
 from .agent.timeline import recent_timeline
-from .agent.service import InvestigationService
-from .agent.llm import MODEL as DEFAULT_NARRATOR_MODEL, MODEL_OPTIONS, Narrator
+from .agent.service import InvestigationService, summary as investigation_summary
+from .agent.llm import MODEL_OPTIONS, Narrator
+from .agent.interpreter import ChartRequest, interpret
 from .behavior import Behavior
 from .control import Control, valid_mac
-from .lan import Lan
+from .lan import LOCAL_HOSTS, Lan
 from .livemon import LiveMonitor
 from .history import History
 from .ml import Insights
@@ -40,7 +42,7 @@ from .stability import Stability
 from .dnsblock import DnsBlock, PRESETS as DNS_PRESETS
 from .traffic import Traffic
 from .identify import classify, is_random_mac, norm_mac, vendor_for
-from .router import (CREDS_ENCRYPTED, CertChanged, Router, RouterTimeout, UbusError, forget_credentials, load_credentials,
+from .router import (CREDS_ENCRYPTED, CertChanged, NoHttps, Router, RouterTimeout, UbusError, forget_credentials, load_credentials,
                      save_credentials, short_fp)
 from .usage import UsageTracker
 
@@ -57,7 +59,7 @@ tracker = UsageTracker()
 qhist = History()
 insights = Insights(tracker, qhist)
 notifier = Notifier(qhist)
-lan = Lan(qhist)
+lan = Lan(qhist, alert=lambda title, body, key: notifier.send("phone_pin", title, body, key=key))
 behavior = Behavior()
 control = Control(router)
 audit = Audit(qhist)
@@ -96,12 +98,7 @@ def _investigation_router_snapshot() -> dict:
     }
 
 
-def _narrator_model() -> str:
-    selected = qhist.get("agent_llm_model", DEFAULT_NARRATOR_MODEL)
-    return selected if selected in MODEL_OPTIONS else DEFAULT_NARRATOR_MODEL
-
-
-narrator = Narrator(enabled=lambda: qhist.get("agent_llm_enabled", "0") == "1", model=_narrator_model)
+narrator = Narrator(enabled=lambda: qhist.get("agent_llm_enabled", "0") == "1")
 investigations = InvestigationService(qhist.path, network_info=scanner.local_network,
                                       router_snapshot=_investigation_router_snapshot, narrator=narrator)
 
@@ -109,6 +106,11 @@ investigations = InvestigationService(qhist.path, network_info=scanner.local_net
 def gateway_mac() -> str | None:
     net = scanner.local_network()
     return scanner.arp_table(net.get("ip") or "").get(net.get("gateway")) if net.get("ip") else None
+
+
+def _router_read(gw_ip: str) -> float | None:
+    """When the router NetCheck is logged in to was last read through this gateway: proof that it's the home network."""
+    return state["router_polled"] if router.logged_in and router.host == gw_ip else None
 
 
 def _fmt_bytes(b: float) -> str:
@@ -191,6 +193,7 @@ state = {"scan": None, "scanning": False, "test": None, "testing": False, "speed
          "router_clients": [], "router_leases": {}, "router_wan": {}, "router_system": {},
          "router_polled": None, "router_error": None, "wan_prev": None, "wan_rate": {},
          "coverage": {"wan": 0, "attributed": 0}}
+qhist.net.router_read = _router_read
 livemon = LiveMonitor(wan_rate=lambda: state["wan_rate"] if router.logged_in else {})
 # connection-table cadence + the WAN byte total at the last successful table read (both must cover the same window)
 poll = {"ct_interval": float(CT_MIN_S), "next_ct": 0.0, "ct_wan_ref": None, "ct_prev_at": None,
@@ -372,6 +375,12 @@ async def do_scan():
     state["scanning"] = True
     try:
         res = await scanner.scan()
+        gw_mac = next((d["mac"] for d in res.get("devices", []) if d.get("is_gateway")), None)
+        if qhist.net.verdict(res.get("gateway"), gw_mac) if gw_mac else qhist.net.away():
+            # another network: its devices aren't yours, so no alerts, no quarantine, nothing remembered.
+            # The last home scan ages out, so home devices show as offline rather than mixed with strangers.
+            state["scan_away"] = res.get("at")
+            return
         state["scan"] = res
         known = tracker.seen()
         if known:  # never on the very first scan, when every device is "new"
@@ -466,6 +475,11 @@ def stability_loop():
             stability.beat()
         except Exception as e:
             print("heartbeat error:", e)
+        if narrator.last_state != "ready":
+            try:  # notices Ollama started after NetCheck; becoming ready retries the standard-text fallbacks
+                narrator.status()
+            except Exception as e:
+                print("narrator status error:", e)
         if now - last_stab >= 240:  # keep the home page's stability summary warm (reading the event log takes seconds)
             last_stab = now
             try:
@@ -560,7 +574,8 @@ async def lifespan(app):
     threading.Thread(target=radio_loop, daemon=True).start()
     threading.Thread(target=auto_recover_loop, daemon=True).start()
     threading.Thread(target=monitor_loop, daemon=True, name="monitor").start()
-    threading.Thread(target=lan.watch, args=(app, gateway_mac), daemon=True, name="phone-view-watch").start()
+    threading.Thread(target=lan.watch, args=(app, gateway_mac, lambda: scanner.local_network().get("ip")), daemon=True,
+                     name="phone-view-watch").start()
     investigations.resume_pending()
     for incident_id in qhist.recovered_incident_ids:
         try:
@@ -595,6 +610,10 @@ async def no_cache(request, call_next):
 async def phone_gate(request: Request, call_next):
     """Requests that don't come from this PC arrived through phone view: PIN first, then read-only (see lan.py)."""
     client = request.client.host if request.client else ""
+    if client in LOCAL_HOSTS:
+        server_port = (request.scope.get("server") or ("", 0))[1]
+        if not await asyncio.to_thread(localuser.same_user, client, request.client.port, server_port):
+            return JSONResponse({"detail": "Only the account that runs NetCheck on this PC can use it"}, status_code=403)
     verdict = lan.gate(client, request.method, request.url.path, request.cookies.get("nc_lan"))
     if verdict is None:
         return await call_next(request)
@@ -653,6 +672,19 @@ async def site_guard(request: Request, call_next):
     if why:
         return JSONResponse({"detail": why}, status_code=403)
     return await call_next(request)
+
+
+FRAME_HEADERS = {"X-Frame-Options": "DENY", "Content-Security-Policy": "frame-ancestors 'none'"}
+
+
+@app.middleware("http")
+async def frame_guard(request: Request, call_next):
+    """Outermost (added last), so every answer carries it: the dashboard, the PIN page and the refusals above.
+    No page of NetCheck may be shown inside another site's frame: a hidden frame over a decoy page could otherwise
+    turn your clicks into blocking a device, rebooting the router or turning on phone view (clickjacking)."""
+    resp = await call_next(request)
+    resp.headers.update(FRAME_HEADERS)
+    return resp
 
 
 @app.get("/")
@@ -1046,6 +1078,7 @@ class LoginReq(BaseModel):
     password: str
     remember: bool = False
     trust_cert: bool = False  # accept the router's new HTTPS certificate (after "the certificate changed")
+    allow_http: bool = False  # the router has no HTTPS: you agreed to send the password unencrypted (after "no_https")
 
 
 def _clean_router_host(raw: str) -> str:
@@ -1060,10 +1093,12 @@ async def router_login(req: LoginReq):
     host = _clean_router_host(req.host)
     user = req.username.strip()
     try:
-        await asyncio.to_thread(router.login, host, user, req.password, req.trust_cert)
+        await asyncio.to_thread(router.login, host, user, req.password, req.trust_cert, req.allow_http)
     except CertChanged as e:  # the page asks whether to trust the new certificate, then sends trust_cert
         raise HTTPException(409, {"code": "cert_changed", "message": str(e), "host": e.host,
                                   "old": short_fp(e.old), "new": short_fp(e.new)})
+    except NoHttps as e:  # the page asks whether plain HTTP is OK for this router, then sends allow_http
+        raise HTTPException(409, {"code": "no_https", "message": str(e), "host": e.host})
     except UbusError as e:
         raise HTTPException(401, str(e))
     except Exception as e:
@@ -1321,7 +1356,10 @@ def home():
         sysinfo, qhist.health_full(now - 7 * 86400), stability.last_snapshot(),
         [e for e in stability.events(now - 30 * 86400) if e["source"] == "router" and e["kind"] == "reboot"]))
     cur = qhist.current_incident()
-    hs = views.home_status(sample, cur, state.get("radio"), (rhealth or {}).get("level") if router.logged_in else None)
+    away = qhist.net.now if qhist.net.away() else None
+    if away:
+        sample = None  # someone else's network: its pings say nothing about the home internet
+    hs = views.home_status(sample, cur, state.get("radio"), (rhealth or {}).get("level") if router.logged_in else None, away=away)
     stab = _cached("stability", 300, lambda: stability.summary(30)) or {}
     dns = _cached("dns", 600, _home_dns)
     targets = audit.targets()
@@ -1330,7 +1368,7 @@ def home():
     attention = []
     if cur:
         attention.append({"level": "critical", "title": cur["label"], "text": f"For {fmt_dur(now - cur['start'])} so far.", "href": "#reliability", "action": "Outage log"})
-    if not router.logged_in:
+    if not router.logged_in and not away:
         attention.append({"level": "warning", "title": "Not logged in to the router",
                           "text": "Per-device data, the 4G/5G signal and router health are paused until NetCheck logs in.", "href": "#connection", "action": "Log in"})
     crashes = [c for c in stab.get("pc_crashes") or [] if c["ts"] >= now - 7 * 86400]
@@ -1363,6 +1401,7 @@ def home():
     wan = state.get("router_wan") or {}
     return _clean({
         "at": now, **hs, "attention": attention[:3], "wan_rate": state["wan_rate"], "router_logged_in": router.logged_in,
+        "away": away,
         "today": {"down": wan_today.get("today_down"), "up": wan_today.get("today_up"),
                   "devices_online": sum(1 for d in devs if d.get("online")), "devices_known": len(devs),
                   "uptime": _uptime_cache["v"], "dns": dns},
@@ -1398,24 +1437,46 @@ def traffic_report(days: int = 30, mac: str | None = None):
     return traffic.report(max(1, min(days, 365)), _device_names(), norm_mac(mac) if mac else None)
 
 
+# The router calls the exploration helper may make: read-only, and none that returns settings (the Wi-Fi password and
+# the router's own passwords live there). An exact list, so a router whose account may read more still can't leak it.
+RAW_CALLS = {
+    "system": {"board", "info"},
+    "network.interface": {"dump"},
+    "network.device": {"status"},
+    "iwinfo": {"devices", "info", "assoclist"},
+    "dhcp": {"ipv4leases"},
+    "luci": {"getRealtimeStats", "getConntrackList"},
+    "luci-rpc": {"getBoardJSON", "getDHCPLeases", "getHostHints", "getNetworkDevices"},
+    "session": {"access"},
+}
+RAW_SECRET = re.compile(r"key|pass|psk|secret|token|auth", re.I)
+
+
+def _redact(v):
+    """Belt and braces: any field whose name sounds like a secret is blanked, whatever the router chose to return."""
+    if isinstance(v, dict):
+        return {k: "(hidden)" if RAW_SECRET.search(str(k)) and not isinstance(v[k], (dict, list)) else _redact(v[k]) for k in v}
+    if isinstance(v, list):
+        return [_redact(x) for x in v]
+    return v
+
+
 @app.get("/api/router/raw")
 def router_raw(obj: str, method: str, params: str = "{}"):
-    """Read-only exploration helper (e.g. to find the modem's 4G/5G signal data)."""
+    """Read-only exploration helper (e.g. to find the modem's 4G/5G signal data), limited to RAW_CALLS."""
     import json as _json
     if not router.logged_in:
         raise HTTPException(401, "Not logged in")
-    if obj in {"uci", "file"}:
-        raise HTTPException(403, "Config and file access are blocked (they contain passwords)")
-    if method not in {"status", "info", "board", "dump", "list", "get", "getRealtimeStats", "assoclist",
-                      "devices", "ipv4leases", "metrics", "hosts", "getNetworkDevices", "getWirelessDevices",
-                      "getBoardJSON", "getDHCPLeases", "getHostHints", "getConntrackList", "access", "stat"}:
-        raise HTTPException(400, "Only read methods are allowed")
+    allowed = RAW_CALLS.get(obj) or ({"status"} if obj.startswith("network.interface.") else set())
+    if method not in allowed:
+        raise HTTPException(403, "Only these read-only router calls are allowed: " +
+                            ", ".join(f"{o} {m}" for o in RAW_CALLS for m in sorted(RAW_CALLS[o])) + ", network.interface.<name> status")
     try:
         parsed = _json.loads(params)
     except ValueError as e:
         raise HTTPException(400, f"Invalid JSON params: {e}")
     try:
-        return router.call(obj, method, parsed)
+        return _redact(router.call(obj, method, parsed))
     except UbusError as e:
         raise HTTPException(400, str(e))
 
@@ -1719,7 +1780,7 @@ async def lan_enable():
     qhist.put("lan_gw_mac", mac)
     lan.pin()
     qhist.put("lan_enabled", "1")
-    lan.start(app)
+    await asyncio.to_thread(lan.start, app, scanner.local_network().get("ip"))
     return await app_status(force=True)
 
 
@@ -1751,7 +1812,8 @@ def lan_login(req: PinReq, request: Request):
     if not token:
         raise HTTPException(401, err)
     resp = JSONResponse({"ok": True})
-    resp.set_cookie("nc_lan", token, max_age=30 * 86400, httponly=True, samesite="strict", path="/")
+    resp.set_cookie("nc_lan", token, max_age=30 * 86400, httponly=True, samesite="strict", path="/",
+                    secure=request.url.scheme == "https")
     return resp
 
 
@@ -1776,7 +1838,7 @@ def summary():
     last = q[-1] if q else None
     mo = (insights._cache or {}).get("month") or {}
     online = sum(1 for d in (state.get("scan") or {}).get("devices", []))
-    return {"at": now,
+    return {"at": now, "away": qhist.net.now if qhist.net.away() else None,
             "quality": {"at": last[0], "rtt_gw": last[1], "rtt": last[2], "jitter": last[3], "loss": last[4]} if last else None,
             "incident": qhist.current_incident(), "uptime24": _uptime_cache["v"], "wan_rate": state["wan_rate"],
             "today": tracker.totals().get("WAN"),
@@ -1903,6 +1965,15 @@ class AskReq(BaseModel):
     intent: str | None = None  # a topic the person picked after "did you mean"
 
 
+class InvestigationStartReq(BaseModel):
+    incident_id: int | None = None
+    anomaly_id: str | None = None
+    objective: str | None = None
+    window: dict | None = None
+    intent: str | None = None
+    budget: int = 6
+
+
 class NarratorSettingsReq(BaseModel):
     enabled: bool
     model: str | None = None
@@ -1921,7 +1992,75 @@ class LearnReq(BaseModel):
 
 @app.post("/api/analyst/ask")
 def analyst_ask(req: AskReq):
-    return _clean(analyst.ask(req.q, req.context, req.intent))
+    answer = _clean(analyst.ask(req.q, req.context, req.intent))
+    intent = (answer.get("understood") or {}).get("intent")
+    if intent in {"why_slow", "outages", "wifi_or_internet"}:
+        now = time.time()
+        requested = (answer.get("context") or {}).get("window") or {}
+        try:
+            start, end = float(requested["start"]), min(float(requested["end"]), now)
+            if requested.get("future") or not start < end:
+                raise ValueError
+        except (KeyError, TypeError, ValueError):
+            end = now
+            start = end - (7 * 86400 if intent == "outages" else 1800)
+        if end - start > 24 * 3600:
+            start = end - 24 * 3600
+        answer["investigation"] = {
+            "intent": intent,
+            "objective": f"Investigate analyst question: {req.q.strip()[:220]}",
+            "window": {"start": start, "end": end},
+        }
+    return answer
+
+
+@app.post("/api/investigations")
+def investigation_start(req: InvestigationStartReq):
+    try:
+        if req.incident_id is not None:
+            job = investigations.start_incident(req.incident_id, req.objective, req.budget)
+        elif req.anomaly_id:
+            cached = insights._cache or {}
+            latency = cached.get("latency") or {}
+            anomaly = next((item for item in latency.get("events", []) if item.get("id") == req.anomaly_id), None)
+            if anomaly is None:
+                anomaly = next((item for item in (cached.get("devices") or {}).get("anomalies", [])
+                                if item.get("id") == req.anomaly_id), None)
+            if anomaly is None:
+                raise LookupError("That anomaly is no longer available; refresh Insights and try again")
+            job = investigations.start_anomaly(req.anomaly_id, anomaly, req.objective, req.budget)
+        elif req.window:
+            job = investigations.start_window(req.window.get("start"), req.window.get("end"),
+                                              req.objective or "Investigate these measurements",
+                                              req.intent or "analyst", req.budget)
+        else:
+            raise ValueError("provide an incident id, anomaly id, or time window")
+    except LookupError as exc:
+        raise HTTPException(404, str(exc))
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(400, str(exc))
+    return investigation_summary(job)
+
+
+@app.get("/api/investigations")
+def investigation_history(limit: int = 20):
+    return {"investigations": [investigation_summary(item) for item in investigations.history(limit)]}
+
+
+@app.get("/api/investigations/{investigation_id}")
+def investigation_status(investigation_id: str):
+    job = investigations.get(investigation_id)
+    if not job:
+        raise HTTPException(404, "No investigation with that id")
+    return job
+
+
+@app.post("/api/investigations/{investigation_id}/cancel")
+def investigation_cancel(investigation_id: str):
+    try:
+        return investigation_summary(investigations.cancel(investigation_id))
+    except LookupError as exc:
+        raise HTTPException(404, str(exc))
 
 
 @app.post("/api/investigations/{investigation_id}/narrator-feedback")
@@ -1934,6 +2073,11 @@ def narrator_feedback(investigation_id: str, req: NarratorFeedbackReq):
         raise HTTPException(400, str(exc))
 
 
+@app.post("/api/agent/interpret")
+def interpret_charts(req: ChartRequest):
+    return interpret(req, narrator)
+
+
 @app.get("/api/agent/narrator")
 def narrator_status():
     return narrator.status()
@@ -1941,21 +2085,83 @@ def narrator_status():
 
 @app.post("/api/agent/narrator")
 def narrator_settings(req: NarratorSettingsReq):
-    selected = req.model if req.model is not None else _narrator_model()
-    if selected not in MODEL_OPTIONS:
+    if req.model is not None and req.model not in MODEL_OPTIONS:
         raise HTTPException(400, f"model must be one of: {', '.join(MODEL_OPTIONS)}")
-    if req.model is not None:
-        qhist.put("agent_llm_model", selected)
-        narrator.set_model(selected)
     qhist.put("agent_llm_enabled", "1" if req.enabled else "0")
     if req.enabled:
         investigations.warm_narrator()
     return narrator.status()
 
 
+_ALERT_TONE = {"outage": "critical", "degraded": "warning", "quota": "warning", "usage_spike": "warning",
+               "behavior": "warning", "new_device": "info", "device_watch": "info", "phone_pin": "info"}
+_INCIDENT_TONE = {"down": "critical", "wifi": "serious", "degraded": "warning"}
+
+
+@app.get("/api/notifications")
+def notifications(days: int = 7):
+    """The in-app notification feed: incidents with their explanation attached, other alerts, and data spikes."""
+    days = max(1, min(int(days), 30))
+    since = time.time() - days * 86400
+    with qhist.lock:
+        alerts = qhist.db.execute("SELECT id, ts, category, title, body, key FROM alerts WHERE ts >= ? ORDER BY ts DESC LIMIT 200",
+                                  (since,)).fetchall()
+    by_key = {row[5]: row for row in alerts if row[5]}
+    explained: dict[int, dict] = {}
+    spikes = []
+    for state in investigations.store.all().values():
+        if not state.get("narrative") or float(state.get("updated_at", 0)) < since:
+            continue
+        meta = state.get("narrator") or {}
+        explanation = {"text": state["narrative"], "ai": meta.get("source") == "ollama", "duration_ms": meta.get("duration_ms"),
+                       "reason": meta.get("reason"), "cause": (state.get("verdict") or {}).get("cause"),
+                       "confidence": (state.get("verdict") or {}).get("confidence"), "updated_at": float(state.get("updated_at", 0))}
+        if state.get("incident_id") is not None:
+            old = explained.get(int(state["incident_id"]))
+            if not old or explanation["updated_at"] > old["updated_at"]:
+                explained[int(state["incident_id"])] = explanation
+        elif state.get("usage"):
+            start = float((state.get("window") or {}).get("start") or state.get("created_at") or 0)
+            spikes.append({"id": f"spike-{state['id']}", "kind": "spike", "tone": "warning", "ts": start,
+                           "title": state.get("title") or "Data spike", "body": None, "href": "#insights/models",
+                           "explanation": explanation, "updated": max(start, explanation["updated_at"])})
+    items = []
+    for inc in qhist.incidents(since, include_radio=False):
+        alert = by_key.get(f"inc-{inc['id']}")
+        explanation = explained.get(int(inc["id"]))
+        dur = fmt_dur(inc["duration_s"])
+        body = f"Still going, {dur} so far." if inc["ongoing"] else f"Lasted {dur}."
+        items.append({"id": f"inc-{inc['id']}", "kind": "incident", "tone": _INCIDENT_TONE.get(inc["kind"], "warning"),
+                      "ts": float(inc["start"]), "title": alert[3] if alert else inc["label"], "body": body,
+                      "ongoing": inc["ongoing"], "href": "#reliability", "explanation": explanation,
+                      "updated": max(float(inc["end"] or inc["start"]), (explanation or {}).get("updated_at", 0))})
+    joined: dict[str, list] = {}
+    others = []
+    for row in alerts:
+        if row[5] and str(row[5]).startswith("inc-"):
+            continue  # shown with its incident above
+        if row[2] == "new_device":  # these come in bursts: one line per day
+            joined.setdefault(time.strftime("%Y-%m-%d", time.localtime(row[1])), []).append(row)
+            continue
+        others.append({"id": f"alert-{row[0]}", "kind": "alert", "tone": _ALERT_TONE.get(row[2], "info"), "ts": float(row[1]),
+                       "title": row[3], "body": row[4], "category": row[2], "href": None, "explanation": None,
+                       "updated": float(row[1])})
+    for day, rows in joined.items():
+        latest = max(float(r[1]) for r in rows)
+        names = [str(r[4] or "").split(" (")[0].split(" joined")[0][:40] for r in sorted(rows, key=lambda r: -r[1])[:3]]
+        title = rows[0][3] if len(rows) == 1 else f"{len(rows)} new devices joined your Wi-Fi"
+        others.append({"id": f"joined-{day}", "kind": "alert", "tone": "info", "ts": latest, "title": title,
+                       "body": ", ".join(n for n in names if n) + (f" and {len(rows) - 3} more" if len(rows) > 3 else ""),
+                       "category": "new_device", "href": "#devices", "explanation": None, "updated": latest})
+    others.sort(key=lambda item: item["ts"], reverse=True)
+    items += spikes + others[:40]   # every incident stays; other alerts are capped
+    items.sort(key=lambda item: item["ts"], reverse=True)
+    return {"days": days, "items": items}
+
+
 @app.get("/api/agent/overview")
 def agent_overview():
-    """Everything the local model has written lately, for Reliability and Settings."""
+    """Everything the local model has written lately, for the Home card and Settings."""
     return investigations.ai_overview(narrator.status(), days=7)
 
 
