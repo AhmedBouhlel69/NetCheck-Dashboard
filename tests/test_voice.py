@@ -79,7 +79,7 @@ def test_small_talk_has_variants_and_never_repeats_itself():
         assert a != b, q
 
 
-@pytest.mark.parametrize("question", ["is my connection ok", "anything weird?", "how's my ping", "is this good enough for online gaming?",
+@pytest.mark.parametrize("question", ["is my connection ok", "anything weird?", "how's my internet ping", "is this good enough for online gaming?",
                                       "tell me more", "thanks", "hi", "what can you do"])
 def test_every_suggested_follow_up_is_a_question_the_patterns_understand(question):
     (answer, out), = chat([question])

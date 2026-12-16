@@ -85,6 +85,12 @@ _ADVICE = re.compile(r"\b(?:what (?:should|can|do) i do|should i (?:do|check)|re
 _WHY = re.compile(r"\b(?:why|how come|caus\w*|reason|what made)\b", re.I)
 _WHEN = re.compile(r"\b(?:when|what time|which (?:hour|day))\b", re.I)
 _COMPARE = re.compile(r"\b(?:compare|versus|vs|related|correlat\w*|difference|which (?:one|is) (?:better|worse|more|bigger))\b", re.I)
+# "No, I meant upload" / "not that one": the same kind of question again, about another reading.
+_CORRECT = re.compile(r"^\W*(?:no|nope|nah|wrong|actually|sorry)\b|\bi (?:meant|mean)\b|\bnot (?:that|this) one\b", re.I)
+_NOT_THAT = re.compile(r"\bnot (?:that|this) one\b|\bthe other\b", re.I)
+_REDO = {"status", "why", "when", "compare", "problems"}
+# Words that say which ping is meant; without one, "ping" fits the internet and the router equally.
+_PING_QUALIFIER = re.compile(r"\b(?:internet|isp|wan|external|outside|router|gateway|modem|wi-?fi|wireless|local|lan)\b", re.I)
 _REFER = re.compile(r"\b(?:this|that|it|those|them|these)\b", re.I)
 _RANK = re.compile(r"\b(?:which|what) (?:one |of them |of these )?(?:matters?|is) (?:more|most|worse|the biggest)\b|"
                    r"\bmatters? (?:more|most)\b|\bmore important\b|\bbiggest (?:problem|issue|factor)\b", re.I)
@@ -129,6 +135,8 @@ class Plan:
     missing: bool = False
     # The claims the points make (reading, role, value, time, rating, polarity). Qwen's wording is checked against these.
     claims: list = field(default_factory=list)
+    # A clarifying question's answers: [{"label", "question"}]. The page shows them as buttons.
+    options: list = field(default_factory=list)
 
 
 def _shown(value):
@@ -442,12 +450,21 @@ def understand(req, classify=None):
     topics = topics_in(q)
     if "router_health" in topics:
         topics.discard("router")
+    if {"ping", "router"} <= topics and re.search(r"\b(?:router|gateway|wi-?fi|wireless)\b", q, re.I) \
+            and not re.search(r"\b(?:internet|isp|compare|vs|versus|and)\b", q, re.I):
+        topics.discard("ping")   # "router ping" is one reading: the router qualifies the ping
     use = next((k for k, pattern in _USE_RE.items() if pattern.search(q)), "")
     words = _words(q)
     if not q:
         return Ask("status")
     if words and all(w in _SMALL_WORDS for w in words):
         return Ask("smalltalk")
+    if _CORRECT.search(q) and not _META.search(q):
+        last = history[-1].intent if history else ""
+        if topics:
+            return Ask(last if last in _REDO else "status", topics)
+        if _NOT_THAT.search(q):
+            return Ask("other")
     if _META.search(q):
         return Ask("help")
     if _FIX.search(q):
@@ -579,6 +596,15 @@ def plan(req, ask, indexes):
         return Plan("status", lines, [it.index for it in found], claims=gather(lines, _known(found)))
     if intent == "other":
         return _other(pool, prior, req)
+    if intent == "compare":
+        # "Which is bigger?" about the last two readings. Named readings and uptime periods have their own route.
+        chosen = [] if ask.topics else _recent(pool, req)
+        if len(chosen) >= 2 and "uptime" not in {p.topic for p in chosen[:2]}:
+            return _compare(chosen[:2], req)
+    if intent in ("status", "why", "when") and ask.topics == {"ping"} and not _PING_QUALIFIER.search(req.question):
+        both = [it for it in pool if it.topic == "ping"][:1], [it for it in pool if it.topic == "router"][:1]
+        if both[0] and both[1] and not {"ping", "router"} & {p.topic for p in prior}:
+            return _which_ping(both[0][0], both[1][0], req)
     if intent == "advice" and not ask.topics and not (previous and previous.sources):
         return _advice(pool)
     if not indexes and ask.topics and intent in ("status", "unknown", "why", "when", "compare") \
@@ -586,6 +612,39 @@ def plan(req, ask, indexes):
         # Say what is missing. When the reading exists, the chart route had its own reason to decline.
         return _overview(pool, Ask("problems", ask.topics), "status")
     return None
+
+
+def _recent(pool, req):
+    """The readings the last two turns were about, most recent first, without repeats."""
+    seen, out = set(), []
+    for turn in reversed(req.history[-2:]):
+        for i in turn.sources:
+            if i < len(pool) and i not in seen:
+                seen.add(i)
+                out.append(pool[i])
+    return out
+
+
+def _compare(chosen, req):
+    a, b = chosen
+    lines = [req.facts[a.index], req.facts[b.index]]
+    if a.value is not None and b.value is not None and a.value != b.value and a.usage == b.usage:
+        high, low = (a, b) if a.value > b.value else (b, a)
+        lines.append(f"The {high.subject} peaked higher than the {low.subject}.")
+    return Plan("compare", lines, [a.index, b.index], claims=gather(lines, _known(chosen)))
+
+
+def _which_ping(internet, router, req):
+    """"Ping" fits the internet and the router equally: ask which, once. The second time, take the likelier and say so."""
+    last = req.history[-1].intent if req.history else ""
+    if last != "clarify":
+        options = [{"label": "Internet ping", "question": "How's my internet ping?"},
+                   {"label": "Router ping", "question": "How's my router ping?"}]
+        return Plan("clarify", ["Which ping do you mean: your internet ping, or the ping to your router?"], [], compose=False, options=options)
+    lines = ["I'll take that as your internet ping.", internet.rating or req.facts[internet.index]]
+    if internet.flag and internet.flag != internet.rating:
+        lines.append(internet.flag)
+    return Plan("status", lines, [internet.index], compose=False, claims=gather(lines, _known([internet])))
 
 
 def _smalltalk(question, previous=""):
@@ -853,7 +912,7 @@ def _norm(text):
 
 
 def _more(req, pool, prior):
-    said = _norm(req.history[-1].answer if req.history else "")
+    said = " ".join(_norm(t.answer) for t in req.history)   # everything the conversation has said, not only the last answer
     judging = bool(_JUDGE.search(req.question) or _WORRY.search(req.question))
     lines = []
     for it in prior[:2]:
@@ -1121,7 +1180,7 @@ def voiced(plan_, question, previous=""):
 
 def suggest(req, plan_):
     """Up to three things worth asking next, from what was just answered; each is a question the patterns understand."""
-    if plan_.missing:
+    if plan_.missing or plan_.options:
         return []
     options = list(voice.FOLLOW_UPS.get(plan_.intent, []))
     if plan_.intent == "use":
@@ -1133,7 +1192,8 @@ def suggest(req, plan_):
 
 def with_suggestions(req, result):
     """An answer from the per-chart route (no plan) offers the follow-ups for a reading; a planned answer already has its own."""
-    if result.get("suggest") or not (result.get("answer") or result.get("excerpt")) or result.get("source") == "investigation":
+    if (result.get("suggest") or result.get("clarify") or not (result.get("answer") or result.get("excerpt"))
+            or result.get("source") == "investigation"):
         return result
     follow = suggest(req, Plan("status", [], []))
     return {**result, "suggest": follow} if follow else result
@@ -1149,6 +1209,8 @@ def reply(req, plan_, narrator, slot):
     previous = req.history[-1].answer if req.history else ""
     result = {"source": "measurements", "answer": voiced(plan_, req.question, previous), "sources": plan_.sources[:3],
               "assessment": True, "dialog": True, "intent": plan_.intent}
+    if plan_.options:
+        result["clarify"] = plan_.options
     follow = suggest(req, plan_)
     if follow:
         result["suggest"] = follow

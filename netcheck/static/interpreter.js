@@ -166,6 +166,14 @@ document.addEventListener("click", e => {
   if (el) { e.preventDefault(); e.stopPropagation(); pick(el.id); }
 },true);
 function cancel() { request?.abort(); request = null; }
+// The server remembers a conversation (readings in focus, what was said, an open question) under this id until the
+// snapshot is left or the panel closes; it is a random token, never anything about the network.
+const newId = () => (crypto.randomUUID?.() || (Math.random().toString(36).slice(2) + Date.now().toString(36))).replace(/[^A-Za-z0-9_-]/g, "").padEnd(12, "x");
+function endConversation() {
+  if (!snapshot?.conversation) return;
+  const id = snapshot.conversation; snapshot.conversation = null;
+  navigator.sendBeacon?.("/api/agent/chat/end", new Blob([JSON.stringify({id})], {type:"application/json"}));
+}
 // While the panel is open the model stays loaded; the heartbeat lets the server stop holding it if this tab goes away.
 let holdTimer;
 function hold(open) {
@@ -177,7 +185,7 @@ function hold(open) {
 addEventListener("pagehide", () => { if (!win.hidden) navigator.sendBeacon?.("/api/agent/assistant", new Blob([JSON.stringify({open:false})], {type:"application/json"})); });
 function reset() {
   win.classList.remove("ip-peek");
-  cancel(); snapshot = null; selected.clear(); page = false; clearMarks();
+  cancel(); endConversation(); snapshot = null; selected.clear(); page = false; clearMarks();
   if (!win.hidden) { scan(true); main.scrollTop = 0; }
 }
 function close() {
@@ -242,7 +250,8 @@ function run() {
   const chosen = NC.chartReader.list().filter(c => c.rows && (page || selected.has(c.id)));
   if (!chosen.length) { reset(); return; }
   const readings = NC.chartReader.observations(chosen);
-  snapshot = {cards:chosen, readings, history:[], captured:Date.now(), job:null};
+  endConversation();
+  snapshot = {cards:chosen, readings, history:[], captured:Date.now(), job:null, conversation:newId()};
   const stamp = new Date(snapshot.captured).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"});
   main.innerHTML = `<div class="ip-row ip-snap"><button data-ip="edit">${icon("back")} Charts</button>
     <button data-ip="sources" aria-expanded="false">Evidence · ${chosen.length}</button>
@@ -393,7 +402,7 @@ async function ask(q, retryTarget=null) {
   const body = JSON.stringify({
     facts:readings.map(r => r.fact),
     notes:readings.map(r => ({chart:r.card.title, meaning:r.meaning || "", check:r.card.check, uptime:r.row?.uptime, metric:r.metric})),
-    question:q,history:history.slice(-4),investigation_id:job?.id,investigation_source:job?.source
+    question:q,history:history.slice(-4),investigation_id:job?.id,investigation_source:job?.source,conversation:snapshot.conversation
   });
   let data;
   try {
@@ -413,7 +422,8 @@ async function ask(q, retryTarget=null) {
   } finally { clearTimeout(timeout); }
   if (request !== ctl) return;
   request = null; asking(false);
-  snapshot.suggested = data.suggest || null;
+  // A clarifying question's answers are the buttons; otherwise the follow-ups the server planned.
+  snapshot.suggested = data.clarify?.length ? data.clarify : data.suggest || null;
   if (ctl.userStop) {
     target.innerHTML = '<small>Stopped.</small>';
     const again = document.createElement("button"); again.textContent = "Ask again"; again.dataset.ip = "retry";
@@ -629,7 +639,7 @@ win.addEventListener("click",e => {
     case "clear": selected.clear(); picker(); break;
     case "page": case "chosen": page = b.dataset.ip === "page"; picker(); find('[data-ip="' + b.dataset.ip + '"]').focus(); break;
     case "run": case "refresh": run(); break;
-    case "edit": cancel(); snapshot = null; scan(true); main.scrollTop = 0; break;
+    case "edit": cancel(); endConversation(); snapshot = null; scan(true); main.scrollTop = 0; break;
     case "sources": showEvidence(b.getAttribute("aria-expanded") !== "true"); break;
     case "finding": {
       showEvidence(false);

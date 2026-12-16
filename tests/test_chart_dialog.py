@@ -98,7 +98,7 @@ def test_spike_questions_name_the_spike_and_do_not_guess_a_cause():
 
 
 def test_rating_answers_mention_a_spike_they_would_otherwise_hide():
-    (answer, _), = chat(["How good is my latency?"])
+    (answer, _), = chat(["How good is my internet latency?"])
     assert "median internet ping was good" in answer and "spiked to 182.4 ms" in answer
 
 
@@ -115,7 +115,7 @@ def test_activities_are_judged_on_what_matters_for_them():
 def test_followups_add_something_new_instead_of_repeating():
     _, (normal, out) = chat(["Tell me about the download", "is that normal?"])
     assert normal.startswith("Short bursts like this are normal") and out["sources"] == [3]
-    first, more, simple = chat(["how's my ping", "tell me more", "I don't get it"])
+    first, more, simple = chat(["how's my internet ping", "tell me more", "I don't get it"])
     assert first[1]["sources"] == [0]  # "how's" no longer matches the "s" in "Mb/s"
     assert more[0] != first[0] and "80 ms" in more[0]
     assert simple[0].startswith("Ping is how long")
@@ -203,9 +203,9 @@ def test_qwen_classifies_only_what_the_patterns_miss_and_cannot_invent_readings(
     (answer, out), = chat(["could I squad up with friends tonight without it being a nightmare"], n)
     assert out["intent"] == "use" and answer.startswith("Mostly yes for gaming")
     asked.clear()
-    chat(["How good is my latency?"], n)
+    chat(["How good is my internet latency?"], n)
     # One wording call only: a clear question needs no classification call.
-    assert len(asked) == 1 and asked[0].startswith("How good is my latency?")
+    assert len(asked) == 1 and asked[0].startswith("How good is my internet latency?")
 
     def invent(source, model, schema=None, **kw):
         if schema:

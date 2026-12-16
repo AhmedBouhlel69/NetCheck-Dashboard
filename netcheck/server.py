@@ -30,7 +30,7 @@ from .audit import KPIS as AUDIT_KPIS, GROUPS as AUDIT_GROUPS, Audit, to_csv_row
 from .agent.timeline import recent_timeline
 from .agent.service import InvestigationService, summary as investigation_summary
 from .agent.llm import MODEL_OPTIONS, Narrator
-from .agent import chat_stats
+from .agent import chat_state, chat_stats
 from .agent.interpreter import ChartRequest, interpret
 from .behavior import Behavior
 from .control import Control, valid_mac
@@ -2112,6 +2112,16 @@ def assistant_open(req: AssistantOpenReq):
     """The chat panel opened (or closed, or is still open): load the model and keep it loaded while it is."""
     narrator.hold(req.open)
     return {"open": req.open, "state": narrator.status().get("state")}
+
+
+class ChatEndReq(BaseModel):
+    id: str
+
+
+@app.post("/api/agent/chat/end")
+def chat_end(req: ChatEndReq):
+    """The panel closed or began a new snapshot: forget the conversation's memory now."""
+    return {"ended": chat_state.end(req.id)}
 
 
 @app.post("/api/agent/interpret/stop")

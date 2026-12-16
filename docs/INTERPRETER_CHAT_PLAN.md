@@ -260,12 +260,19 @@ Nothing else changes until we can tell whether a change helped. **Built 2026-12-
 |---|---|---|---|---|
 | wrong facts | 0 | 0 | 1 (see below) | 0 |
 | validator misses (adversary) | 0 | 0 | n/a | n/a |
-| dead ends | 25 (36.8%) | 17 (42.5%) | 20 (29.4%) | 12 (30%) |
-| follow-up resolved | 63.2% of 19 | 45.5% of 11 | 21.1% | 18.2% |
-| wrong source | 31 (42.5%) | 24 (55.8%) | 40 (54.8%) | 26 (60.5%) |
+| dead ends | 20 (29.4%) † | 12 (30.0%) † | 20 (29.4%) | 12 (30%) |
+| follow-up resolved | 78.9% of 19 † | 72.7% of 11 † | 21.1% | 18.2% |
+| wrong source | 26 (35.6%) † | 19 (44.2%) † | 40 (54.8%) | 26 (60.5%) |
 | repeats | 1 | 0 | 6 | 2 |
 | first words, median / p90 | 1.7 / 5.3 ms (code only) | 1.5 / 4.8 ms | 4.5 / 36 ms | 4.3 / 15 ms |
 | model acceptance (faithful) | 97.9% (47 of 48) | 100% (26 of 26) | n/a | n/a |
+
+† Corrected in the Phase 4 commit. The first run counted a caveat inside a real answer ("Peak loss alone can't tell you
+the overall loss rate") as a dead end, because the eval's dead-end pattern matched "can't tell" anywhere. It now matches
+only when the charts or the assistant is the subject ("these charts can't tell…", "I can't answer…"). The original
+figures were dead ends 25 / 17, follow-up resolved 63.2% / 45.5%, wrong source 31 / 24 (dev / held-out); the corrected
+ones were measured at the Phase 3 commit on the same 50 + 30 conversations. Nothing was loosened: the pattern now says
+what a dead end is, and a refusal still counts.
 
 Adversary run: 0 of 49 (dev) and 0 of 26 (held-out) wrong wordings shown; rejected for `frame_fact` 27 + 13,
 `unverified` 18 + 12, `negation` 2 + 1, `number_unknown` 1, `grade_word` 1. The faithful mock's one rejection is
@@ -389,7 +396,9 @@ floor for every answer.
 Start from what the Analyst already keeps (`context`: intent, window, devices) and extend it, rather than build a
 second memory.
 
-- [ ] Conversation state on the server (`chat_state.py`), keyed by a conversation id the page holds; deleted when
+**Built 2026-12-16 (Phase 4 commit). The done-when is met for snapshot follow-ups and not yet for the whole: see Measured.**
+
+- [x] Conversation state on the server (`chat_state.py`), keyed by a conversation id the page holds; deleted when
       the panel closes or after 30 minutes idle. It holds:
       - the readings in focus, most recent first (what "it", "that one", "the other one" mean)
       - the time window in play ("and yesterday?" keeps the topic and changes the window)
@@ -397,10 +406,41 @@ second memory.
       - the source in play (snapshot or history), so a follow-up stays where the last answer came from
       - what has already been said, as claims, so "tell me more" gives something new
       - an open clarifying question and its options
-- [ ] Clarifying questions: when a question fits two readings equally ("ping" with both router and internet ping
+- [x] Clarifying questions: when a question fits two readings equally ("ping" with both router and internet ping
       picked), ask which, with both as buttons. At most one in a row; after that, answer the likelier one and say so.
-- [ ] Corrections: "no, I meant upload" / "not that one" swap the topic or reading and answer again.
+- [x] Corrections: "no, I meant upload" / "not that one" swap the topic or reading and answer again.
+
+**How it works.**
+
+- `netcheck/agent/chat_state.py`: `State` per conversation id (readings in focus, window, devices by MAC, source, said
+  claims, open clarifying question, last intent, the last 8 turns), created on the first question, dropped by
+  `POST /api/agent/chat/end` (the panel sends it when it closes, goes back to the charts or starts a new snapshot) or
+  after 30 idle minutes, at most 200 at once. The id is a random token the page makes (`ChartRequest.conversation`).
+  The Interpreter now rebuilds the turns from the server's state, so the page needn't resend them (it still can; with
+  no id nothing changes). `window`, `devices` and `source` are in the state and written by the router in Phase 5; today
+  only the Interpreter writes (readings, said claims, clarifications).
+- "Tell me more" now excludes everything said in the last 8 turns, not only the last answer.
+- A bare "ping" with both an internet and a router ping picked asks which (buttons "Internet ping" / "Router ping").
+  A button, or a few words ("the router one", "second"), answers it. It asks at most once in a row; the second time it
+  answers the internet ping and says "I'll take that as your internet ping." A named ping ("internet ping", "router
+  ping", "wifi") or one a previous answer was about is never asked about. The clarifying turn is not counted as a
+  resolved follow-up, so it can only lower that number.
+- Corrections: "no, I meant upload" asks the same kind of question about the new reading; "not that one" means
+  "the other reading". "Which is bigger?" compares the last two readings (a new `_compare` planner, claims included).
+- Changes to existing behaviour, with their tests: four tests asked a bare "how's my ping" / "latency" and now name
+  the internet ping, because the bare question now asks which.
+- Eval: the adapter sends only a conversation id (`server_state=True`, the default; `False` resends history as before).
+  Six conversations were added to the dev set (clarify ×3, compare, not-that-one, correction after "when"); one existing
+  dev conversation ("other-one") now says "internet latency" so it still tests "the other one" and not the clarifier.
+  The held-out set is unchanged.
 - **Done when:** follow-up resolved ≥ 90% on the held-out eval, with no new wrong facts.
+  **Measured 2026-12-16 (Interpreter alone, mocked model):** held-out 9 of 11 = 81.8% (was 72.7% with the corrected
+  dead-end pattern, 45.5% as first measured); dev 22 of 26 = 84.6%; wrong facts 0 on both. Every snapshot follow-up
+  resolves (held-out 9/9, dev 22/22). The four dev and two held-out misses are all follow-ups whose right answer is in
+  the history: "and yesterday?", "and last week?", "what about the laptop", "and the tv". They cannot be answered
+  from a chart snapshot, so the 90% target for all follow-ups depends on Phase 5's router and is re-measured there.
+  This is a deviation from the plan's order and is flagged in the final report. Clarifying turns: 9 dev, 4 held-out
+  (all bare "ping" questions at the start of a conversation); the Analyst panel alone resolves 15.4% / 18.2%.
 
 ## Phase 5: one Assistant
 

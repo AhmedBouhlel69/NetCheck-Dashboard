@@ -1,11 +1,12 @@
 """Snapshot chat with a compatible extractive route for earlier dashboard tabs."""
 import json
+import re
 import threading
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from . import chart_assessment, chart_chat, chart_dialog, uptime_chat
+from . import chart_assessment, chart_chat, chart_dialog, chat_state, uptime_chat
 from .llm import CHAT, MODEL, WAIT_FOR_MODEL_S, Busy, Narrator
 
 
@@ -25,6 +26,9 @@ class ChartRequest(BaseModel):
     history: list[chart_chat.Turn] = Field(default_factory=list, max_length=4)
     investigation_source: int | None = Field(default=None, ge=0, lt=chart_chat.MAX_NOTES)
     investigation_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+    # The page's conversation id: the server remembers the readings in focus, what was said and any open question
+    # under it (`chat_state.py`), so the page needn't resend them. Without one, `history` is used as before.
+    conversation: str | None = Field(default=None, pattern=chat_state.ID.pattern)
 
     @model_validator(mode="after")
     def match_snapshot(self):
@@ -51,7 +55,41 @@ Use the reading exactly as given. For a question about something else choose 0."
 _slot = threading.BoundedSemaphore(1)
 
 
+_ORDINAL = {"first": 0, "1": 0, "second": 1, "2": 1}
+
+
+def _answer_clarification(req: ChartRequest, state) -> ChartRequest:
+    """A short reply to an open clarifying question ("the router one", "second") becomes that option's own question."""
+    if not state.clarify or not req.question:
+        return req
+    words = re.findall(r"[a-z0-9]+", req.question.lower())
+    if len(words) > 6:
+        return req
+    options = state.clarify["options"]
+    for n, option in enumerate(options):
+        if option["label"].lower().split()[0] in words:
+            return req.model_copy(update={"question": option["question"]})
+    for n, option in enumerate(options):
+        if any(_ORDINAL.get(w) == n for w in words):
+            return req.model_copy(update={"question": option["question"]})
+    return req
+
+
 def interpret(req: ChartRequest, narrator: Narrator, investigation=None, now: float | None = None) -> dict:
+    state = chat_state.get(req.conversation) if req.notes else None
+    asked = req.question
+    if state is not None:
+        if state.turns:
+            turns = [chart_chat.Turn(**t) for t in state.turns[-chat_state.MAX_TURNS:] if all(i < len(req.facts) for i in t["sources"])]
+            req = req.model_copy(update={"history": turns})
+        req = _answer_clarification(req, state)
+    result = _interpret_turn(req, narrator, investigation, now)
+    if state is not None:
+        chat_state.remember(state, req.question, result)
+    return result
+
+
+def _interpret_turn(req: ChartRequest, narrator: Narrator, investigation=None, now: float | None = None) -> dict:
     if req.notes and req.question:
         # Misspelt network words ("pign", "uptim") are fixed first, so a typo is answered like the word it meant.
         req = req.model_copy(update={"question": chart_dialog.correct(req.question)})

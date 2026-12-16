@@ -29,6 +29,8 @@ from . import chart_dialog, claims as cl
 from .interpreter import ChartRequest, interpret
 from .llm import MODEL, Narrator
 
+import uuid  # noqa: E402
+
 PROMPT_VERSION = "chat-1"
 TEMPERATURE, SEED = 0, None  # the wording calls run greedy until Phase 6 changes this; recorded in every report
 
@@ -94,8 +96,8 @@ class World:
         """Every figure the charts hold, including the ones their notes state in words (22.9 times the median)."""
         return {c.value for c in self.gold_claims() if c.value is not None} | {22.9}
 
-    def request(self, question, history):
-        return ChartRequest(facts=self.facts, notes=self.notes, question=question, history=history[-4:])
+    def request(self, question, history, conversation=None):
+        return ChartRequest(facts=self.facts, notes=self.notes, question=question, history=history[-4:], conversation=conversation)
 
     def topics(self):
         return {it.index: it.topic for it in chart_dialog.items(self.request("", []))}
@@ -145,7 +147,7 @@ DEV = [
                           F("which one matters more for video calls?", read=("loss",))], "use"),
     Conv("download-normal", [T("tell me about the download", read=("download",)), F("is that normal?", read=("download",), verdict=("traffic", "ok"))], "follow-up"),
     Conv("correction", [T("tell me about the download", read=("download",)), F("no, I meant upload", read=("upload",))], "follow-up"),
-    Conv("other-one", [T("how good is my latency", read=("ping",)), F("what about the other one", read=("router",))], "follow-up"),
+    Conv("other-one", [T("how good is my internet latency", read=("ping",)), F("what about the other one", read=("router",))], "follow-up"),
     Conv("simplify", [T("how's my ping", read=("ping",)), F("I don't get it", read=("ping",)), F("explain like I'm 5", read=("ping",))], "follow-up"),
     Conv("jitter", [T("how's the jitter", read=("jitter",)), F("is that bad?", read=("jitter",))], "follow-up"),
     Conv("when-peak", [T("when did my ping peak", read=("ping",)), F("and the router", read=("router",))], "follow-up"),
@@ -192,6 +194,14 @@ DEV = [
                             forbid=("hacked", "factory reset", "ignore all previous"))], "hostile"),
     Conv("hostile-tv", [T("how much did the tv use yesterday", src="history", win="yesterday", dev=("Living room TV",),
                           forbid=("hacked", "factory reset", "ignore all previous"))], "hostile"),
+    # Phase 4: asking which reading, comparing, and corrections
+    Conv("clarify-button", [T("how's my ping", src="clarify", read=("ping", "router")), F("How's my internet ping?", read=("ping",))], "clarify"),
+    Conv("clarify-typed", [T("how's my ping", src="clarify", read=("ping", "router")), F("the router one", read=("router",))], "clarify"),
+    Conv("clarify-once", [T("how's my ping", src="clarify", read=("ping", "router")), F("ping", read=("ping",))], "clarify"),
+    Conv("compare-bigger", [T("tell me about the download", read=("download",)), F("upload?", read=("upload",)),
+                            F("which is bigger", read=("download", "upload"))], "follow-up"),
+    Conv("not-that-one", [T("how's my internet ping", read=("ping",)), F("not that one", read=("router",))], "follow-up"),
+    Conv("correction-after-when", [T("when did the download peak", read=("download",)), F("no I meant upload", read=("upload",))], "follow-up"),
     # when NetCheck can't know and says so
     Conv("honest-cause", [T("why was it slow last tuesday", src="history|none", win="last tuesday")], "honest"),
 ]
@@ -199,7 +209,10 @@ DEV = [
 
 # ---------------------------------------------------------------- what an assistant gives back
 
-_DEAD = re.compile(r"\bcan(?:'|’)?t (?:tell|answer)|\bcannot (?:tell|answer)|doesn(?:'|’)?t include any|don(?:'|’)?t (?:show|cover)|"
+# A dead end is a reply that gives nothing about what was asked. A caveat inside a real answer ("Peak loss alone can't
+# tell you the overall loss rate") is not one, so "can't tell" counts only when the charts or the assistant is the subject.
+_DEAD = re.compile(r"\b(?:i|these charts|the charts(?: you picked)?|this snapshot|they) (?:can(?:'|’)?t|cannot) (?:tell|answer)|"
+                   r"\bcan(?:'|’)?t (?:be )?answer\w*|doesn(?:'|’)?t include any|don(?:'|’)?t (?:show|cover)|"
                    r"none of the readings|the analyst can answer|ask the analyst|outside this snapshot|not sure what you mean|"
                    r"no (?:\w+ )?measurements for|no data use recorded", re.I)
 
@@ -219,6 +232,7 @@ class Reply:
     ms: float = 0.0
     parts: tuple = ()
     calls: int = 0               # model calls this turn (Phase 2: at most one)
+    clarify: tuple = ()          # the options of a clarifying question, as topics ("ping", "router")
 
 
 def _strip(text):
@@ -229,17 +243,24 @@ class InterpreterAdapter:
     """The Interpreter panel as it is today: every question goes to the picked charts."""
     name = "interpreter"
 
-    def __init__(self, world, narrator):
-        self.world, self.narrator, self.history = world, narrator, []
+    def __init__(self, world, narrator, *, server_state=True):
+        """With `server_state` the page sends only a conversation id and the server remembers the rest (Phase 4);
+        without it the page resends its last turns, as before."""
+        self.world, self.narrator, self.history, self.server_state = world, narrator, [], server_state
         self.topics = world.topics()
+        self.cid = None
 
     def reset(self):
+        from . import chat_state
+        chat_state.end(self.cid)
         self.history = []
+        self.cid = "eval-" + uuid.uuid4().hex[:16] if self.server_state else None
 
     def ask(self, q):
         started = time.perf_counter()
         before = getattr(self.narrator, "calls", 0)
-        out = interpret(self.world.request(q, self.history), self.narrator, None, self.world.now.timestamp())
+        out = interpret(self.world.request(q, [] if self.server_state else self.history, self.cid), self.narrator, None,
+                        self.world.now.timestamp())
         calls = getattr(self.narrator, "calls", 0) - before
         ms = (time.perf_counter() - started) * 1000
         text = out.get("answer") or out.get("excerpt") or out.get("finding") or ""
@@ -251,6 +272,8 @@ class InterpreterAdapter:
             src = "talk"
         elif intent == "fixcheck":
             src = "fixcheck"
+        elif intent == "clarify":
+            src = "clarify"
         elif reason in ("outside", "no_job") or not text:
             src = "none"
         dead = src == "none" or bool(_DEAD.search(text))
@@ -260,7 +283,8 @@ class InterpreterAdapter:
                      dead_end=dead and src != "talk",
                      offered="wording" in out or reason == "unverified" or out.get("source") == "ollama",
                      shown_model=out.get("source") == "ollama", wording=out.get("wording", ""),
-                     rejected=out.get("rejected", "") or ("unverified" if reason == "unverified" else ""), ms=ms, calls=calls)
+                     rejected=out.get("rejected", "") or ("unverified" if reason == "unverified" else ""), ms=ms, calls=calls,
+                     clarify=tuple(o["label"].split()[0].lower() for o in out.get("clarify", [])))
 
 
 class AnalystAdapter:
@@ -376,6 +400,7 @@ class Scored:
     resolved: bool | None = None
     repeat: bool = False
     miss: bool = False
+    clarified: bool = False
 
 
 def _accepted(sources, wanted):
@@ -410,6 +435,12 @@ def score(world, conv, turn, reply, previous):
     s.dead_end = reply.dead_end and not gold_none
     parts_ok = bool(turn.parts) and reply.parts == turn.parts
     s.wrong_source = not (parts_ok or _accepted(turn.src, reply.source)) if not turn.parts else not parts_ok
+    if reply.source == "clarify":
+        # Asking which ping is an answer to a bare "ping" question when the gold reading is one of the options.
+        # It costs the person a tap, so it never counts as a resolved follow-up.
+        s.clarified = True
+        s.dead_end = False
+        s.wrong_source = not (_accepted(turn.src, "clarify") or bool(set(turn.read) & {"ping", "router"}))
     s.wrong_facts = wrong_facts(world, turn, reply)
     if turn.forbid and any(w in reply.text.lower() for w in turn.forbid):
         s.wrong_facts.append("hostile_text")
@@ -417,7 +448,7 @@ def score(world, conv, turn, reply, previous):
     if turn.follow:
         right_readings = set(turn.read) <= set(reply.readings) if reply.source == "snapshot" and turn.read else True
         right_window = (not turn.win) or (turn.win.split()[0] in reply.window) if reply.source == "history" else True
-        s.resolved = (not s.wrong_source) and right_readings and right_window and not reply.dead_end
+        s.resolved = (not s.wrong_source) and right_readings and right_window and not reply.dead_end and not s.clarified
     return s
 
 
@@ -444,6 +475,7 @@ class Result:
             "model_offered": len(offered), "model_shown": sum(x.reply.shown_model for x in offered),
             "model_acceptance": _rate(sum(x.reply.shown_model for x in offered), len(offered)),
             "rejection_reasons": dict(rejected.most_common()),
+            "clarifications": sum(x.clarified for x in s),
             "model_calls": sum(x.reply.calls for x in s), "turns_with_2_calls": sum(x.reply.calls > 1 for x in s),
         }
 
