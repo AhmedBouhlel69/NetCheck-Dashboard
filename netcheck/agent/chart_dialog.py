@@ -12,7 +12,8 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from . import chart_assessment, uptime_chat
+from . import chart_assessment, claims as cl, uptime_chat
+from .claims import Claim
 from .llm import MODEL, _BAD_MARKUP, _DIRECTION, _UNSAFE, _number_errors
 
 
@@ -115,6 +116,8 @@ class Item:
     median: float | None = None
     usage: bool = False
     spike: bool = False
+    # What the rating sentence and the flag sentence claim, kept apart so a planner can use either.
+    claims: dict = field(default_factory=lambda: {"rating": [], "flag": []})
 
 
 @dataclass
@@ -124,6 +127,35 @@ class Plan:
     sources: list
     compose: bool = True
     missing: bool = False
+    # The claims the points make (reading, role, value, time, rating, polarity). Qwen's wording is checked against these.
+    claims: list = field(default_factory=list)
+
+
+def _shown(value):
+    """A number as the sentences print it, so a claim holds exactly what the reader will see."""
+    return float(f"{value:,.2f}".replace(",", ""))
+
+
+def _known(pool):
+    """Sentences the planners print as they are, with the claims each makes."""
+    known = {}
+    for it in pool:
+        for key, text in (("rating", it.rating), ("flag", it.flag)):
+            if text and it.claims[key]:
+                known[text] = it.claims[key]
+    return known
+
+
+def gather(lines, known=None):
+    """The claims a list of planned sentences makes: the planner's own where it has them, else read from the text."""
+    found = []
+    for line in lines:
+        found += (known or {}).get(line) or cl.read(line)
+    return found
+
+
+def _role_of(text):
+    return next((name for name, pattern in cl._ROLES if re.search(pattern, text or "", re.I) and name != "peak"), None)
 
 
 def topics_in(text):
@@ -240,7 +272,8 @@ def period_plan(req, now=None):
                   if w.end >= now_ts - 1800 and abs((w.end - w.start) - length) <= 3600), None)
     if exact in rows and (not topics or topics & {"uptime", "incidents"}):
         it = rows[exact]
-        return Plan("period", [it.rating] + ([it.flag] if it.flag else []), [it.index])
+        lines = [it.rating] + ([it.flag] if it.flag else [])
+        return Plan("period", lines, [it.index], claims=gather(lines, _known([it])))
     timed = [it for it in pool if (t := _reading_time(req.facts[it.index], now_dt)) is not None and w.start <= t < w.end]
     if topics:  # "uptime last month" is not answered by a ping peak from that time
         timed = [it for it in timed if it.topic in topics]
@@ -248,7 +281,7 @@ def period_plan(req, now=None):
         lines = [f"From {w.label}, the charts you picked show this."]
         lines += [it.flag if it.flag and _AT.search(it.flag) else req.facts[it.index] for it in timed[:3]]
         lines.append(f"They can't tell you about the rest of {w.label}. {_ASK_ANALYST}")
-        return Plan("period", lines, [it.index for it in timed[:3]])
+        return Plan("period", lines, [it.index for it in timed[:3]], claims=gather(lines, _known(timed[:3])))
     near = _NEAR_PERIOD.get(w.key) or exact
     if near in rows:
         it = rows[near]
@@ -340,6 +373,8 @@ def items(req):
             label = uptime_chat._LABELS[row.period]
             it.grade, it.value = row.grade, row.pct
             it.rating = f"Your internet uptime over the last {label} was {row.grade}."
+            span = Claim(None, "period", float(label.split()[0]), label.split()[1])
+            it.claims["rating"] = [span, Claim("uptime", None, rating=row.grade)]
             if row.outages:
                 noun = "outage" if row.outages == 1 else "outages"
                 total = ""
@@ -347,6 +382,9 @@ def items(req):
                     minutes, seconds = divmod(row.down_s, 60)
                     total = ", " + (f"{minutes}m " if minutes else "") + f"{seconds}s in total"
                 it.flag = f"NetCheck recorded {row.outages} internet {noun} in the last {label}{total}."
+                it.claims["flag"] = [Claim("uptime", "count", float(row.outages), "outages"), span]
+                if row.down_s:
+                    it.claims["flag"].append(Claim("uptime", "total", float(row.down_s), "s"))
                 it.severity = 3 if row.grade == "poor" else 2 if row.grade == "fair" else 1
             result.append(it)
             continue
@@ -359,8 +397,11 @@ def items(req):
         if assessed is not None:
             it.grade = assessed.grade if assessed.grade in ("good", "fair", "poor", "excellent") else ""
             it.rating, it.basis = assessed.text, assessed.basis
+            if it.grade and topic:
+                it.claims["rating"] = [Claim(topic, _role_of(assessed.text), rating=it.grade)]
         if it.grade in ("fair", "poor"):
             it.flag = assessed.text
+            it.claims["flag"] = list(it.claims["rating"])
             it.severity = 3 if it.grade == "poor" else 2
         peak = _PEAK.search(fact)
         latency = m.id in _LATENCY | {"rhChart", "rtMs"} and topic in ("ping", "router", "router_health")
@@ -369,13 +410,17 @@ def items(req):
             subject = it.subject.replace("median ", "")
             spike = f"Your {subject} spiked to {peak['peak']} at {peak['when']}, against a typical {peak['median']}."
             it.flag = (it.flag + " " + spike).strip()
+            high, typical = cl.amount(peak["peak"]), cl.amount(peak["median"])
+            it.claims["flag"] += [Claim(topic, "peak", high[0], high[1], peak["when"]), Claim(topic, "median", typical[0], typical[1])]
             it.spike = True
             it.severity = max(it.severity, 2 if m.value >= (150 if topic == "ping" else 50) else 1)
         if topic == "loss" and m.id in _LATENCY and m.value:
             it.flag = f"Some pings went unanswered: packet loss reached {_num(m.value)}% at its worst."
+            it.claims["flag"] = [Claim("loss", "peak", _shown(m.value), "%")]
             it.severity = 1 if m.value < 2 else 2 if m.value < 10 else 3
         if topic == "loss" and m.id in _LATENCY and m.value == 0:
             it.rating = "No packet loss was recorded in these readings."
+            it.claims["rating"] = [Claim("loss", "peak", 0.0, "%")]
             it.grade = "good"
         if m.id == "stHero" and topic == "speed" and m.value is not None and m.reference and m.value < .7 * m.reference:
             it.flag = f"Your latest {m.name.lower()} speed test came in well below your usual result."
@@ -529,7 +574,7 @@ def plan(req, ask, indexes):
         found = [it for it in pool if it.topic in ask.topics - missing][:2]
         lines = [f"This snapshot doesn't include any {names} readings."]
         lines += [it.rating or req.facts[it.index] for it in found]
-        return Plan("status", lines, [it.index for it in found])
+        return Plan("status", lines, [it.index for it in found], claims=gather(lines, _known(found)))
     if intent == "other":
         return _other(pool, prior, req)
     if intent == "advice" and not ask.topics and not (previous and previous.sources):
@@ -568,14 +613,27 @@ def _overview(pool, ask, intent):
     if ask.spike:
         flagged = [it for it in flagged if it.spike] or flagged
     goods = [it for it in graded if it.grade in ("good", "excellent") and not it.flag]
-    good_line = ""
+    good_line, good_claims = "", []
     rated = [it for it in goods if not (it.topic == "loss" and it.value == 0)]
     if rated:
         names = [it.subject if it.topic in ("uptime",) else _median_name(it) for it in rated[:3]]
         verb = "was" if len(names) == 1 else "were"
         good_line = f"Your {_and(names)} {verb} good."
+        for it in rated[:3]:
+            good_claims += it.claims["rating"]
     if len(rated) < len(goods):
         good_line = (good_line + " No packet loss was recorded.").strip()
+        good_claims.append(Claim("loss", "peak", 0.0, "%"))
+    known = _known(pool)
+    if good_line:
+        known[good_line] = good_claims
+
+    def make(lines, lead=None, cls=None):
+        if lead:
+            known[lead] = [cl.verdict("overall", cls)]
+        return Plan(intent, lines, sources, claims=gather(lines, known))
+
+    sources = []
     if not flagged:
         if ask.topics and not goods:
             # Usage, rankings and other ungraded readings have no problem threshold.
@@ -583,27 +641,31 @@ def _overview(pool, ask, intent):
             lines = [first.rating or "These readings show activity, not a problem."]
             if first.usage:
                 lines.append(_USAGE_NOTE)
-            return Plan(intent, lines, [it.index for it in graded[:3]])
+            sources = [it.index for it in graded[:3]]
+            return make(lines)
         lead = "Nothing stands out as a problem in these readings." if intent != "overview" or ask.topics \
             else "Everything in this snapshot looks healthy."
         if ask.worry:
             lead = "No, nothing in these readings looks worrying."
-        return Plan(intent, [lead] + ([good_line] if good_line else []), [it.index for it in goods[:3]])
+        sources = [it.index for it in goods[:3]]
+        return make([lead] + ([good_line] if good_line else []), lead, "ok")
     if ask.spike:
         top = flagged[0]
         lines = [top.flag, "The chart shows when it happened, not why."]
         if top.check:
             lines.append(top.check)
-        return Plan(intent, lines, [top.index])
+        sources = [top.index]
+        return make(lines)
     worst = flagged[0].severity
+    lead, cls = None, None
     if intent == "overview" or ask.worry:
-        lead = "There are some real problems in this snapshot." if worst >= 3 else \
-            "Your connection looks mostly fine, but a few things stand out." if len(flagged) > 1 else \
-            "Your connection looks mostly fine, but one thing stands out."
+        lead, cls = ("There are some real problems in this snapshot.", "bad") if worst >= 3 else \
+            ("Your connection looks mostly fine, but a few things stand out.", "mostly") if len(flagged) > 1 else \
+            ("Your connection looks mostly fine, but one thing stands out.", "mostly")
         if ask.worry:
-            lead = "Yes, some of this deserves attention." if worst >= 3 else \
-                "Not seriously, but a few things are worth knowing." if len(flagged) > 1 else \
-                "Not seriously, but one thing is worth knowing."
+            lead, cls = ("Yes, some of this deserves attention.", "bad") if worst >= 3 else \
+                ("Not seriously, but a few things are worth knowing.", "mostly") if len(flagged) > 1 else \
+                ("Not seriously, but one thing is worth knowing.", "mostly")
         lines = [lead] + [it.flag for it in flagged[:3]]
         if good_line and len(flagged) < 3:
             lines.insert(1, good_line)
@@ -613,7 +675,7 @@ def _overview(pool, ask, intent):
             lines.append(good_line)
     sources = [it.index for it in flagged[:3]]
     sources += [it.index for it in goods if it.index not in sources][:3 - len(sources)]
-    return Plan(intent, lines, sources)
+    return make(lines, lead, cls)
 
 
 def _median_name(it):
@@ -639,6 +701,9 @@ _IMPACT = {
 }
 
 
+_CLASS = {"ok": "ok", "meh": "mostly", "bad": "bad"}
+
+
 def _use(pool, use, focus, ranking):
     needs, label = _NEEDS[use], _USE_LABEL[use]
     found = {}
@@ -653,65 +718,76 @@ def _use(pool, use, focus, ranking):
     if use == "streaming" and "speed" not in found:
         lines = ["These charts can't tell whether streaming will buffer: usage shows what you used, not what your line can carry.",
                  "Run a speed test to check that."]
+        known = {}
         if "uptime" in found:
-            lines.append(_requirement(found["uptime"], "uptime", needs, label)[0])
-        return Plan("use", lines, [found["uptime"].index] if "uptime" in found else [])
+            line, _, made = _requirement(found["uptime"], "uptime", needs, label)
+            lines.append(line)
+            known[line] = made
+        return Plan("use", lines, [found["uptime"].index] if "uptime" in found else [], claims=gather(lines, known))
     if not found:
         return Plan("use", [f"This snapshot has no ping, packet loss or speed readings, so I can't judge {label} from it. "
                             "Add a latency or speed test chart and ask again."], [], compose=False)
-    lines, marks = [], []
+    lines, marks, known = [], [], {}
     for topic in needs["order"]:
         it = found.get(topic)
         if not it:
             continue
-        line, mark = _requirement(it, topic, needs, label)
+        line, mark, made = _requirement(it, topic, needs, label)
         if line:
             lines.append(line)
             marks.append(mark)
+            known[line] = made
+    lead_class = None
     if ranking and len(found) > 1:
         top = next(t for t in needs["order"] if t in found)
         impact = _IMPACT[top].get(use, _IMPACT[top]["default"])
         lead = f"For {label}, {_NAMES[top]} matters more: {impact}."
     elif "bad" in marks:
-        lead = f"Probably not great for {label} right now."
+        lead, lead_class = f"Probably not great for {label} right now.", "bad"
     elif "meh" in marks:
-        lead = f"Mostly yes for {label}, with a catch."
+        lead, lead_class = f"Mostly yes for {label}, with a catch.", "mostly"
     else:
-        lead = f"Yes, these readings look good for {label}."
+        lead, lead_class = f"Yes, these readings look good for {label}.", "ok"
+    if lead_class:
+        known[lead] = [cl.verdict(use, lead_class)]
     order = sorted(range(len(lines)), key=lambda k: {"bad": 0, "meh": 1}.get(marks[k], 2))
     body = [lines[k] for k in order][:2]
     sources = [found[t].index for t in needs["order"] if t in found][:3]
-    return Plan("use", [lead] + body, sources)
+    return Plan("use", [lead] + body, sources, claims=gather([lead] + body, known))
 
 
 def _requirement(it, topic, needs, label):
+    """The sentence for one reading's fit to an activity, its mark (ok / meh / bad) and the claims it makes."""
     if topic == "uptime":
         if not it.flag:
-            return f"No outages were recorded, so you weren't cut off.", "ok"
-        return it.flag + " Each one would have interrupted you.", "meh"
+            return "No outages were recorded, so you weren't cut off.", "ok", [Claim("uptime", "count", 0.0, "outages")]
+        return it.flag + " Each one would have interrupted you.", "meh", it.claims["flag"]
     if topic == "speed":
         if it.value is None:
-            return "", ""
+            return "", "", []
         mbps = it.value
         if mbps >= 25:
-            return f"Your latest download test of {_num(mbps)} Mb/s is enough for 4K video.", "ok"
-        if mbps >= 5:
-            return f"Your latest download test of {_num(mbps)} Mb/s handles HD video but not 4K.", "meh"
-        return f"Your latest download test of {_num(mbps)} Mb/s is too slow for smooth HD video.", "bad"
+            line, mark = f"Your latest download test of {_num(mbps)} Mb/s is enough for 4K video.", "ok"
+        elif mbps >= 5:
+            line, mark = f"Your latest download test of {_num(mbps)} Mb/s handles HD video but not 4K.", "meh"
+        else:
+            line, mark = f"Your latest download test of {_num(mbps)} Mb/s is too slow for smooth HD video.", "bad"
+        return line, mark, [Claim("download", "latest", _shown(mbps), "mb/s"), cl.verdict("download", _CLASS[mark])]
     if topic == "loss":
         if not it.value:
-            return "No packet loss was recorded.", "ok"
+            return "No packet loss was recorded.", "ok", [Claim("loss", "peak", 0.0, "%")]
         good, fair = needs["loss"]
         current = "current" in it.subject
         line = f"Packet loss reached {_num(it.value)}% " + ("right now" if current else "at its worst")
+        made = [Claim("loss", "peak", _shown(it.value), "%")]
         if it.value <= good:
-            return line + ", which is minor.", "ok"
+            return line + ", which is minor.", "ok", made
         # The worst interval is not the overall rate, so only heavy peak loss counts as a clear "no".
         bad = it.value > fair if current else it.value >= 10
-        return line + f", which can cause stutters during {label}.", "bad" if bad else "meh"
+        return line + f", which can cause stutters during {label}.", "bad" if bad else "meh", made
     value = it.median if it.median is not None else it.value
     if value is None:
-        return "", ""
+        return "", "", []
     good, fair = needs[topic]
     noun = "typical ping" if topic == "ping" else "jitter"
     head = f"Your {noun} of {_num(value)} ms"
@@ -721,12 +797,15 @@ def _requirement(it, topic, needs, label):
         line, mark = head + f" is workable for {label} but not ideal.", "meh"
     else:
         line, mark = head + f" is too high for smooth {label}.", "bad"
+    made = [Claim(topic, "median" if topic == "ping" else None, _shown(value), "ms"), cl.verdict(topic, _CLASS[mark])]
     if it.spike:
         peak = re.search(r"spiked to (.+?) at (.+?),", it.flag)
         if peak:
             line += f" The spike to {peak[1]} at {peak[2]} would have felt like lag."
             mark = "meh" if mark == "ok" else mark
-    return line, mark
+            high = cl.amount(peak[1])
+            made.append(Claim(topic, "peak", high[0], high[1], peak[2]))
+    return line, mark, made
 
 
 _PLAIN = {
@@ -750,19 +829,23 @@ _PLAIN_GRADE = {"good": "in good shape", "excellent": "in excellent shape", "fai
 def _simplify(chosen):
     if not chosen:
         return None
-    lines = []
+    lines, known = [], {}
     for it in chosen:
         if it.topic in _PLAIN and _PLAIN[it.topic] not in lines:
             lines.append(_PLAIN[it.topic])
         if it.grade in _PLAIN_GRADE:
-            lines.append(f"Yours is {_PLAIN_GRADE[it.grade]}.")
+            line = f"Yours is {_PLAIN_GRADE[it.grade]}."
+            lines.append(line)
+            known[line] = [Claim(it.topic, None, rating=it.grade)] if it.topic else []
         if it.spike:
             lines.append("There was one slow moment, but it was a short spike rather than the usual.")
         elif it.flag and not it.grade:
             lines.append(it.flag)
+            known[it.flag] = it.claims["flag"]
         elif it.usage and len(chosen) == 1:
             lines.append("A tall peak just means something was downloading or updating at that moment.")
-    return Plan("simplify", lines[:4], [it.index for it in chosen])
+    lines = lines[:4]
+    return Plan("simplify", lines, [it.index for it in chosen], claims=gather(lines, known))
 
 
 _USAGE_NOTE = "Short bursts like this are normal when something downloads or updates, and usage on its own isn't a problem."
@@ -789,7 +872,8 @@ def _more(req, pool, prior):
         return Plan("more", [f"That's everything these readings show about the {names}. "
                              "Select another chart, or use Investigate on a peak to look at nearby history."],
                     [it.index for it in prior], compose=False)
-    return Plan("more", lines[:3], [it.index for it in prior][:3])
+    lines = lines[:3]
+    return Plan("more", lines, [it.index for it in prior][:3], claims=gather(lines, _known(prior[:2])))
 
 
 def _other(pool, prior, req):
@@ -806,7 +890,7 @@ def _other(pool, prior, req):
     lines = [it.rating or req.facts[it.index]]
     if it.flag and it.flag != it.rating:
         lines.append(it.flag)
-    return Plan("other", lines, [it.index])
+    return Plan("other", lines, [it.index], claims=gather(lines, _known([it])))
 
 
 def _advice(pool):
@@ -814,7 +898,8 @@ def _advice(pool):
     if not flagged:
         return Plan("advice", ["Nothing in these readings needs fixing right now."], [], compose=False)
     top = flagged[0]
-    return Plan("advice", [f"Start with the {top.subject}: {top.flag[0].lower() + top.flag[1:]}", top.check], [top.index])
+    start = f"Start with the {top.subject}: {top.flag[0].lower() + top.flag[1:]}"
+    return Plan("advice", [start, top.check], [top.index], claims=gather([start, top.check], {start: top.claims["flag"]}))
 
 
 # ---------------------------------------------------------------- polishing answers from the per-chart route
@@ -877,49 +962,138 @@ _LEVEL = re.compile(r"\b(?:high\w*|low\w*|slow\w*|fast\w*|quick\w*|smooth\w*|lag
 _NEGATION = re.compile(r"\b(?:not|no|never|isn't|wasn't|aren't|weren't|don't|doesn't|didn't|can't|cannot|nothing|none)\b", re.I)
 
 
-def accepts(answer, points, previous=""):
-    """Every claim in Qwen's wording must already be in the code-written points."""
+def check(answer, points, previous="", claims=None):
+    """Why Qwen's wording must not be shown, as a short reason, or None when it holds to the planned claims.
+
+    The set checks (numbers, grades, topics, negation anywhere in the answer) stay. On top of them every claim the
+    answer makes is read back and compared with the planned claims, so a number moved to another reading, a rating
+    given to the wrong reading, a changed time, a flipped verdict or a dropped hedge is caught."""
+    return set_check(answer, points, previous) or claim_check(answer, points, claims)
+
+
+def claim_check(answer, points, claims=None):
+    """The claim layer alone: a reason when a claim in the answer is not one the plan made."""
+    return cl.mismatch(answer, claims if claims is not None else gather(points), " ".join(points))
+
+
+def set_check(answer, points, previous=""):
+    """The checks over the whole answer (numbers, grades, topics, negation as sets), as before the claim layer."""
     text = " ".join(points)
     low = answer.lower()
     if not answer or len(answer) > 460 or not answer.endswith((".", "!", "?")):
-        return False
+        return "length"
     if len(re.findall(r"[.!?](?:\s|$)", answer)) > 4 or _BAD_MARKUP.search(answer) or _UNSAFE.search(answer):
-        return False
+        return "markup"
     if previous and _norm(previous) == _norm(answer):
-        return False
+        return "repeat"
     if _number_errors(answer, text):
-        return False
+        return "number_unknown"
     for pattern in _DIRECTION.values():
         if pattern.search(answer) and not pattern.search(text):
-            return False
-    for pattern in (_CAUSAL, _ACTION, _LEVEL):
+            return "direction"
+    for name, pattern in (("cause", _CAUSAL), ("action", _ACTION), ("level", _LEVEL)):
         if {m.lower() for m in pattern.findall(answer)} - {m.lower() for m in pattern.findall(text)}:
-            return False
+            return name
     if {g.lower() for g in _GRADES.findall(answer)} - {g.lower() for g in _GRADES.findall(text)}:
-        return False
+        return "grade_word"
     if bool(_NEGATION.search(answer)) and not _NEGATION.search(text):
-        return False
+        return "negation"
     # Stay on the same readings and keep every reading the first points name.
     said, planned = topics_in(answer), topics_in(text)
-    if said - planned:
-        return False
-    if topics_in(" ".join(points[:3])) - said:
-        return False
+    if said - planned or topics_in(" ".join(points[:3])) - said:
+        return "reading"
     lead = {g.lower() for g in _GRADES.findall(points[0])}
     if lead and not lead <= {g.lower() for g in _GRADES.findall(answer)}:
-        return False
+        return "lead_grade"
     for grade in ("good", "fair", "poor", "excellent"):
         # A rating may only sit next to a reading it was given to.
         for match in re.finditer(rf"\b{grade}\b", low):
             window = low[max(0, match.start() - 60):match.end() + 20]
             if not any(_norm(s) and grade in s.lower() and topics_in(s) & topics_in(window)
                        for s in re.split(r"(?<=[.!?])\s+", text)) and topics_in(window):
-                return False
-    return True
+                return "rating_moved"
+    return None
+
+
+def accepts(answer, points, previous="", claims=None):
+    """Every claim in Qwen's wording must already be in the code-written points."""
+    return check(answer, points, previous, claims) is None
+
+
+# ---------------------------------------------------------------- frame-only wording
+
+# Planners whose full rewording has passed the adversarial suite and the blind review. Until a planner is listed here,
+# an answer with more than one claim keeps code's sentences and takes only an opener and links from Qwen.
+FULL_REWORDING = frozenset()
+
+_FRAME_SYSTEM = """You are NetCheck, chatting with someone about their home internet.
+Reply with JSON: an "opener" and "links". The opener is one short friendly sentence, at most twelve words, that
+fits their question and states no facts: no numbers, times, ratings, readings, causes, advice or yes/no answers.
+links are up to three connecting words, at most four words each, put before the second, third and fourth sentence.
+Examples of openers: "Sure, here's what I see." / "Good question." / "Let me take a look."
+Examples of links: "Also," / "On the other hand," / "And"."""
+_FRAME_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["opener", "links"],
+                 "properties": {"opener": {"type": "string", "maxLength": 90},
+                                "links": {"type": "array", "maxItems": 3, "items": {"type": "string", "maxLength": 28}}}}
+# A link goes in front of a sentence only when its first word can be lower-cased safely.
+_LOWERABLE = {"your", "the", "some", "packet", "this", "there", "these", "it", "a", "no", "nothing", "that", "most"}
+
+
+def frame_problem(text, question=""):
+    """Why a fragment from Qwen may not be shown with code's sentences, or None when it states nothing."""
+    text = " ".join((text or "").split())
+    if not text or len(text) > 90:
+        return "frame_length"
+    if re.search(r"\d", text) or _BAD_MARKUP.search(text) or _UNSAFE.search(text):
+        return "frame_fact"
+    kinds = cl.events(text)
+    if "act" in kinds and not cl.events(question) & {"act"}:
+        return "frame_fact"
+    if kinds - {"act"}:
+        return "frame_fact"
+    for pattern in (_CAUSAL, _ACTION, _LEVEL, _GRADES, _NEGATION, *_DIRECTION.values()):
+        if pattern.search(text):
+            return "frame_fact"
+    if len(re.findall(r"[.!?](?:\s|$)", text)) > 1:
+        return "frame_length"
+    return None
+
+
+def frame_answer(raw, points, question, previous=""):
+    """(text, None) with Qwen's opener and links around code's own sentences, or (None, reason)."""
+    try:
+        data = json.loads(raw)
+        opener, links = data["opener"], data.get("links") or []
+        if not isinstance(opener, str) or not isinstance(links, list) or not all(isinstance(k, str) for k in links):
+            raise ValueError
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None, "frame_format"
+    opener = " ".join(opener.split())
+    if not opener.endswith((".", "!", "?")):
+        opener += "."
+    reason = frame_problem(opener, question)
+    parts = [opener]
+    for i, point in enumerate(points):
+        link = " ".join(links[i - 1].split()) if 0 < i <= len(links) else ""
+        first, _, rest = point.partition(" ")
+        if link and rest and not frame_problem(link, question) and first.lower() in _LOWERABLE:
+            point = f"{link.rstrip(',')}, {first.lower()} {rest}"
+        parts.append(point)
+    answer = " ".join(parts)
+    if reason:
+        return None, reason
+    if previous and _norm(previous) == _norm(answer):
+        return None, "repeat"
+    return answer, None
+
+
+def mode_for(plan_):
+    """"full" lets Qwen reword every sentence (checked claim by claim); "frame" keeps code's sentences."""
+    return "full" if len(plan_.claims) <= 1 or plan_.intent in FULL_REWORDING else "frame"
 
 
 def reply(req, plan_, narrator, slot):
-    """Show the code-written plan, reworded by Qwen when it is free and its wording checks out."""
+    """Show the code-written plan, with Qwen's opener and links around it, or reworded when the claims hold."""
     previous = req.history[-1].answer if req.history else ""
     result = {"source": "measurements", "answer": " ".join(plan_.points), "sources": plan_.sources[:3],
               "assessment": True, "dialog": True, "intent": plan_.intent}
@@ -930,15 +1104,25 @@ def reply(req, plan_, narrator, slot):
     state = narrator.status()
     if not state.get("enabled") or state.get("state") != "ready" or state.get("busy") or not slot.acquire(blocking=False):
         return result
+    mode = mode_for(plan_)
     try:
         earlier = [{"question": t.question, "answer": t.answer} for t in req.history[-2:] if t.answer]
         data = {"earlier": earlier, "question": req.question or "What stands out?", "points": plan_.points}
         source = json.dumps(data, ensure_ascii=False).replace("<", " ").replace(">", " ")
-        answer = " ".join(narrator._chat(source, model=MODEL, system=_SYSTEM, predict=150).split())
+        if mode == "frame":
+            raw = narrator._chat(source, model=MODEL, system=_FRAME_SYSTEM, schema=_FRAME_SCHEMA, predict=90)
+        else:
+            raw = " ".join(narrator._chat(source, model=MODEL, system=_SYSTEM, predict=150).split())
     except (ValueError, TypeError, KeyError, AttributeError, OSError, TimeoutError):
         return result
     finally:
         slot.release()
-    if accepts(answer, plan_.points, previous):
-        result.update(source="ollama", model=MODEL, answer=answer)
+    if mode == "frame":
+        answer, reason = frame_answer(raw, plan_.points, req.question, previous)
+    else:
+        answer, reason = raw, check(raw, plan_.points, previous, plan_.claims)
+    if reason is None:
+        result.update(source="ollama", model=MODEL, answer=answer, wording=mode)
+    else:
+        result.update(rejected=reason, wording=mode)
     return result

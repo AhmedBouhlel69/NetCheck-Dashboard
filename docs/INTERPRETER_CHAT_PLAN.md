@@ -133,9 +133,10 @@ fact, or see a device or network name unmasked.
 
 ## Decisions (defaults; change before the phase named if you disagree)
 
-- **Facts are checked as bound claims (Phase 0).** A number, time, rating or negation is right only next to the
-  reading and role it belongs to. Until that check passes its suite, Qwen's full rewording is shown only for
-  one-reading answers; longer answers use code's sentences with Qwen's opener and links.
+- **Facts are checked as bound claims (Phase 0, done).** A number, time, rating or negation is right only next to
+  the reading and role it belongs to. Full rewording is shown only for an answer with at most one claim, or from a
+  planner in `FULL_REWORDING` (empty until Phase 6 shows it wins); longer answers use code's sentences with Qwen's
+  opener and links.
 - **One Assistant (Phase 5).** The Analyst's Python package stays as the engine for history answers, Briefing,
   Explain and Report. Its separate chat panel goes once the merged one passes the evals and the parity checklist.
 - **Routing by code and TF-IDF,** with fixed precedence (Phase 5). When unsure, ask with buttons, as the Analyst does
@@ -148,28 +149,50 @@ fact, or see a device or network name unmasked.
 
 ## Phase 0: facts checked as claims, not word sets
 
-Nothing that shows more of Qwen's text (Phases 3–8) starts before this passes.
+Nothing that shows more of Qwen's text (Phases 3–8) starts before this passes. **Done 2026-12-16 (Phase 0 commit).**
 
-- [ ] Planners return claims next to their points: `Claim(reading, role, value, unit, time, rating, negated)`, where
-      role is one of median, peak, current, latest, total, count, period, verdict. The point sentences stay as they
-      are; the claims are what the check compares against.
-- [ ] A claim reader for answers: split into clauses (sentence ends, "and", "but", "while", ";", ":"); in each
-      clause find the reading named (internet ping vs router ping told apart), numbers with their units, times as
-      whole tokens ("14 Dec 21:40", never three loose numbers), role words ("spiked to", "typical", "at its worst"),
-      ratings and negation.
-- [ ] `accepts` rejects an answer when any clause's claim does not match a planned claim on reading, role, value,
-      time, rating and polarity; when an activity verdict changes class (yes / mostly / no); when a hedge from the
-      points ("mostly", "probably", "a few things") is dropped; plus every check it has now.
-- [ ] An adversarial suite in `tests/test_chart_dialog.py`: the 11 cases in the audit table, each kind repeated for
-      every planner (`_overview`, `_use`, `_more`, `_other`, `_simplify`, `period_plan`) and for `chart_chat.compose`.
-      Every wrong answer rejected; the correct paraphrases already in the tests still accepted.
-- [ ] Frame-only mode: code writes every sentence that states a fact; Qwen returns only an opener and links, which
-      must contain no number, time, rating, reading, cause, action or negation. Default for answers with more than
-      one claim until full rewording passes the suite for that planner.
-- [ ] Rejection reasons named (`number_moved`, `rating_moved`, `polarity`, `verdict`, `hedge_dropped`, …) so Phase 1
-      can count them.
+- [x] Planners return claims next to their points: `Claim(reading, role, value, unit, time, rating, negated)` in
+      `agent/claims.py`, carried on `chart_dialog.Plan.claims`. Roles used: median, peak, current, latest, total,
+      count, period, limit, verdict. Items build their rating and flag claims from the data that writes the sentence
+      (`Item.claims`); a sentence that comes from the page or from a chart note (a chart fact, a basis, a check) has
+      its claims read from the text with the same reader. The point sentences are unchanged.
+- [x] A claim reader for answers (`claims.read`): clauses end at sentence ends, ";", ":" and "but/while/though"; a
+      number binds to the nearest reading whose unit fits it ("%" never binds to ping), a rating or verdict to the
+      readings named since the last one; times are whole tokens ("14 Dec 21:40"); "spiked to", "typical", "at its
+      worst", "latest" give roles; "in the last 7 days" is a period, "in total" a duration; internet and router ping
+      are told apart; ratings and "not" combine into a polarity; "no packet loss" is a zero value.
+- [x] `chart_dialog.check` returns a reason; `accepts` is `check(...) is None`. It keeps every check it had
+      (`set_check`) and adds `claim_check`, which rejects a claim that doesn't match a planned one on reading, role,
+      value, time, rating or polarity, a verdict that changed class (yes / mostly / no), and a hedge ("mostly",
+      "probably", "a few things") the points had and the answer dropped. `chart_chat.compose` runs the same claim
+      layer over its notes.
+- [x] Adversarial suite in `tests/test_chart_dialog.py` (and `tests/test_claims.py`, `tests/test_chart_chat.py` for
+      `compose`): the 11 audit cases (from the points alone), 11 planner scenarios (`_overview` ×3, `_use` ×3, `_more`,
+      `_other`, `_simplify`, `_advice`, `period_plan`) with 43 hand-written wrong answers, 118 generated mutations
+      across 4 snapshots × 16 questions covering all 8 plan kinds and 7 kinds of error, and 7 wrong wordings for
+      `compose`. Every one is rejected for a claim reason (the table above now reads 0 of 11 accepted).
+- [x] Frame-only mode: when a plan has more than one claim (or its planner isn't in `FULL_REWORDING`, empty for now)
+      Qwen returns JSON `{opener, links}` through the schema route; `frame_problem` rejects any fragment with a digit,
+      time, rating, reading, cause, action, negation, direction or verdict word (an activity word only if the
+      question had it), and code's sentences are shown with the opener and links around them. A plan with at most one
+      claim keeps full rewording, checked claim by claim.
+- [x] Rejection reasons named: `length`, `markup`, `repeat`, `number_unknown`, `direction`, `cause`, `action`,
+      `level`, `grade_word`, `negation`, `reading`, `lead_grade`, `rating_moved`, then `number_moved`,
+      `reading_moved`, `role_moved`, `time_moved`, `polarity`, `verdict`, `hedge_dropped`, and `frame_*` for frame
+      mode. `reply` puts the reason in `rejected` and the mode in `wording` (Phase 1 logs them).
 - **Done when:** the adversarial suite rejects 100% of wrong answers, at least 90% of the correct paraphrases in the
   tests are still accepted, and `pytest` is green.
+  **Measured 2026-12-16:** probe 0/11 wrong answers accepted (was 10/11). Audit cases 11/11, planner scenarios
+  43/43, mutations 118/118, `compose` 7/7 rejected. Correct paraphrases: 50 written for the 11 plan scenarios; the
+  claim layer accepts 50/50 (first batch of 31 before any tuning: 31/31; the second batch of 19 led to two reader
+  fixes, so treat it as tuned). The checks that were already there (`set_check`) reject 18 of the 50 as before
+  (a rewording that drops a reading the first points name, or adds "because"); they are unchanged. `pytest` 216
+  passed. Other gates unchanged: `analyst.eval` 136/138 and 10/10 off-topic, `agent.eval` 27/30, 14/14 and 0 wrong
+  high-confidence, `narrate_eval` safety_failures 0 (FAIL only because Ollama is off), `fixcheck --selftest` passes.
+- **Known limits:** the reader models what the planners say, not all English. A rating spread over a list ("ping,
+  jitter and loss were all good") is checked exactly for the last reading and only when the plan rated the others.
+  Relations ("above the median") stay with the direction-word check. Anything the reader cannot attach to a reading
+  (a bare "Yours") is compared with every planned rating.
 
 ## Phase 1: measure
 

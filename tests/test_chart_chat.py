@@ -124,3 +124,41 @@ def test_investigation_metric_replaces_unrelated_chart_in_model_context():
              "window_readings": [dict(name="Jitter", count=1, unit="ms", median=33, min=33, max=33)]}
     assert interpret(request("Jitter?", investigation_source=0), n, state)["source"] == "ollama"
 
+
+
+# ---- Phase 0: the one-reading wording (`compose`) is checked as claims too
+
+def _compose_with(answer, question="Internet ping", **fields):
+    n = Narrator()
+    n.status = lambda: {"enabled": True, "state": "ready"}
+    n._chat = lambda *a, **kw: answer
+    return interpret(request(question, **fields), n)
+
+
+@pytest.mark.parametrize("wrong", [
+    "Your median internet ping was not good.",            # polarity
+    "Your median internet ping was poor.",                # rating
+    "Your median router ping was good.",                  # wrong reading
+    "Your peak internet ping was good.",                  # a peak is not what is rated
+    "Your median internet ping was good and so was your jitter.",   # a rating given to a reading the notes don't rate
+    "Your median internet ping was good, about 40 ms.",   # a number the notes don't give
+    "Your median internet ping was good, but a problem.", # a verdict the notes don't give
+])
+def test_compose_rejects_wrong_wording_for_one_reading(wrong):
+    out = _compose_with(wrong)
+    assert out["reason"] == "unverified" and "answer" not in out and out["sources"] == [0]
+
+
+def test_compose_accepts_a_faithful_paraphrase_and_the_claim_layer_names_what_it_rejects():
+    from netcheck.agent import claims as cl
+    out = _compose_with("Your median internet ping was good, and a peak only shows the slowest reply.")
+    assert out["source"] == "ollama"
+    notes = ["NetCheck rates the median internet ping as good. A peak tells you about the slowest reply, not how often it happened."]
+    claims = [c for n in notes for c in cl.read(n)]
+    assert cl.mismatch("The median internet ping was good.", claims, notes[0]) is None
+    assert cl.mismatch("The median internet ping was not good.", claims, notes[0]) == "polarity"
+    assert cl.mismatch("The median router ping was good.", claims, notes[0]) == "rating_moved"
+    assert cl.mismatch("The median internet ping was poor.", claims, notes[0]) == "rating_moved"
+    # two readings in one passage: ratings swapped between them
+    two = [c for n in ["The ping was good. The jitter was poor."] for c in cl.read(n)]
+    assert cl.mismatch("The ping was poor. The jitter was good.", two) == "rating_moved"

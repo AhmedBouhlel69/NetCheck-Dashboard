@@ -12,7 +12,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import chart_assessment, uptime_chat
+from . import chart_assessment, claims as cl, uptime_chat
 from .llm import MODEL, _validate
 from .planner import CAUSE_WORDS
 
@@ -420,5 +420,12 @@ def compose(req, narrator, indexes, finding, assessment=None):
     if (not answer.endswith((".", "!", "?")) or len(answer) > 340 or _UNSUPPORTED.search(answer)
             or not _validate(answer, evidence[:2000], mode="summary")[0]
             or (terms(answer) & _TOPICS) - terms(evidence)):
+        return None
+    # Each rating, reading and polarity in the answer must be one the retrieved notes state (no number gets this far).
+    planned = [c for p in passages for c in cl.read(p)]
+    row = getattr(assessment, "row", None)
+    if row and row.pct == 100 and not row.outages:
+        planned.append(cl.rating("uptime", "excellent"))   # the uptime check allows "excellent" for a clean 100%
+    if cl.mismatch(answer, planned, evidence):
         return None
     return answer
