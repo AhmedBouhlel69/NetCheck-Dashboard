@@ -12,7 +12,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from . import chart_assessment, claims as cl, uptime_chat
+from . import chart_assessment, claims as cl, uptime_chat, voice
 from .claims import Claim
 from .llm import CHAT, MODEL, WAIT_FOR_MODEL_S, _BAD_MARKUP, _DIRECTION, _UNSAFE, _number_errors
 
@@ -548,7 +548,7 @@ def plan(req, ask, indexes):
     if intent in ("more", "other", "simplify") and not prior and not ask.topics:
         intent = "overview"
     if intent == "smalltalk":
-        return _smalltalk(req.question)
+        return _smalltalk(req.question, req.history[-1].answer if req.history else "")
     if intent == "help":
         return Plan("help", ["I'm NetCheck's Interpreter. I read the charts you picked and explain them in plain words: "
                              "ask whether your connection looks OK, whether it's good enough for gaming or video calls, "
@@ -588,14 +588,9 @@ def plan(req, ask, indexes):
     return None
 
 
-def _smalltalk(question):
-    if _THANKS.search(question):
-        text = "You're welcome! Ask me anything else about these readings."
-    elif _HELLO.search(question):
-        text = "Hi! Ask me how your connection looks, or about any reading in this snapshot."
-    else:
-        text = "Anything else you'd like to know about these readings?"
-    return Plan("smalltalk", [text], [], compose=False)
+def _smalltalk(question, previous=""):
+    options = voice.THANKS if _THANKS.search(question) else voice.HELLO if _HELLO.search(question) else voice.CHATTER
+    return Plan("smalltalk", [voice.pick(options, previous, "talk", question)], [], compose=False)
 
 
 def _and(names):
@@ -911,6 +906,20 @@ _LOOKUP = re.compile(r"\b(?:when|what time|how (?:high|low|much|many)|exact\w*|d
 
 def polish(req, result):
     """Avoid verbatim repeats and mention a flagged spike or loss the per-chart answer left out."""
+    out = _polish(req, result)
+    previous = req.history[-1] if req.history else None
+    sources = out.get("sources") or []
+    if (previous and previous.answer and out.get("answer") and sources and not out.get("dialog") and out is not result
+            and _norm(previous.answer) == _norm(out["answer"])):
+        # The flag added above made this the same text as last time: say what the readings add instead.
+        pool = items(req)
+        more = _more(req, pool, [pool[i] for i in sources if i < len(pool)])
+        return {**out, "answer": " ".join(more.points), "source": "measurements", "assessment": True,
+                "dialog": True, "intent": "more"}
+    return out
+
+
+def _polish(req, result):
     answer = result.get("answer")
     sources = result.get("sources") or []
     if (not req.notes or not answer or not sources or result.get("dialog")
@@ -1037,8 +1046,6 @@ Examples of links: "Also," / "On the other hand," / "And"."""
 _FRAME_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["opener", "links"],
                  "properties": {"opener": {"type": "string", "maxLength": 90},
                                 "links": {"type": "array", "maxItems": 3, "items": {"type": "string", "maxLength": 28}}}}
-# A link goes in front of a sentence only when its first word can be lower-cased safely.
-_LOWERABLE = {"your", "the", "some", "packet", "this", "there", "these", "it", "a", "no", "nothing", "that", "most"}
 
 
 def frame_problem(text, question=""):
@@ -1078,8 +1085,8 @@ def frame_answer(raw, points, question, previous=""):
     for i, point in enumerate(points):
         link = " ".join(links[i - 1].split()) if 0 < i <= len(links) else ""
         first, _, rest = point.partition(" ")
-        if link and rest and not frame_problem(link, question) and first.lower() in _LOWERABLE:
-            point = f"{link.rstrip(',')}, {first.lower()} {rest}"
+        if link and rest and not frame_problem(link, question) and first.lower() in voice.LOWERABLE:
+            point = f"{link} {first.lower()} {rest}"
         parts.append(point)
     answer = " ".join(parts)
     if reason:
@@ -1087,6 +1094,49 @@ def frame_answer(raw, points, question, previous=""):
     if previous and _norm(previous) == _norm(answer):
         return None, "repeat"
     return answer, None
+
+
+def voiced(plan_, question, previous=""):
+    """The plan's points as code's own reply: an opener, then the points joined with links (`voice.py`).
+
+    Nothing is trusted: the variant is read back with the claim reader and used only when it makes exactly the claims
+    the plain points make and doesn't repeat the previous answer. Otherwise the plain points are shown."""
+    plain = " ".join(plan_.points)
+    if plan_.missing or not plan_.points:
+        return plain
+    act = ""
+    if plan_.intent == "use":
+        act = next((_USE_LABEL[k] for k, pattern in _USE_RE.items() if pattern.search(question or "")), "")
+    want = cl.read(plain)
+    for opener, links in voice.candidates(plan_.intent, question, previous, plan_.points, act):
+        if frame_problem(opener, question) or any(frame_problem(k, question) for k in links):
+            continue
+        text = voice.assemble(opener, links, plan_.points)
+        if previous and _norm(previous) == _norm(text):
+            continue
+        if cl.read(text) == want and claim_check(text, plan_.points, plan_.claims) is None:
+            return text
+    return plain
+
+
+def suggest(req, plan_):
+    """Up to three things worth asking next, from what was just answered; each is a question the patterns understand."""
+    if plan_.missing:
+        return []
+    options = list(voice.FOLLOW_UPS.get(plan_.intent, []))
+    if plan_.intent == "use":
+        asked = next((k for k, pattern in _USE_RE.items() if pattern.search(req.question or "")), "")
+        options = [v for k, v in voice.USE_FOLLOW_UPS.items() if k != asked][:2] + [("What should I do?", "What should I do?")]
+    recent = {_norm(req.question)} | {_norm(t.question) for t in req.history[-2:]}
+    return [{"label": label, "question": q} for label, q in options if _norm(q) not in recent][:3]
+
+
+def with_suggestions(req, result):
+    """An answer from the per-chart route (no plan) offers the follow-ups for a reading; a planned answer already has its own."""
+    if result.get("suggest") or not (result.get("answer") or result.get("excerpt")) or result.get("source") == "investigation":
+        return result
+    follow = suggest(req, Plan("status", [], []))
+    return {**result, "suggest": follow} if follow else result
 
 
 def mode_for(plan_):
@@ -1097,8 +1147,11 @@ def mode_for(plan_):
 def reply(req, plan_, narrator, slot):
     """Show the code-written plan, with Qwen's opener and links around it, or reworded when the claims hold."""
     previous = req.history[-1].answer if req.history else ""
-    result = {"source": "measurements", "answer": " ".join(plan_.points), "sources": plan_.sources[:3],
+    result = {"source": "measurements", "answer": voiced(plan_, req.question, previous), "sources": plan_.sources[:3],
               "assessment": True, "dialog": True, "intent": plan_.intent}
+    follow = suggest(req, plan_)
+    if follow:
+        result["suggest"] = follow
     if plan_.missing:
         result["reason"] = "outside"
     if not plan_.compose:

@@ -341,15 +341,48 @@ Real-model first-words, acceptance and spread over 3 runs: **pending: Ollama off
 People with Ollama off only ever see this text, and everyone sees it when Qwen's wording is rejected, so it sets the
 floor for every answer.
 
-- [ ] 3–4 wordings per answer shape (status, problems, use, why…), picked by a hash of the turn so two turns in a
+**Built 2026-12-16 (Phase 3 commit).** `netcheck/agent/voice.py` holds the text; `chart_dialog.voiced` applies it.
+
+- [x] (as openers and links: see "What was and was not done") 3–4 wordings per answer shape (status, problems, use, why…), picked by a hash of the turn so two turns in a
       row never match and tests stay repeatable. Every variant emits the same claims, checked by Phase 0's reader.
-- [ ] Openers that echo the question ("For gaming, …", "Since yesterday, …") and links between points ("and", "but",
+- [x] (the activity is echoed; time is not: see below) Openers that echo the question ("For gaming, …", "Since yesterday, …") and links between points ("and", "but",
       "while") instead of one sentence per point.
-- [ ] The same tone as the examples Qwen is given (Phase 6), so a rejected wording doesn't change the voice.
-- [ ] Small talk and thanks with a few variants and a button to carry on.
-- [ ] Follow-up buttons after each answer, from the code's plan (what's worth asking next about these facts).
+- [x] (the code openers and links pass the same `frame_problem` test Qwen's do; the examples themselves are Phase 6) The same tone as the examples Qwen is given (Phase 6), so a rejected wording doesn't change the voice.
+- [x] Small talk and thanks with a few variants and a button to carry on.
+- [x] Follow-up buttons after each answer, from the code's plan (what's worth asking next about these facts).
+
+**What was and was not done.**
+
+- 11 answer shapes (overview, problems, use, status, why, when, compare, more, other, simplify, advice) have 4 openers
+  each; "use" echoes the activity the question named ("For gaming, here's how it looks.", "On video calls, …"), with a
+  generic set when it named none. Links ("Also,", "And", "On top of that,", "Plus,") go before the 2nd, 3rd, 4th
+  sentence where the sentence's first word can be lower-cased safely. A turn's hash (question, previous answer, shape)
+  picks the variant, and a variant is skipped when the previous answer already used that opener or would read the
+  same, so the same turn always reads the same and two turns in a row never do. Thanks, hello and other small talk have
+  4 variants each.
+- Safety is by construction and by check: no opener or link states a number, time, rating, reading, cause, action,
+  level, negation, direction or verdict (every one passes `chart_dialog.frame_problem`, and a test enforces it), and
+  at run time `voiced` reads the finished text back with the claim reader and shows it only if it makes exactly the
+  claims the plain points make and passes the claim check; otherwise the plain points are shown.
+- Not done: each planner still writes its sentences one way. Rewording the sentences themselves per shape would need
+  each variant to restate its claims in different words, which the reader would then have to be taught; the opener,
+  link and small-talk variants already stop answers from repeating or reading as a list. "Since yesterday, …"-style
+  openers are not used: a time word in an opener would be a time claim the check can't tie to the data (period
+  answers already state their window in their own sentence). The blind naturalness review has no scores yet: that
+  needs a person.
+- Follow-up buttons: the reply carries `suggest` (up to 3 `{label, question}`), chosen by what was just answered
+  (a "use" answer offers the other activities; an overview offers "What should I do?", gaming, "Explain it simply";
+  a reading offers "Is that good?", "Tell me more", "The other one"; none repeats a question just asked). A test asks
+  every offered question and checks it is understood and not a dead end. The panel shows them first and keeps its own
+  guesses only for answers without any.
+- Also fixed on the way: a per-chart answer asked twice could come back word for word (the added flag made it equal the
+  previous text after the repeat check); it now says what the readings add instead.
 - **Done when:** repeats = 0 on the eval, the claim reader finds every planned claim in every variant, and the text
   reads naturally in the blind review.
+  **Measured 2026-12-16:** Interpreter eval repeats 0 on dev (was 1) and on held-out (0); wrong facts 0 and validator
+  misses 0 on both; 220 openers × links variants over 11 planner scenarios × 16 questions all read back as exactly the
+  plain points' claims (`tests/test_voice.py`). The Analyst adapter still repeats 6 (dev) and 2 (held-out): that
+  panel's history answers are Phase 5. Blind naturalness review: pending a reviewer.
 
 ## Phase 4: the conversation's memory, kept by code
 

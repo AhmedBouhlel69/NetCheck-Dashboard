@@ -343,20 +343,26 @@ function prompts() {
     b.textContent = label; b.dataset.ask = question;
     list.append(b);
   };
-  if (current && !snapshot.job) {
-    if (current.row?.uptime && current.card.rows.length > 1) {
-      suggest("Compare uptime", "Compare my uptime across all periods");
-    } else if (!current.paired && /^(lmLat|latChart|cnChart|hmHero|mobNow|mobChart|pingTbl|rtHealth|stHero|audBody)$/.test(current.card.id)) {
-      if (!last) suggest("Is this good?", "Is this good?");
-      else suggest("Why?", "Why is that?");
-    } else if (current.row?.mark && !/when/i.test(last)) {
-      suggest("When?", "When was that?");
+  // What's worth asking next comes from the answer the code just planned (`suggest` in the reply); the page's own
+  // guesses below are only for answers that carry none.
+  if (snapshot.suggested?.length && !snapshot.job) {
+    for (const s of snapshot.suggested) suggest(s.label, s.question);
+  } else {
+    if (current && !snapshot.job) {
+      if (current.row?.uptime && current.card.rows.length > 1) {
+        suggest("Compare uptime", "Compare my uptime across all periods");
+      } else if (!current.paired && /^(lmLat|latChart|cnChart|hmHero|mobNow|mobChart|pingTbl|rtHealth|stHero|audBody)$/.test(current.card.id)) {
+        if (!last) suggest("Is this good?", "Is this good?");
+        else suggest("Why?", "Why is that?");
+      } else if (current.row?.mark && !/when/i.test(last)) {
+        suggest("When?", "When was that?");
+      }
+      if (snapshot.cards.length > 1) suggest("Compare", "Compare these charts");
+      else if (current.card.rows.length > 1 && !current.row?.uptime) suggest("Compare", "Compare these readings");
     }
-    if (snapshot.cards.length > 1) suggest("Compare", "Compare these charts");
-    else if (current.card.rows.length > 1 && !current.row?.uptime) suggest("Compare", "Compare these readings");
+    suggest("Next check", "What should I check next?");
+    if (current && !list.childElementCount) suggest("Explain", "What does that mean?");
   }
-  suggest("Next check", "What should I check next?");
-  if (current && !list.childElementCount) suggest("Explain", "What does that mean?");
 }
 const reasons = {
   disabled:"Local AI is off in Settings.",
@@ -407,6 +413,7 @@ async function ask(q, retryTarget=null) {
   } finally { clearTimeout(timeout); }
   if (request !== ctl) return;
   request = null; asking(false);
+  snapshot.suggested = data.suggest || null;
   if (ctl.userStop) {
     target.innerHTML = '<small>Stopped.</small>';
     const again = document.createElement("button"); again.textContent = "Ask again"; again.dataset.ip = "retry";
@@ -418,8 +425,8 @@ async function ask(q, retryTarget=null) {
   const picked = readings[indexes[0]];
   if (!picked && data.answer) {
     // Small talk and questions about readings that are not in the snapshot.
-    target.innerHTML = `<b>${icon("spark")}${model ? "Qwen 2.5 1.5B" : "NetCheck"}</b><p class="ip-answer">${esc(data.answer)}</p>`;
-    if (model) reveal(target.querySelector(".ip-answer"));
+    target.innerHTML = `<b>${icon("spark")}${model ? "Qwen 2.5 1.5B" : "NetCheck"}</b><p class="ip-text">${esc(data.answer)}</p>`;
+    if (model) reveal(target.querySelector(".ip-text"));
     if (!retryTarget) history.push({question:q,sources:[],investigation:false,answer:data.answer.slice(0,600),intent:data.intent || ""});
     prompts(); return;
   }
@@ -462,12 +469,12 @@ async function ask(q, retryTarget=null) {
     direct ? "NetCheck · Measurements" : explanation ? "NetCheck · Chart notes" : "Measurements only";
   target.innerHTML = `<b>${icon("spark")}${heading}</b>
     ${data.lookup && !finding ? evidence : ""}
-    ${!timing && explanation && explanation !== data.finding ? '<p class="ip-answer">' + esc(explanation) + '</p>' : ""}
+    ${!timing && explanation && explanation !== data.finding ? '<p class="ip-text">' + esc(explanation) + '</p>' : ""}
     ${data.finding && !explanation?.includes(data.finding) ? '<p>' + esc(data.finding) + '</p>' : ""}
     ${basis && !timing ? '<small>' + esc(basis) + '</small>' : ""}
     ${data.lookup && !finding ? "" : evidence}
     <div class="ip-refs">${cited.map(link).join("")}${finding}</div>`;
-  if (model) reveal(target.querySelector(".ip-answer"));
+  if (model) reveal(target.querySelector(".ip-text"));
   if (!model && !trace && !direct) {
     target.insertAdjacentHTML("beforeend",'<small>' + esc(reasons[data.reason] || reasons.server) + '</small>');
     if (["loading","busy","offline","failed","server","timeout"].includes(data.reason)) {

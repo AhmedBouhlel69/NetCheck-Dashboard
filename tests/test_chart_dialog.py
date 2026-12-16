@@ -4,7 +4,7 @@ import re
 
 import pytest
 
-from netcheck.agent import chart_dialog
+from netcheck.agent import chart_dialog, voice
 from netcheck.agent.interpreter import ChartRequest, interpret
 from netcheck.agent.llm import MODEL, Narrator
 
@@ -34,6 +34,16 @@ QUIET = [
 QUIET_FACTS = ["Internet ping peaked at 45 ms at 14 Dec 21:40, compared with a median of 30 ms.", "Live latency · Peak loss 0%."]
 
 
+def unvoiced(text):
+    """Code's own text without its opener and links (`voice.py`), so a test can check the planner's sentences themselves."""
+    for options in voice.OPENERS.values():
+        for opener in options:
+            pattern = re.escape(opener).replace(re.escape("{act}"), r"[a-z ]+?")
+            text = re.sub(rf"^{pattern} ", "", text)
+    links = "|".join(re.escape(k) for k in voice.LINKS)
+    return re.sub(rf"(?<=[.!?] )(?:{links}) (\w)", lambda m: m[1].upper(), text)
+
+
 def chat(questions, narrator=None, facts=FACTS, notes=NOTES):
     """Run a conversation the way the client does, carrying answers forward."""
     narrator = narrator or Narrator()
@@ -42,7 +52,7 @@ def chat(questions, narrator=None, facts=FACTS, notes=NOTES):
         out = interpret(ChartRequest(facts=facts, notes=notes, question=q, history=history[-4:]), narrator)
         answer = out.get("answer") or out.get("excerpt") or ""
         history.append(dict(question=q, sources=out.get("sources", [])[:3], answer=answer[:600], intent=out.get("intent", "")))
-        answers.append((answer, out))
+        answers.append((answer if out.get("source") == "ollama" else unvoiced(answer), out))
     return answers
 
 

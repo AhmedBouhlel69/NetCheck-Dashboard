@@ -56,7 +56,7 @@ def interpret(req: ChartRequest, narrator: Narrator, investigation=None, now: fl
         # Misspelt network words ("pign", "uptim") are fixed first, so a typo is answered like the word it meant.
         req = req.model_copy(update={"question": chart_dialog.correct(req.question)})
     result = _interpret(req, narrator, investigation, now)
-    return chart_dialog.polish(req, result) if req.notes else result
+    return chart_dialog.with_suggestions(req, chart_dialog.polish(req, result)) if req.notes else result
 
 
 def _interpret(req: ChartRequest, narrator: Narrator, investigation=None, now: float | None = None) -> dict:
