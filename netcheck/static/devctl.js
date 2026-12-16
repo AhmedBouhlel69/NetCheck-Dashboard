@@ -226,6 +226,7 @@ function wire() {
         body: "It stays connected to your Wi-Fi, but the router's firewall will block all new internet connections until you unblock it.",
         okLabel: "Block internet",
         tone: "danger",
+        hold: true,
       });
       if (!ok) return;
     }

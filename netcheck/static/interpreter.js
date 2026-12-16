@@ -461,11 +461,20 @@ function paintJob(target, job) {
   }
   target.querySelector(".ip-progress").innerHTML = html;
   const stop = target.querySelector("[data-stop]");
-  stop.hidden = done;
+  stop.hidden = done && !NC.motion;  // with motion.js the button stays a moment to show how it ended; investigate() hides it
   if (done) target.querySelector("details").open = false;
   return done;
 }
 
+// the job's status and its latest check, as the cancel button shows them; onStage hears each new stage once
+function trackJob(pb, job, onStage) {
+  if (!pb) return;
+  const last = job.steps?.at(-1), stage = last ? `${checkNames[last.check] || last.check} · ${job.steps.length} check${job.steps.length === 1 ? "" : "s"}` : "";
+  const end = {complete: "completed", budget_exhausted: "completed", cancelled: "cancelled", error: "failed"}[job.status];
+  if (end) pb.set(end, {detail: ({completed: "Investigation complete", cancelled: "Investigation cancelled", failed: "The investigation could not finish"})[end]});
+  else if (job.status === "cancelling") pb.set("queued", {detail: "Cancelling the investigation"});
+  else if (pb.state !== "queued") { pb.set("running", {detail: stage || "Checking network history", announce: false}); if (stage) onStage(stage); }
+}
 async function investigate(ms) {
   if (!snapshot || snapshot.investigating || request || !Number.isFinite(ms) || ms > snapshot.captured) return;
   const context = snapshot, source = snapshot.readings.indexOf(snapshot.focus);
@@ -474,6 +483,11 @@ async function investigate(ms) {
   const target = appendTurn("Investigate " + stamp);
   target.innerHTML = '<details open><summary>Investigation steps</summary><div class="ip-progress"></div></details><div class="ip-outcome"></div><button data-stop hidden>Cancel investigation</button>';
   const stop = target.querySelector("[data-stop]");
+  // the cancel button doubles as the investigation's progress: its state is the job's real status, its stage the check the
+  // backend reports it is on (no total is known, so the fill is indeterminate)
+  const pb = NC.motion?.progress(stop, {guard: ["queued"], labels: {idle: "Cancel investigation", running: "Cancel investigation", queued: "Cancelling…",
+    completed: "Complete", failed: "Couldn’t finish", cancelled: "Cancelled"}, clearAfter: {completed: 0, failed: 0, cancelled: 0}});
+  let stage = "";
   try {
     const response = await fetch("/api/investigations",{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({intent:"chart",objective:"Investigate chart readings around " + stamp,
@@ -482,15 +496,17 @@ async function investigate(ms) {
     const {id} = await response.json();
     const path = "/api/investigations/" + encodeURIComponent(id);
     stop.onclick = async () => {
-      stop.disabled = true; stop.textContent = "Cancelling…";
+      if (pb.state !== "running") return;  // already cancelling or finished
+      pb.set("queued", {detail: "Cancelling the investigation"});
       try { if (!(await fetch(path+"/cancel",{method:"POST"})).ok) throw new Error(); }
-      catch { stop.textContent = "Retry cancellation"; stop.disabled = false; }
+      catch { pb.set("running", {label: "Retry cancellation", announce: "The investigation could not be cancelled. Try again."}); }
     };
     while (snapshot === context) {
       const response = await fetch(path,{cache:"no-store"});
       if (!response.ok) throw new Error();
       const job = await response.json();
       if (snapshot !== context) return;
+      trackJob(pb, job, s => { if (s !== stage) { stage = s; NC.motion.announce(s); } });
       const thread = find(".ip-thread"), near = thread.scrollHeight - thread.clientHeight - thread.scrollTop < 72;
       if (paintJob(target,job)) {
         const outcome = target.querySelector(".ip-outcome");
@@ -506,6 +522,7 @@ async function investigate(ms) {
           target.removeAttribute("id");
         }
         if (near) thread.scrollTop = thread.scrollHeight;
+        if (pb) setTimeout(() => { stop.hidden = true; }, 1800);
         break;
       }
       if (near) thread.scrollTop = thread.scrollHeight;

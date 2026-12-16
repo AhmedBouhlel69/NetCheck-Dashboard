@@ -57,16 +57,19 @@ function render() {
         (it finds the running copy) and use Quit or <code>./netcheck.sh stop</code> to stop it.`}${A.log ? ` Log: <code>${esc(A.log)}</code>.` : ""}</p></details>
     </div><div class="set-ctl"><input type="checkbox" class="sw" role="switch" id="swStart" ${T.installed ? "checked" : ""}></div></div>`;
   $("#swStart").onchange = async e => {
-    busy(e.target, true);
+    busy(e.target, true); NC.motion.toggle.pending(e.target);
+    let saved = true;
     try {
       A = await api("/api/app/autostart", {method: "POST", body: JSON.stringify({on: !T.installed})});
       msg.start = "";
       NC.toast(T.installed ? "Disabled startup at logon" : "NetCheck will start when you log in");
     } catch (err) {
+      saved = false;
       msg.start = err.message;
       NC.toast("Couldn't update startup task: " + err.message, {tone: "error"});
     }
-    render();
+    render();  // redraws from the server's answer, so a failed save puts the switch back
+    NC.motion.toggle.settle("#swStart", saved);
     $("#swStart")?.focus();
   };
   // ---- phone view ----
@@ -82,15 +85,17 @@ function render() {
   const wire = () => {
     $("#swLan").onchange = async e => {
       const turnOn = e.target.checked;
-      busy(e.target, true);
+      busy(e.target, true); NC.motion.toggle.pending(e.target);
+      let saved = true;
       msg.lan = win ? `Approve the Windows admin prompt${turnOn ? "" : " to remove the firewall rule"}…` : turnOn ? "Turning on…" : "Turning off…";
       $("#appLan .set-msg").textContent = msg.lan;
       try {
         A = await api(turnOn ? "/api/lan/enable" : "/api/lan/disable", {method: "POST"}); msg.lan = "";
         if (!turnOn) pinVisible = false;
         NC.toast(turnOn ? "Phone view enabled" : "Phone view turned off", {tone: turnOn ? undefined : "info"});
-      } catch (err) { msg.lan = `Couldn't turn it ${turnOn ? "on" : "off"}: ${err.message}`; NC.toast(msg.lan, {tone: "error"}); }
+      } catch (err) { saved = false; msg.lan = `Couldn't turn it ${turnOn ? "on" : "off"}: ${err.message}`; NC.toast(msg.lan, {tone: "error"}); }
       render();
+      NC.motion.toggle.settle("#swLan", saved);
       $("#swLan")?.focus();
     };
   };
@@ -311,6 +316,7 @@ $("#btnQuit").onclick = async () => {
     body: `Recording, alerts, device schedules, and phone view will stop until you launch ${(A?.platform || "windows") === "windows" ? "NetCheck.bat" : "./netcheck.sh"} again.`,
     okLabel: "Quit NetCheck",
     tone: "danger",
+    hold: true,
   });
   if (!ok) return;
   await api("/api/app/quit", {method: "POST"}).catch(() => {});

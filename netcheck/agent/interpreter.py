@@ -51,17 +51,25 @@ Use the reading exactly as given. For a question about something else choose 0."
 _slot = threading.BoundedSemaphore(1)
 
 
-def interpret(req: ChartRequest, narrator: Narrator, investigation=None) -> dict:
-    result = _interpret(req, narrator, investigation)
+def interpret(req: ChartRequest, narrator: Narrator, investigation=None, now: float | None = None) -> dict:
+    if req.notes and req.question:
+        # Misspelt network words ("pign", "uptim") are fixed first, so a typo is answered like the word it meant.
+        req = req.model_copy(update={"question": chart_dialog.correct(req.question)})
+    result = _interpret(req, narrator, investigation, now)
     return chart_dialog.polish(req, result) if req.notes else result
 
 
-def _interpret(req: ChartRequest, narrator: Narrator, investigation=None) -> dict:
+def _interpret(req: ChartRequest, narrator: Narrator, investigation=None, now: float | None = None) -> dict:
     context = {}
     assessment = None
     if req.notes:
         indexes = chart_chat.retrieve(req)
         finding = chart_chat.investigation_note(req, investigation, indexes)
+        if not finding and req.question:
+            # "How was last week?" must not be answered from readings of another time.
+            plan = chart_dialog.period_plan(req, now)
+            if plan:
+                return chart_dialog.reply(req, plan, narrator, _slot)
         if not finding:
             # Conversational questions (overall status, problems, activities,
             # follow-ups and small talk) are planned across the whole snapshot.

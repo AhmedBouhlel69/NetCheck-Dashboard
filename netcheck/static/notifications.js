@@ -31,6 +31,7 @@
   foot.append(markRead, all);
   panel.append(head, list, foot);
   document.body.append(panel);
+  NC.motion?.glide(filters);  // the All / Explained pill slides
 
   let items = [], filter = "all", seen = Number(localStorage.getItem(SEEN_KEY) || 0), shownSeen = seen;
   const isNew = item => item.updated > shownSeen;

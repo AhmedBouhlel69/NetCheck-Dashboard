@@ -145,15 +145,19 @@ async function tick() {
     if (onProgress(p)) { if (!busy) { busy = true; setBtn(true); } return; }
   } catch {}
 }
-function setBtn(on) {
-  const b = $("#btnSpeed"); b.disabled = on; b.classList.toggle("spin", on);
-  b.textContent = on ? "Testing…" : "Run speed test";
+// the button follows the test's real state (a request in flight, or the backend's own progress poll); the speed test reports
+// no overall fraction, so it shows an indeterminate fill, and the dial above it is the measurement
+const pb = NC.motion.progress($("#btnSpeed"), {labels: {running: "Testing…", completed: "Done", failed: "Failed"}});
+NC.motion.magnetic($("#btnSpeed"));
+function setBtn(on, outcome) {
+  if (on) { if (pb.state !== "running") pb.set("running", {detail: "Measuring download, upload and ping. This uses mobile data."}); }
+  else pb.set(outcome === "ok" ? "completed" : outcome === "fail" ? "failed" : "idle", {detail: outcome === "ok" ? "Speed test finished" : "The speed test failed"});
 }
 function startPolling() { stopPolling(); poll = setInterval(tick, 300); }
 function stopPolling() { clearInterval(poll); poll = null; }
-async function finish(res) {
+async function finish(res, failed) {
   running = false; busy = false; stopPolling(); prev = null; t0run = null; live = {phase: "idle", rate: 0};
-  root.classList.remove("is-running", "is-ping"); setBtn(false);
+  root.classList.remove("is-running", "is-ping"); setBtn(false, failed ? "fail" : res ? "ok" : null);
   if (res) last = res;
   await loadTests(); fitScale(); paintResult(); paintTrace();
   if (last) { const p = last.ping || {}; announce(`Speed test finished. Download ${f1(last.download.mbps)}, upload ${f1(last.upload.mbps)} megabits per second${p.ms != null ? `, ping ${ms0(p.ms)} milliseconds` : ""}.`); }
@@ -169,7 +173,7 @@ async function run() {
     const res = await api("/api/speedtest", {method: "POST", body: JSON.stringify({max_mb_down: d, max_mb_up: u})});
     await finish(res);
   } catch (e) {
-    await finish(null); setCenter("Failed", "–", ""); NC.toast("Speed test failed: " + e.message, {tone: "error"});
+    await finish(null, true); setCenter("Failed", "–", ""); NC.toast("Speed test failed: " + e.message, {tone: "error"});
   }
 }
 // a test started elsewhere (the scheduled one, another browser) shows up here too

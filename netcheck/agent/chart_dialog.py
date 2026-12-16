@@ -10,6 +10,7 @@ written, so an answer never depends on the model.
 import json
 import re
 from dataclasses import dataclass, field
+from datetime import datetime
 
 from . import chart_assessment, uptime_chat
 from .llm import MODEL, _BAD_MARKUP, _DIRECTION, _UNSAFE, _number_errors
@@ -56,6 +57,12 @@ _SMALL_WORDS = set("thanks thank you u thx ty cheers ok okay k cool great nice a
                    "hi hello hey yo good morning evening afternoon so much a lot yes no yeah yep nope hmm wow lol "
                    "understood makes sense".split())
 _THANKS = re.compile(r"\b(?:thanks?|thx|ty|cheers|appreciate)\b", re.I)
+# Questions about the Interpreter itself, asked on their own.
+_META = re.compile(r"^\W*(?:who are you|what are you|what can you do|what do you do|can you help(?: me)?|help(?: me)?|"
+                   r"how do(?:es)? (?:this|you|it) work)\W*$", re.I)
+# "Did my fix help?": the picked charts can't answer it; Optimize's "Did it help?" can.
+_FIX = re.compile(r"\b(?:fix(?:es)?|optimi[sz]\w*|tweaks?|changes?|settings?)\b.*\b(?:help\w*|work\w*|improv\w*|better|"
+                  r"worse|differen\w*|do anything)\b", re.I)
 _HELLO = re.compile(r"^\W*(?:hi|hello|hey|yo|good (?:morning|evening|afternoon))\b", re.I)
 _SIMPLIFY = re.compile(r"\b(?:eli5|like i'?m (?:5|five|a kid|a child|new)|simpl\w*|plain (?:english|words|terms)|"
                        r"layman|dumb (?:it )?down|non.?technical|i don'?t (?:get|understand)|confus\w*|in english)\b", re.I)
@@ -121,6 +128,138 @@ class Plan:
 
 def topics_in(text):
     return {k for k, pattern in _TOPIC_RE.items() if pattern.search(text or "")}
+
+
+# ---------------------------------------------------------------- typos
+
+# Words the Interpreter acts on. A misspelt one ("pign", "uptim", "packt") is corrected before anything reads the
+# question, so a typo doesn't end in "Outside this snapshot". Matching forms (plurals, "lagging") are left alone.
+_VOCAB = ("ping", "latency", "delay", "router", "wifi", "wireless", "gateway", "packet", "loss", "jitter", "stutter",
+          "choppy", "unstable", "download", "upload", "traffic", "usage", "uptime", "downtime", "outage", "offline",
+          "signal", "speed", "forecast", "connection", "internet", "network", "gaming", "streaming", "netflix",
+          "zoom", "calls", "bandwidth", "health")
+# Ordinary words one letter away from a word above; never "corrected".
+_REAL_WORDS = {"ring", "king", "wing", "sing", "bing", "pint", "pine", "pink", "less", "lose", "boss", "toss", "spend",
+               "unload", "room", "boom", "doom", "loom", "outer", "speak", "spell", "steed", "relay", "decay", "wealth",
+               "signs", "single", "lost", "list", "last"}
+
+
+def _distance(a, b, limit):
+    """Edit distance with swapped neighbours counting once ("pign" -> "ping" is 1), or limit + 1 past the limit."""
+    if abs(len(a) - len(b)) > limit:
+        return limit + 1
+    prev2, prev = None, list(range(len(b) + 1))
+    for i in range(1, len(a) + 1):
+        row = [i] + [0] * len(b)
+        for j in range(1, len(b) + 1):
+            row[j] = min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] != b[j - 1]))
+            if i > 1 and j > 1 and a[i - 1] == b[j - 2] and a[i - 2] == b[j - 1]:
+                row[j] = min(row[j], prev2[j - 2] + 1)
+        prev2, prev = prev, row
+    return prev[-1]
+
+
+def correct(question):
+    """The question with misspelt network words fixed; everything else is left exactly as typed."""
+    def fix(match):
+        word = match.group(0)
+        low = word.lower()
+        if len(low) < 4 or low in _REAL_WORDS or any(low.startswith(v) for v in _VOCAB):
+            return word  # too short to judge, a real word, or a form of a known word ("downloads", "lagging")
+        if any(v.startswith(low) and len(v) - len(low) > 1 for v in _VOCAB):
+            return word  # a shorter word in its own right: "down", "inter"
+        limit = 2 if len(low) >= 7 else 1
+        best = min(_VOCAB, key=lambda v: _distance(low, v, limit))
+        return best if _distance(low, best, limit) <= limit else word
+    return re.sub(r"[A-Za-z]+", fix, question or "")
+
+
+# ---------------------------------------------------------------- other time periods
+
+_AT = re.compile(r"\bat (\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2}):(\d{2})\b")
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+_UPTIME_S = {"24h": 86400, "7d": 7 * 86400, "30d": 30 * 86400}
+# Calendar periods (the analyst's window keys) and the uptime reading nearest to each.
+_NEAR_PERIOD = {"lastweek": "7d", "thisweek": "7d", "lastmonth": "30d", "thismonth": "30d"}
+# "that spike last night": the question is about a reading already shown; its answer gives the real time.
+_POINTED = re.compile(r"\b(?:that|this|the) (?:spike|peak|jump|drop|dip|reading|outage)\b", re.I)
+_AGO = re.compile(r"\b(\d+|a|one|two|three|four|five|six|seven|ten) (days?|weeks?) ago\b", re.I)
+_AGO_N = {"a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "ten": 10}
+_ASK_ANALYST = "The Analyst can answer that from your full history."
+
+
+def _reading_time(fact, now):
+    """When a reading's peak happened ("... at 14 Dec 21:40 ..."), or None when the fact gives no time."""
+    m = _AT.search(fact)
+    if not m:
+        return None
+    try:
+        when = datetime(now.year, _MONTHS.index(m[2]) + 1, int(m[1]), int(m[3]), int(m[4]))
+    except ValueError:
+        return None
+    if when.timestamp() > now.timestamp() + 86400:  # December's peak read in January
+        when = when.replace(year=now.year - 1)
+    return when.timestamp()
+
+
+def period_plan(req, now=None):
+    """Questions about another period ("yesterday evening", "last week", "on Monday").
+
+    The picked charts show recent readings. Answering "how was last week?" from them would describe the wrong time,
+    so only readings timed inside that period, or an uptime reading for that exact period, may answer it. Otherwise
+    the reply says the charts don't show it. Recent periods (today, the last hours) go the usual way."""
+    from ..analyst.nlu import parse_times
+    if _POINTED.search(req.question):
+        return None
+    now_dt = datetime.fromtimestamp(now) if now else datetime.now()
+    now_ts = now_dt.timestamp()
+    windows = [w for w in parse_times(req.question, now_dt) if not w.future]
+    ago = _AGO.search(req.question)
+    if not windows and ago:  # "5 days ago" is a whole day; "2 weeks ago" a whole week
+        from datetime import timedelta
+        from ..analyst.nlu import Window
+        n = int(ago[1]) if ago[1].isdigit() else _AGO_N[ago[1].lower()]
+        days = n * (7 if ago[2].lower().startswith("week") else 1)
+        start = (now_dt - timedelta(days=days)).replace(hour=0, minute=0, second=0, microsecond=0)
+        span = timedelta(days=7 if ago[2].lower().startswith("week") else 1)
+        windows = [Window(start.timestamp(), (start + span).timestamp(), ago[0].lower(), "ago")]
+    if not windows:
+        return None
+    w = windows[0]
+    if w.end >= now_ts - 1800 and w.start >= now_ts - 86400:
+        return None
+    pool = items(req)
+    topics = topics_in(req.question)
+    rows = {}
+    for it in pool:
+        row = uptime_chat.reading(req.facts[it.index], req.notes[it.index])
+        if row:
+            rows[row.period] = it
+    # An uptime reading covers exactly this window when both end now and last as long ("the past 7 days").
+    exact = next((k for k, length in _UPTIME_S.items()
+                  if w.end >= now_ts - 1800 and abs((w.end - w.start) - length) <= 3600), None)
+    if exact in rows and (not topics or topics & {"uptime", "incidents"}):
+        it = rows[exact]
+        return Plan("period", [it.rating] + ([it.flag] if it.flag else []), [it.index])
+    timed = [it for it in pool if (t := _reading_time(req.facts[it.index], now_dt)) is not None and w.start <= t < w.end]
+    if topics:  # "uptime last month" is not answered by a ping peak from that time
+        timed = [it for it in timed if it.topic in topics]
+    if timed:
+        lines = [f"From {w.label}, the charts you picked show this."]
+        lines += [it.flag if it.flag and _AT.search(it.flag) else req.facts[it.index] for it in timed[:3]]
+        lines.append(f"They can't tell you about the rest of {w.label}. {_ASK_ANALYST}")
+        return Plan("period", lines, [it.index for it in timed[:3]])
+    near = _NEAR_PERIOD.get(w.key) or exact
+    if near in rows:
+        it = rows[near]
+        closest = it.rating[0].lower() + it.rating[1:]
+        lines = [f"The charts you picked don't show {w.label} on its own. The closest reading: {closest}"]
+        return Plan("period", lines + ([it.flag] if it.flag else []), [it.index], compose=False)
+    if w.end >= now_ts - 1800:  # a long window up to now: the readings are in it, but don't cover it all
+        text = f"The charts you picked don't cover the whole of {w.label}, so they can't tell you how it went."
+    else:
+        text = f"None of the readings in the charts you picked are from {w.label}, so they can't tell you how it went."
+    return Plan("period", [f"{text} {_ASK_ANALYST}"], [], compose=False, missing=True)
 
 
 # ---------------------------------------------------------------- snapshot
@@ -264,6 +403,10 @@ def understand(req, classify=None):
         return Ask("status")
     if words and all(w in _SMALL_WORDS for w in words):
         return Ask("smalltalk")
+    if _META.search(q):
+        return Ask("help")
+    if _FIX.search(q):
+        return Ask("fixcheck")
     if _SIMPLIFY.search(q):
         return Ask("simplify", topics)
     if _MORE.search(q) and not topics:
@@ -359,6 +502,15 @@ def plan(req, ask, indexes):
         intent = "overview"
     if intent == "smalltalk":
         return _smalltalk(req.question)
+    if intent == "help":
+        return Plan("help", ["I'm NetCheck's Interpreter. I read the charts you picked and explain them in plain words: "
+                             "ask whether your connection looks OK, whether it's good enough for gaming or video calls, "
+                             "or what a spike means. For your full history and your devices, ask the Analyst."],
+                    [], compose=False)
+    if intent == "fixcheck":
+        return Plan("fixcheck", ["The charts you picked can't show whether a change helped. Open Internet, then "
+                                 "Optimize: each fix you applied there has a \u201cDid it help?\u201d note comparing three "
+                                 "days before and after."], [], compose=False)
     if intent in ("overview", "problems"):
         return _overview(pool, ask, intent)
     if intent == "use":

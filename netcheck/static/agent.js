@@ -204,6 +204,8 @@
     saving = true;
     toggle.disabled = true;
     const requested = toggle.checked;
+    NC.motion?.toggle.pending(toggle);
+    let saved = false;
     status.textContent = requested ? "Saving…" : "Turning off…";
     try {
       const response = await fetch("/api/agent/narrator", {
@@ -213,7 +215,7 @@
       });
       const value = await response.json();
       if (!response.ok) throw new Error(value.detail || `HTTP ${response.status}`);
-      saving = false;
+      saving = false; saved = true;
       update(value);
     } catch (error) {
       toggle.checked = enabled;
@@ -221,6 +223,7 @@
     } finally {
       saving = false;
       toggle.disabled = false;
+      NC.motion?.toggle.settle(toggle, saved);
     }
   }
   window.addEventListener("nc:view", e => {

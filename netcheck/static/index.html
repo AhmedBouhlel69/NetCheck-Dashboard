@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <script>try{const s=localStorage.getItem("color-scheme");if(s==="light"||s==="dark")document.querySelector('meta[name="color-scheme"]').content=s;}catch{}</script>
+<script>/* motion.js: hold the height Home's sections had last time, so they fill in without moving what is below (released by motion.js) */try{const k=sessionStorage;for(let i=0;i<k.length;i++){const n=k.key(i);if(n.startsWith("nc_mo_h:")){const id=n.slice(8),h=+k.getItem(n);if(h>24&&/^\w+$/.test(id)){const s=document.createElement("style");s.setAttribute("data-mo-reserve",id);s.textContent="#"+id+"{min-height:"+h+"px}#"+id+":empty{display:grid}";document.head.append(s)}}}}catch{}</script>
 <title>NetCheck</title>
 <link rel="icon" id="favicon" href="data:,">
 <style>
@@ -785,7 +786,13 @@ form.login .full { grid-column: span 2; }
 .dev-ic.brand, .name .ico.brand { position: relative; border-color: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent); }
 .dev-ic.brand > svg, .name .ico.brand > svg { fill: currentColor; stroke: none; }
 .dev-ic.brand > svg { width: 21px; height: 21px; } .name .ico.brand > svg { width: 17px; height: 17px; }
-/* a device with no logo: its silhouette in a colour for its kind, so no tile is left grey */
+/* Extra room for multi-colour marks and wide wordmarks, with the original tile sizes. */
+:is(.dev-ic, .tf-ic, .name .ico, .hs-ic, .tf-ic .badge).brand.colour > svg { width: 68%; height: 68%; }
+:is(.dev-ic, .tf-ic, .name .ico, .hs-ic, .tf-ic .badge).brand.wordmark > svg { width: 86%; height: 86%; }
+.dev-kind { position: absolute; bottom: -4px; right: -4px; width: 17px; height: 17px; border-radius: 6px;
+  background: var(--surface); border: 1px solid var(--line); color: var(--text); display: grid; place-items: center; }
+.dev-kind svg { width: 12px; height: 12px; stroke: currentColor; stroke-width: 2; }
+/* Unbranded devices use a colour for their kind. */
 /* device kinds take the tuned category palette (light and dark), never a raw colour; red stays reserved for trouble */
 [data-k] { --k: var(--cat-o); }
 [data-k="laptop"], [data-k="desktop"], [data-k="voip"] { --k: var(--cat-1); }
@@ -798,6 +805,10 @@ form.login .full { grid-column: span 2; }
 [data-k="bulb"], [data-k="plug"], [data-k="speaker"] { --k: var(--cat-4); }
 [data-k="appliance"] { --k: var(--cat-3); }
 [data-k="printer"], [data-k="server"], [data-k="robot"], [data-k="reader"] { --k: var(--cat-o); }
+:is([data-k="doorbell"], [data-k="cctv"], [data-k="lock"], [data-k="sensor"]) { --k: var(--cat-2); }
+:is([data-k="nas"], [data-k="switch"], [data-k="mesh"], [data-k="extender"], [data-k="hub"]) { --k: var(--cat-1); }
+:is([data-k="headset"], [data-k="vr"], [data-k="soundbar"], [data-k="projector"], [data-k="handheld"]) { --k: var(--cat-7); }
+:is([data-k="fan"], [data-k="aircon"], [data-k="fridge"], [data-k="printer3d"], [data-k="drone"]) { --k: var(--cat-3); }
 .dev-ic[data-k], .name .ico[data-k], .tf-ic[data-k] { background: color-mix(in srgb, var(--k) 17%, var(--surface-2));
   border-color: color-mix(in srgb, var(--k) 38%, var(--line)); }
 .dev-ic[data-k] svg, .name .ico[data-k] svg, .tf-ic[data-k] > svg { stroke: color-mix(in srgb, var(--k) 62%, var(--text)); }
@@ -1736,6 +1747,7 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
 
 </style>
 <link rel="stylesheet" href="/static/interpreter.css">
+<link rel="stylesheet" href="/static/motion.css">
 </head>
 <body>
 <a href="#mainContent" class="skip-link visually-hidden">Skip to main content</a>
@@ -2303,7 +2315,9 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
 <div id="ncLive" class="visually-hidden" aria-live="polite" aria-atomic="true" data-noterm></div>
 
 <script src="/static/brand-icons.js"></script>
+<script src="/static/icons.js"></script>
 <script src="/static/nav.js"></script>
+<script src="/static/motion.js"></script>
 <script src="/static/xai.js"></script>
 <script>
 const $ = s => document.querySelector(s);
@@ -2373,18 +2387,22 @@ function renderTest(t) {
 }
 const kv = pairs => pairs.filter(([, v]) => v != null && v !== "").map(([k, v, addr]) => `<span class="k">${esc(k)}</span><span class="v${addr ? " addr" : ""}">${esc(v)}</span>`).join("");
 
+// the button shows the check's real state: running while the request is open (no percentage: the server reports none), then done or failed
+const pbTest = NC.motion.progress($("#btnTest"), {labels: {running: "Checking…", completed: "Done", failed: "Failed"}});
+NC.motion.magnetic($("#btnTest"));
 async function runTest() {
-  const b = $("#btnTest"); if (b.disabled) return;
-  b.disabled = true; b.classList.add("spin"); NC.publish("testing", true);
+  if (pbTest.busy) return;
+  pbTest.set("running", {detail: "Checking your connection. This takes about 15 seconds."}); NC.publish("testing", true);
   $("#vText").textContent = "Checking (about 15 s)…";
+  let ok = true;
   try { renderTest(await api("/api/test", {method: "POST"})); }
   catch (e) {
     if (/already running/i.test(e.message)) {  // another tab/reload started one: wait for its result
       while ((await api("/api/live").catch(() => ({}))).testing) await new Promise(r => setTimeout(r, 1500));
       renderTest(await api("/api/test").catch(() => ({})));
-    } else $("#vText").textContent = "Check failed: " + e.message;
+    } else { ok = false; $("#vText").textContent = "Check failed: " + e.message; }
   }
-  b.disabled = false; b.classList.remove("spin"); NC.publish("testing", false);
+  pbTest.set(ok ? "completed" : "failed", {detail: ok ? "Connection check finished" : "The connection check failed"}); NC.publish("testing", false);
 }
 $("#btnTest").onclick = runTest;
 
@@ -2441,6 +2459,7 @@ async function rebootRouter() {
     body: "Every device on your Wi-Fi, this PC included, loses internet for about 2 minutes while the router restarts. Calls, downloads and games in progress will drop.",
     okLabel: "Reboot router",
     tone: "danger",
+    hold: true,
   });
   if (!ok) return;
   $("#btnHdrReboot").disabled = true;
@@ -2850,6 +2869,7 @@ async function optAction(btn, id, isUndo) {
       body: "Every device on your Wi-Fi will lose internet for about 2 minutes while the router reboots.",
       okLabel: "Restart router",
       tone: "danger",
+      hold: true,
     });
     if (!ok) return;
   }
@@ -2874,12 +2894,15 @@ async function optAction(btn, id, isUndo) {
   } catch (e) { optMsg[f.id] = {ok: false, text: e.message}; }
   renderOpt();
 }
+const pbOpt = NC.motion.progress($("#btnOpt"), {labels: {running: "Analyzing…", completed: "Done", failed: "Failed"}});
 async function runOpt(quiet) {
-  const b = $("#btnOpt"); b.disabled = true; b.classList.add("spin");
+  if (pbOpt.busy) return;
+  pbOpt.set("running", {detail: "Analyzing your connection. This takes about 20 seconds."});
   if (!quiet) $("#optMeta").textContent = "analyzing (about 20 s)…";
+  let ok = true;
   try { optData = await api("/api/optimize/analyze", {method: "POST"}); renderOpt(); loadEffects(true); }
-  catch (e) { $("#optMeta").textContent = "analysis failed: " + e.message; }
-  b.disabled = false; b.classList.remove("spin");
+  catch (e) { ok = false; $("#optMeta").textContent = "analysis failed: " + e.message; }
+  pbOpt.set(ok ? "completed" : "failed", {detail: ok ? "Analysis finished" : "The analysis failed"});
 }
 $("#btnOpt").onclick = () => { optMsg = {}; runOpt(); };
 
