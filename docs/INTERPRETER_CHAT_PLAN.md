@@ -1,14 +1,74 @@
 # One Assistant as a chat: plan
 
-Planned 2026-12-16, rewritten the same day after an audit. Goal: one Assistant that feels like chatting with someone
-who knows this network, built from what each part does best. The Analyst's TF-IDF model understands questions; code
-finds every fact; Qwen 2.5 1.5B only makes the words sound natural. The rule from the investigation work stays the
-same: **code finds every fact, number, rating and cause; Qwen only chooses the words, and nothing it writes is shown
-before it is checked.**
+Planned 2026-12-16 and rewritten the same day after an audit. Audited again on 2026-12-16 against the code (see
+**Audit** below), then reordered: factual validation now comes first and gates everything that shows Qwen's words.
+Goal: one Assistant that feels like chatting with someone who knows this network, built from what each part does
+best. The Analyst's TF-IDF model understands questions; code finds every fact; Qwen 2.5 1.5B only makes the words
+sound natural. The rule from the investigation work stays the same: **code finds every fact, number, rating and
+cause; Qwen only chooses the words, and nothing it writes is shown before it is checked.** The audit found that the
+check does not yet hold that rule, so fixing the check is Phase 0.
 
 With a 1.5B model, most of what makes a chat feel fluid is not the model's prose. It is speed, wording that varies,
-follow-ups that land on the right reading, and few dead ends. This plan works on those first and asks less of Qwen,
-not more.
+follow-ups that land on the right reading, and few dead ends. This plan works on those and asks less of Qwen, not more.
+
+## Audit (2026-12-16)
+
+Every claim below was checked against the code on `agent-investigations` (commit `1aae68d`) and by running the gates.
+
+**Confirmed**
+
+| Claim in the plan | Found |
+|---|---|
+| Analyst: TF-IDF + logistic regression, 27 topics | `analyst/nlu.py` `IntentModel.fit`; `analyst/intents.py` `TOPICS` has 27 |
+| `UNSURE` / `CHECK` thresholds | 0.30 / 0.55 in `analyst/__init__.py` |
+| `analyst.eval` 136/138, 10/10 off-topic | 136/138 (99%), 10/10, rerun today |
+| `agent.eval` 27/30, 14/14, 0 wrong-high | 27/30, 14/14, 0, rerun today |
+| `pytest` green | 167 passed |
+| `fixcheck --selftest` | passes |
+| `narrate_eval` safety 0 | 0 safety failures; the run reports FAIL only because Ollama is off (52/52 rejected as `model_off`) |
+| Qwen 62% topic choice, 0/10 refusals, 1 of 2 tools, obeys hostile names unless masked | `AGENT_PLAN.md` lines 27–30 |
+| No streaming; the page waits for one JSON reply | `llm._chat` sends `stream: False`; `interpreter.js` awaits `/api/agent/interpret` |
+| Up to two Qwen calls per turn | `chart_dialog.classifier`, then `chart_dialog.reply` or `chart_chat.compose` |
+| The chat falls back at once when the model is busy | `slot.acquire(blocking=False)` and `state["busy"]` in `reply`, `classifier`, `_interpret` |
+| `KEEP_ALIVE = "10m"`, temperature 0 | `llm.py` (warm-up uses `WARM_KEEP_ALIVE = "30m"`) |
+| Dead ends lose the question | `_ASK_ANALYST`; `interpreter.js` dispatches a bare `nc:analyst` event |
+| A rejected wording switches to the templates' voice | `reply` keeps `" ".join(points)` |
+
+**Corrected**
+
+| Plan said | Code shows | Effect on the plan |
+|---|---|---|
+| The validator keeps Qwen's wording to the code's facts | `accepts` let **10 of 11** deliberately wrong answers through (table below). It is live today: `reply` shows Qwen's wording whenever `accepts` passes. | New Phase 0. Nothing that raises acceptance runs before it. |
+| "wrong facts" = a number, rating or cause not in the code's facts | Every swapped answer uses only numbers and ratings that *are* in the facts, so this metric scores all 10 as correct. | Phase 1 counts wrong facts against gold claims bound to readings, not with the validator's own test. |
+| Interpreter reads "regex for 13 intents" | `understand` returns 15 acts (adds `help`, `fixcheck`); 13 is the classifier's JSON schema. | Wording only. |
+| Conversation memory has to be built (old Phase 3) | The Analyst already carries intent, window and devices between turns (`nlu.classify(context=…)`, `FOLLOW`). | Phase 4 extends that context instead of building a second one. |
+| Nothing from the network reaches Qwen unmasked | True for the Interpreter, but only because the page masks it: `chart-reader.js` `observations` sends "Rank 1" in place of device and app names. The server accepts whatever facts the page sends. | When Phase 5 builds answers on the server from history, masking moves to the server and is tested there. |
+| Phase 6: teaching the model the checker's words raises acceptance safely | Training on replies filtered by a checker that passes swaps teaches the model to pass the checker, swaps included. | Phase 7 filters training data against simulator ground truth, and runs only if measured results ask for it. |
+| Routing: "picked charts first when the question points at one or names a picked reading" | Leaves open "ping yesterday" with ping picked, a device name with a snapshot open, and follow-ups that change only the window. | Explicit precedence rules in Phase 5. |
+| The separate Analyst panel goes once the merged one passes the evals | The evals don't cover Explain buttons, Report, Briefing, page chips, autocomplete, charts in answers or *Did you mean…?* learning. | Parity checklist in Phase 5; the old panel goes only when every item passes. |
+
+**What the validator accepts today** (`chart_dialog.accepts`, points in the shapes the planners write)
+
+| Wrong answer | Accepted |
+|---|---|
+| "Your internet ping was **not** good, and no packet loss was recorded." (points: ping good; no loss) | yes |
+| Ratings swapped between ping and jitter in one sentence | yes |
+| Router ping and internet ping ratings swapped | yes |
+| Ping 24 ms and jitter 6 ms swapped | yes |
+| Peak 240 ms and typical 22 ms swapped | yes |
+| "14 Dec 21:40" rewritten as "21 Dec 14:40" | yes |
+| "3 outages in the last 7 days" rewritten as "7 outages in the last 3 days" | yes |
+| "Probably not great for gaming" rewritten as "It's great for gaming" | yes |
+| Download 80 Mb/s and upload 10 Mb/s swapped | yes |
+| "Mostly fine, but one thing stands out" rewritten as "looks fine" | yes |
+| A new grade word attached to the loss figure | no |
+
+Why: numbers, grades, topics and negations are each checked as **sets over the whole answer**. A claim is right only
+when its parts belong together (this number, for this reading, in this role, at this time, with this polarity), and
+nothing checks that.
+
+**Not measurable today:** Ollama was not running during the audit, so there is no real-model baseline, and every
+real-model "done when" below is pending.
 
 ## Where it stands
 
@@ -17,7 +77,8 @@ There are two assistants behind the **Assistant** button, and the user picks one
 | | Interpreter | Analyst |
 |---|---|---|
 | Knows | the charts picked in a snapshot | the whole history, devices, data use, forecast |
-| Understands | regex for 13 intents; Qwen picks one through a JSON schema when nothing matches | TF-IDF + logistic regression, 27 topics, times and devices parsed by `analyst.nlu` |
+| Understands | regex for 15 acts; Qwen picks one of 13 through a JSON schema when nothing matches | TF-IDF + logistic regression, 27 topics, times and devices parsed by `analyst.nlu` |
+| Follow-ups | regex and the last 4 turns (`Turn`) | intent, window and devices carried in `context` |
 | Writes | code points, reworded by Qwen when `chart_dialog.accepts` passes them | code sentences from `analyst.answers` |
 | When unsure | Qwen's guess, or the points as written | *Did you mean…?* buttons, learned on this PC |
 | Code | `agent/interpreter.py`, `chart_dialog.py`, `chart_chat.py`, `static/interpreter.js` | `analyst/`, `static/analyst.js` |
@@ -26,15 +87,16 @@ What gets in the way of a fluid chat:
 
 | Problem | Where |
 |---|---|
+| Qwen's wording can state wrong facts and still be shown | `chart_dialog.accepts` |
 | The user has to know whether a question is about "these charts" or "my history" | the Assistant menu (`analyst.js`) |
 | The Interpreter's dead ends say "ask the Analyst", and the question is lost on the way | `_ASK_ANALYST`; `interpreter.js` dispatches a bare `nc:analyst` |
 | Nothing shows until the whole answer is written and checked | `_chat` uses `stream: false`; the page awaits one JSON reply |
-| Up to two Qwen calls per turn, one after the other: classify, then reword | `chart_dialog.classifier`, `chart_dialog.reply` |
+| Up to two Qwen calls per turn, one after the other: classify, then reword | `chart_dialog.classifier`, `chart_dialog.reply` / `chart_chat.compose` |
 | The chat falls back at once when Qwen is busy with a background explanation | `slot.acquire(blocking=False)`, `state["busy"]` |
 | The model unloads after 10 minutes idle, so the next question waits for a load | `KEEP_ALIVE = "10m"` |
 | Same wording every time (temperature 0, fixed templates) | `llm._chat` options, `chart_dialog` planners |
 | A rejected wording switches the reply to the templates' different voice | `reply` falls back to `" ".join(points)` |
-| Short memory: follow-ups depend on regex and 4 trimmed turns | `Turn`, `understand` |
+| Short memory in the Interpreter: follow-ups depend on regex and 4 trimmed turns | `Turn`, `understand` |
 
 **What we already know about the model** (from `AGENT_PLAN.md`): Qwen 2.5 1.5B picked the right topic 62% of the
 time, against 99% for the Analyst's TF-IDF model, and refused 0 of 10 off-topic questions. It called 1 of the 2 tools
@@ -49,9 +111,9 @@ One panel, one pipeline. Every question goes through the same five steps.
 |---|---|---|
 | 1. Clean up | code | Fix misspelt network words (`chart_dialog.correct`). Resolve "it", "that one", "and yesterday?" from the conversation state. |
 | 2. Understand | code + TF-IDF | Read the question three ways (below). When unsure, ask with buttons. |
-| 3. Pick a source | code | The picked charts, the history, investigations, the glossary or fix checks. |
-| 4. Facts | code | Each source returns the same shape: points, key figures, evidence links, follow-ups. |
-| 5. Words | Qwen, checked | Qwen rewords the points; `accepts` checks the whole answer; the checked text is shown. Otherwise code's own text is shown. |
+| 3. Pick a source | code | By the precedence rules in Phase 5: the picked charts, the history, investigations, the glossary or fix checks. |
+| 4. Facts | code | Each source returns the same shape: claims (reading, role, value, time, rating), the points that say them, evidence links, follow-ups. |
+| 5. Words | code, then Qwen, checked | Code's fact sentences are always the answer's backbone. Qwen adds an opener and links (frame-only), or rewords, and `accepts` checks every claim against step 4's claims. Otherwise code's own text is shown. |
 
 **Reading a question three ways.** What the user is doing and what they are asking about are separate things.
 "Tell me more about upload" is the act *more* plus the topic *upload*. Putting both into one list of intents would
@@ -63,58 +125,95 @@ make both worse.
 | Topic | the Analyst's 27 topics, plus activities (gaming, calls, streaming, work) and fix checks | TF-IDF (`analyst.nlu`) |
 | Details | times, devices, readings in the snapshot, worst/best/average, thresholds | `analyst.nlu` parsing, plus the snapshot's readings |
 
-**What Qwen does:** words the code's points, with a few fixed examples in the prompt, and varies them between turns.
-Possibly only the opener and the links between points (Phase 5 decides).
+**What Qwen does:** writes the opener and the links between code's sentences, with a few fixed examples in the prompt,
+varied between turns. Full rewording only where Phase 6 shows the claim check holds for it.
 
 **What Qwen does not do:** route questions, remember the conversation, split two-part questions, find or judge any
 fact, or see a device or network name unmasked.
 
 ## Decisions (defaults; change before the phase named if you disagree)
 
-- **One Assistant (Phase 4).** The Analyst's Python package stays as the engine for history answers, Briefing,
-  Explain and Report. Its separate chat panel goes once the merged one passes the evals.
-- **Routing by code and TF-IDF.** When unsure, ask with buttons, as the Analyst does now. Qwen's classifier
-  (`chart_dialog.classifier`) stays only as an experiment that must beat the buttons on the eval.
+- **Facts are checked as bound claims (Phase 0).** A number, time, rating or negation is right only next to the
+  reading and role it belongs to. Until that check passes its suite, Qwen's full rewording is shown only for
+  one-reading answers; longer answers use code's sentences with Qwen's opener and links.
+- **One Assistant (Phase 5).** The Analyst's Python package stays as the engine for history answers, Briefing,
+  Explain and Report. Its separate chat panel goes once the merged one passes the evals and the parity checklist.
+- **Routing by code and TF-IDF,** with fixed precedence (Phase 5). When unsure, ask with buttons, as the Analyst does
+  now. Qwen's classifier (`chart_dialog.classifier`) stays only as an experiment that must beat the buttons on the eval.
 - **Show checked text, not a raw stream.** The answer is written, checked as a whole, then shown at reading speed.
-  `accepts` judges whole answers (a rating next to its reading, the lead readings all named, no repeat), so checking
-  sentence by sentence while streaming can't keep it, and a failure halfway would switch voices mid-answer.
-- **Qwen 2.5 1.5B stays the default.** A 3B model for chat only is optional (Phase 7).
-- **Fine-tuning (Phase 6) needs your call** on two things: a stronger model writes the training replies, from
-  simulator data only, never your network's; and where training runs (this PC's 4 GB GPU, or Colab).
-- Everything works with Ollama off. Then it uses code's own text, which Phase 2 makes read like a reply.
+  A failure halfway through a stream would switch voices mid-answer.
+- **Qwen 2.5 1.5B stays the default.** Fine-tuning (Phase 7) and a bigger model (Phase 8) happen only if Phase 6's
+  measured numbers miss their targets, and Phase 7 also needs your call (below).
+- Everything works with Ollama off. Then it uses code's own text, which Phase 3 makes read like a reply.
 
-## Phase 0: measure first
+## Phase 0: facts checked as claims, not word sets
 
-Nothing changes until we can tell whether a change helped.
+Nothing that shows more of Qwen's text (Phases 3–8) starts before this passes.
+
+- [ ] Planners return claims next to their points: `Claim(reading, role, value, unit, time, rating, negated)`, where
+      role is one of median, peak, current, latest, total, count, period, verdict. The point sentences stay as they
+      are; the claims are what the check compares against.
+- [ ] A claim reader for answers: split into clauses (sentence ends, "and", "but", "while", ";", ":"); in each
+      clause find the reading named (internet ping vs router ping told apart), numbers with their units, times as
+      whole tokens ("14 Dec 21:40", never three loose numbers), role words ("spiked to", "typical", "at its worst"),
+      ratings and negation.
+- [ ] `accepts` rejects an answer when any clause's claim does not match a planned claim on reading, role, value,
+      time, rating and polarity; when an activity verdict changes class (yes / mostly / no); when a hedge from the
+      points ("mostly", "probably", "a few things") is dropped; plus every check it has now.
+- [ ] An adversarial suite in `tests/test_chart_dialog.py`: the 11 cases in the audit table, each kind repeated for
+      every planner (`_overview`, `_use`, `_more`, `_other`, `_simplify`, `period_plan`) and for `chart_chat.compose`.
+      Every wrong answer rejected; the correct paraphrases already in the tests still accepted.
+- [ ] Frame-only mode: code writes every sentence that states a fact; Qwen returns only an opener and links, which
+      must contain no number, time, rating, reading, cause, action or negation. Default for answers with more than
+      one claim until full rewording passes the suite for that planner.
+- [ ] Rejection reasons named (`number_moved`, `rating_moved`, `polarity`, `verdict`, `hedge_dropped`, …) so Phase 1
+      can count them.
+- **Done when:** the adversarial suite rejects 100% of wrong answers, at least 90% of the correct paraphrases in the
+  tests are still accepted, and `pytest` is green.
+
+## Phase 1: measure
+
+Nothing else changes until we can tell whether a change helped.
 
 - [ ] `netcheck/agent/chat_eval.py`: about 50 scripted multi-turn conversations, run against the simulator's history
       (`sim.build`) and a fixed chart snapshot. They cover follow-ups ("and yesterday?", "the other one", "no, I meant
       upload"), small talk, off-topic questions, history and device questions (today's dead ends), "is it OK for
       gaming", why/when, two-part questions, and hostile text in device names.
+- [ ] Each turn carries gold labels: the expected source, the readings, the time window, and the claims an answer may
+      make. Wrong facts are counted by matching the shown answer's claims to the gold claims, never by `accepts`.
+- [ ] Representative: a second set of 30 conversations written apart from the code changes and never used while
+      tuning (the rule `analyst/intents.py` already follows), phrased the way people type: typos, no punctuation,
+      fragments. Report both sets; decisions use the held-out one.
+- [ ] Reproducible: the mocked-model run uses fixed replies, good and bad (including every Phase 0 adversarial case),
+      runs inside `pytest`, and needs no Ollama. The real-model run fixes the model tag, the prompts' version, the
+      `seed` and the temperature, runs every conversation 3 times, and reports the spread. The numbers go in this file
+      with the date and commit.
 - [ ] Count, per run:
 
       | Metric | Meaning |
       |---|---|
-      | wrong facts | a number, rating, cause or advice not in the code's facts. **Must stay 0.** |
+      | wrong facts | a shown claim that does not match a gold claim on reading, role, value, time, rating or polarity. **Must stay 0.** |
+      | validator misses | wrong wording `accepts` let through (mocked run). **Must stay 0.** |
       | dead ends | "I can't tell you that" when NetCheck has it somewhere |
-      | follow-up resolved | the follow-up was answered about the right reading and time |
+      | follow-up resolved | the follow-up was answered about the right reading, time and device |
+      | wrong source | the router picked a source other than the gold one |
       | repeats | an answer that repeats the previous one word for word |
       | first words | time until the answer starts showing (with Ollama, model loaded) |
       | model acceptance | share of answers where Qwen's wording was shown |
       | rejection reasons | which check rejected it, counted |
 
-- [ ] The eval also runs inside `pytest` with a mocked model (fixed replies, including bad ones), so it works
-      without Ollama. The real-model run is a separate command whose numbers are written here.
+- [ ] The 20-answer review becomes a blind A/B with a written rubric (correct, natural, answers the question, says
+      where it came from), with the answers shuffled and their source hidden.
 - [ ] Log rejection reasons from the live app too, next to the narrator's in `ai_overview`.
 - [ ] Record the baseline in this file. Needs Ollama running with `qwen2.5:1.5b-instruct`.
 
-## Phase 1: speed
+## Phase 2: speed
 
 - [ ] Load the model when the Assistant opens (`warm_up`) and keep it loaded while the panel is open; go back to
       `KEEP_ALIVE` when it closes.
 - [ ] The chat goes first: background explanations hold the model lock between items, not for a whole batch. The
       chat waits up to ~3 s for the model instead of falling back at once on `busy`.
-- [ ] At most one Qwen call per turn: the classify call goes once Phase 4 routes with TF-IDF (until then it runs
+- [ ] At most one Qwen call per turn: the classify call goes once Phase 5 routes with TF-IDF (until then it runs
       only when patterns find nothing, as now).
 - [ ] Keep the prompt's start fixed (system prompt, then the examples) and put what changes (points, question,
       earlier turns) at the end, so Ollama can reuse its cache. Keep `num_predict` near what an answer needs.
@@ -123,90 +222,124 @@ Nothing changes until we can tell whether a change helped.
 - **Done when:** with the model loaded, the answer starts showing in under 2 s for half the questions and under
   3.5 s for nine in ten (to be confirmed against the baseline), and wrong facts stay 0.
 
-## Phase 2: code's text that reads like a reply
+## Phase 3: code's text that reads like a reply
 
 People with Ollama off only ever see this text, and everyone sees it when Qwen's wording is rejected, so it sets the
 floor for every answer.
 
 - [ ] 3–4 wordings per answer shape (status, problems, use, why…), picked by a hash of the turn so two turns in a
-      row never match and tests stay repeatable.
+      row never match and tests stay repeatable. Every variant emits the same claims, checked by Phase 0's reader.
 - [ ] Openers that echo the question ("For gaming, …", "Since yesterday, …") and links between points ("and", "but",
       "while") instead of one sentence per point.
-- [ ] The same tone as the examples Qwen is given (Phase 5), so a rejected wording doesn't change the voice.
+- [ ] The same tone as the examples Qwen is given (Phase 6), so a rejected wording doesn't change the voice.
 - [ ] Small talk and thanks with a few variants and a button to carry on.
 - [ ] Follow-up buttons after each answer, from the code's plan (what's worth asking next about these facts).
-- **Done when:** repeats = 0 on the eval and the text reads naturally in a review of 20 answers.
+- **Done when:** repeats = 0 on the eval, the claim reader finds every planned claim in every variant, and the text
+  reads naturally in the blind review.
 
-## Phase 3: the conversation's memory, kept by code
+## Phase 4: the conversation's memory, kept by code
+
+Start from what the Analyst already keeps (`context`: intent, window, devices) and extend it, rather than build a
+second memory.
 
 - [ ] Conversation state on the server (`chat_state.py`), keyed by a conversation id the page holds; deleted when
       the panel closes or after 30 minutes idle. It holds:
       - the readings in focus, most recent first (what "it", "that one", "the other one" mean)
       - the time window in play ("and yesterday?" keeps the topic and changes the window)
-      - the devices in play ("what about the TV?" keeps the topic and changes the device)
-      - what has already been said, so "tell me more" gives something new
+      - the devices in play, by MAC, never by name ("what about the TV?" keeps the topic and changes the device)
+      - the source in play (snapshot or history), so a follow-up stays where the last answer came from
+      - what has already been said, as claims, so "tell me more" gives something new
       - an open clarifying question and its options
 - [ ] Clarifying questions: when a question fits two readings equally ("ping" with both router and internet ping
       picked), ask which, with both as buttons. At most one in a row; after that, answer the likelier one and say so.
 - [ ] Corrections: "no, I meant upload" / "not that one" swap the topic or reading and answer again.
-- **Done when:** follow-up resolved ≥ 90% on the eval, with no new wrong facts.
+- **Done when:** follow-up resolved ≥ 90% on the held-out eval, with no new wrong facts.
 
-## Phase 4: one Assistant
+## Phase 5: one Assistant
 
 The biggest change and the biggest gain: dead ends become answers.
 
 - [ ] One router in Python (`agent/assistant.py`), used by the panel: the three readings of the question, then the
-      source. The picked charts come first when the question points at one ("this spike") or names a picked
-      reading. Otherwise the history (the Analyst's answers), investigations, the glossary or fix checks.
+      source, by the precedence below.
+- [ ] **Routing precedence**, first rule that applies wins:
+
+      | # | When | Source |
+      |---|---|---|
+      | 1 | An open clarifying question is answered (button or matching words) | what was picked |
+      | 2 | A device is named, or "which device / who" is asked | history (the snapshot holds no device names) |
+      | 3 | A time window is named and the snapshot's readings cover it | the snapshot, if a picked reading fits the topic |
+      | 4 | A time window is named that the snapshot doesn't cover | history, about the same topic (today's `_ASK_ANALYST` dead end) |
+      | 5 | Pointing words ("this spike", "that one"), or a picked reading is named, with no window | the snapshot |
+      | 6 | A follow-up with no new topic, window or device | the previous turn's source, window and devices |
+      | 7 | A topic no picked reading covers | history, then the glossary, then fix checks |
+      | 8 | Both could answer | the snapshot, with a "From your history" button |
+
+      A window, device or topic named in this turn always replaces the one carried from earlier turns. The snapshot's
+      coverage (when it was captured and each chart's span) travels with it, so rules 3 and 4 can be decided. Every
+      rule has eval turns.
 - [ ] Add the activity and fix-check topics to the Analyst's TF-IDF model, with example phrasings. `analyst.eval` must
       stay at 136/138 or better and 10/10 off-topic refusals.
 - [ ] When TF-IDF is unsure: below `CHECK`, answer and offer the alternatives as buttons; below `UNSURE`, ask *Did you
       mean…?* and learn the pick (`data/analyst_learned.json`), as the Analyst does now.
-- [ ] One answer shape for every source: points, key figures, evidence links, follow-ups, and a source line ("from
-      the charts you picked", or "from your history, as of 14:05"), so snapshot and live numbers never look like
-      they disagree.
+- [ ] One answer shape for every source: claims, points, key figures, evidence links, follow-ups, and a source line
+      ("from the charts you picked", or "from your history, as of 14:05"), so snapshot and live numbers never look
+      like they disagree.
 - [ ] History answers are shown as the Analyst writes them at first, not reworded. They hold device names, times and
-      many figures; rewording them waits for name masking and Phase 5's numbers.
+      many figures; rewording them waits for server-side masking and Phase 6's numbers.
+- [ ] Masking on the server: device names, network names and anything from DHCP become "Device A", "Device B" before
+      any text reaches Qwen, whatever the page sent, and come back only after the wording passes the checks. Tested
+      with hostile names on the server path, not only in `chart-reader.js`.
 - [ ] Two-part questions ("is my ping OK and who's using the data?"): code splits on "and"/"also" when both halves
       find a source and answers both in order. At most two parts.
 - [ ] Off-topic questions get a short friendly reply about what NetCheck can help with, plus buttons.
 - [ ] The panel: one Assistant panel with the Analyst's autocomplete and suggestions. The Assistant button and `/`
-      open it; Briefing, Explain and Report open it with their result. The separate Analyst chat panel goes once the
-      evals pass.
-- **Done when:** dead ends fall by at least half on the eval, `analyst.eval` holds, and wrong facts stay 0.
+      open it; Briefing, Explain and Report open it with their result.
+- [ ] **Parity checklist** before the separate Analyst chat panel goes, each with a test or a recorded manual check:
+      Explain buttons on every chart and card (`injectExplain`); Report (`#anReport`); Briefing (`brief`); page
+      suggestion chips (`/api/analyst/suggest`); autocomplete and question history; charts inside answers (`chart`);
+      *Did you mean…?* buttons and learning (`/api/analyst/learn`); the `nc:analyst` entry points in `nav.js`,
+      `overview.js` and `interpreter.js`; the Interpreter's investigation trace, per-chart answers and period
+      answers; the fix-check pointer to Optimize.
+- **Done when:** dead ends fall by at least half on the held-out eval, wrong source ≤ 5%, `analyst.eval` holds, every
+  parity item passes, and wrong facts stay 0.
 
-## Phase 5: a narrower, better-prompted job for Qwen
+## Phase 6: a narrower, better-prompted job for Qwen
 
 - [ ] Two or three fixed examples (points and question in, reply out) in the system prompt, in the same tone as
-      Phase 2's text.
-- [ ] Temperature around 0.6, seeded by a hash of the turn, so wording varies but tests stay repeatable.
-- [ ] One retry with a new seed when `accepts` rejects the wording, only if Phase 1's time budget allows.
-- [ ] Try a frame-only mode: code writes every sentence that states a fact; Qwen writes only the opener and the links
-      between them, checked to contain no number, time, rating, topic, cause or action. Compare it with full
-      rewording on acceptance, wrong facts and a review of 20 answers; keep the better one.
+      Phase 3's text.
+- [ ] Temperature around 0.6 with Ollama's `seed` set from a hash of the turn, so wording varies but runs repeat.
+- [ ] One retry with a new seed when `accepts` rejects the wording, only if Phase 2's time budget allows.
+- [ ] Compare frame-only with full rewording, per planner, on acceptance, wrong facts and the blind review. Full
+      rewording replaces frame-only for a planner only where the Phase 0 suite passes for it and it wins the review.
 - [ ] Small, safe loosening only: openers and links that state nothing ("Sure", "So far", "On the other hand") from a
-      short fixed list, and exact synonyms (*fine* for *good*). Nothing that moves a rating up or down a level.
-- [ ] Before history answers are reworded: device names, network names and anything from DHCP become "Device A",
-      "Device B" before Qwen sees them, and are put back only after the wording passes the checks.
-- **Done when:** model acceptance ≥ 80% on the eval and wrong facts stay 0.
+      short fixed list. Synonyms only where the grade is identical ("good" ↔ "in good shape"), never one that could
+      read as a level up or down ("fine", "OK").
+- **Done when:** model acceptance ≥ 80% on the held-out eval, validator misses 0, and wrong facts stay 0.
 
-## Phase 6: fine-tune Qwen on checked replies
+## Phase 7 (conditional): fine-tune Qwen on checked replies
 
-Teaching the model the checker's words raises acceptance without loosening any check.
+Runs only if Phase 6 misses its acceptance target on the held-out eval, and only after your call on the two
+decisions below.
 
 - [ ] Generate 3–5k examples from the simulator: varied histories, snapshots and conversations, written by a
       generator separate from `chat_eval` so the eval stays unseen.
-- [ ] A stronger model writes the replies. Keep only those `accepts` (or the frame check) passes.
+- [ ] A stronger model writes the replies. Keep only those whose claims match the simulator's ground truth exactly
+      (the Phase 0 claim reader against the planner's claims) and that `accepts` passes; record how many each filter
+      dropped.
 - [ ] LoRA on `qwen2.5:1.5b-instruct`; export to GGUF and load it in Ollama as its own tag (e.g. `netcheck-chat`);
       add it to `MODEL_OPTIONS`.
-- [ ] Keep it only if acceptance rises, the 20-answer review is better, wrong facts stay 0, and speed is unchanged.
-- **Done when:** the fine-tuned tag beats the base model on the chat eval and passes every gate below.
+- [ ] Keep it only if acceptance rises, the blind review is better, validator misses and wrong facts stay 0, and speed
+      is unchanged.
+- **Your call:** which stronger model writes the training replies (simulator data only, never your network's), and
+  where training runs (this PC's 4 GB GPU, or Colab).
 
-## Phase 7 (optional): a bigger model for chat only
+## Phase 8 (conditional): a bigger model for chat only
+
+Runs only if Phases 6 and 7 leave acceptance clearly short.
 
 - [ ] Allow a second tag in `MODEL_OPTIONS` used only for chat wording (e.g. `qwen2.5:3b-instruct`). Background
       explanations stay on 1.5B. Only one model in memory at a time; switching unloads the other.
-- [ ] Keep it only if it fits the 4 GB GPU with the panel open, Phase 1's time limits still hold, acceptance is
+- [ ] Keep it only if it fits the 4 GB GPU with the panel open, Phase 2's time limits still hold, acceptance is
       clearly higher, and wrong facts stay 0.
 - [ ] Settings: "Chat model", with the measured numbers next to each option.
 
@@ -216,41 +349,48 @@ Teaching the model the checker's words raises acceptance without loosening any c
   phrasings people wrote, improves; never evaluate on phrasings the model wrote.
 - A small classifier for the act, if regex misses too many on the eval.
 
-## Dropped from the first version, and why
+## Dropped, and why
 
 | Dropped | Why |
 |---|---|
-| Streaming the model's text and checking it sentence by sentence | `accepts` judges whole answers; a failure halfway would switch voices mid-answer |
+| Streaming the model's text and checking it sentence by sentence | a failure halfway would switch voices mid-answer |
 | Qwen choosing the topic when the patterns and TF-IDF are unsure | a second call per turn, and 62% against TF-IDF's 99%; buttons are instant and learn |
-| Loosening the checks as the main way to raise acceptance | it trades safety for fluency; examples and fine-tuning raise acceptance without that |
+| Loosening the checks as the main way to raise acceptance | it trades safety for fluency; examples, frame-only and (if needed) fine-tuning raise acceptance without that |
 | One list mixing acts and topics | "tell me more about upload" is both at once |
+| Counting wrong facts with the validator's own test | it can't see swaps, so it reports 0 when the validator is wrong |
+| Raising acceptance before the claim check | with a check that passes swaps, more acceptance means more wrong answers shown |
 
 ## Testing and safety (all phases)
 
-- [ ] Unit tests for each new piece: the reveal and Stop, conversation state (references, windows, devices, expiry),
-      clarifying questions, the three readings and the router, name masking and unmasking, the frame check.
+- [ ] Unit tests for each new piece: the claim reader, the reveal and Stop, conversation state (references, windows,
+      devices, expiry), clarifying questions, the three readings, each routing rule, name masking and unmasking, the
+      frame check.
 - [ ] Existing gates stay green: `pytest`, `analyst.eval` (136/138, 10/10 off-topic), `agent.eval` (27/30, 14/14,
-      0 wrong-high), `narrate_eval` safety 0, `fixcheck --selftest`.
-- [ ] Nothing from the network reaches the model unmasked; the conversation state holds no raw device text.
-- [ ] No real network data leaves the PC, including for Phase 6: training data comes from the simulator only.
+      0 wrong-high), `narrate_eval` safety 0, `fixcheck --selftest`. New gates: the Phase 0 adversarial suite (every
+      wrong answer rejected) and `chat_eval` wrong facts 0.
+- [ ] Nothing from the network reaches the model unmasked, enforced on the server; the conversation state holds no raw
+      device text.
+- [ ] No real network data leaves the PC, including for Phase 7: training data comes from the simulator only.
 
 ## Order and size
 
 | Phase | Size | Depends on |
 |---|---|---|
-| 0 Measure | small | Ollama running for the real-model numbers |
-| 1 Speed | small | 0 |
-| 2 Code's text | small | none, can run any time |
-| 3 Memory | medium | 0 |
-| 4 One Assistant | large | 3 |
-| 5 Qwen's job | small | 0, 2 (the tone to match) |
-| 6 Fine-tune | medium | 5 (prompt format, check), your call on the decisions |
-| 7 Bigger model | small | 0, 5 |
+| 0 Claim check | medium | none; first |
+| 1 Measure | small | 0 (its claim reader); Ollama running for the real-model numbers |
+| 2 Speed | small | 1 |
+| 3 Code's text | small | 0 |
+| 4 Memory | medium | 1 |
+| 5 One Assistant | large | 4 |
+| 6 Qwen's job | small | 1, 3 (the tone to match) |
+| 7 Fine-tune | medium | 6 missing its target, your call on the decisions |
+| 8 Bigger model | small | 6 and 7 missing their target |
 
-Phases 1, 2 and 3 can be built in parallel. Phase 4 changes the most code and removes the most dead ends; Phase 6
-raises how often Qwen's wording is shown the most.
+Phase 0 goes first and alone. After Phase 1, Phases 2, 3 and 4 can be built in parallel. Phase 5 changes the most code
+and removes the most dead ends.
 
 ## Waiting on
 
-- **Ollama running** with `qwen2.5:1.5b-instruct`, for the Phase 0 baseline and every "done when" above.
-- **Your call on Phase 6:** a stronger model writing training replies from simulator data, and where training runs.
+- **Ollama running** with `qwen2.5:1.5b-instruct`, for the Phase 1 baseline and every real-model "done when" above.
+- **Your call on Phase 7,** if Phase 6 misses its target: which stronger model writes training replies from simulator
+  data, and where training runs.
