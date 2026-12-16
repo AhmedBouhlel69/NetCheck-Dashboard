@@ -20,7 +20,7 @@ win.setAttribute("aria-label","NetCheck Assistant");
 win.innerHTML = `
   <div class="ip-head">
     <i>${icon("spark")}</i><div class="ip-title"><strong tabindex="-1">Assistant</strong></div>
-    <div class="ip-tools">${tool("report","Report for the past 7 days")}${tool("dock","Dock panel")}${tool("float","Float panel")}${tool("expand","Full screen")}${tool("min","Minimize: keep this conversation going","down")}${tool("close","Close and end this conversation")}</div>
+    <div class="ip-tools">${tool("report","Report for the past 7 days")}${tool("mode","Float panel","float")}${tool("expand","Full screen")}${tool("min","Minimize: keep this conversation going","down")}${tool("close","Close and end this conversation")}</div>
   </div>
   <button type="button" class="ip-resume" data-ip="resume">${icon("chart")} Back to the Assistant</button>
   <div class="ip-body"></div>
@@ -52,11 +52,13 @@ function layout() {
   document.body.classList.toggle("ip-expanded", full && !win.hidden);
   const bg = document.querySelector(".shell");
   if (bg) bg.inert = full && !win.hidden;
-  for (const k of ["dock","float"]) {
-    const b = find('[data-ip="' + k + '"]');
-    b.hidden = narrow();
-    b.setAttribute("aria-pressed",String(k === active));
-  }
+  // One button for the two layouts: it always shows the one a click switches to.
+  const switcher = find('[data-ip="mode"]');
+  const toFloat = mode === "dock";
+  switcher.hidden = narrow() || phone();
+  switcher.innerHTML = icon(toFloat ? "float" : "dock");
+  switcher.title = toFloat ? "Float panel" : "Dock panel";
+  switcher.setAttribute("aria-label", switcher.title);
   const expand = find('[data-ip="expand"]');
   expand.innerHTML = icon(full ? "restore" : "expand");
   expand.title = full ? "Restore panel" : "Full screen";
@@ -912,7 +914,7 @@ win.addEventListener("click",e => {
     case "resume": win.classList.remove("ip-peek"); find("strong").focus({preventScroll:true}); break;
     case "min": minimize(); break;
     case "close": close(); break;
-    case "dock": case "float": mode = b.dataset.ip; full = false; layout(); save(); break;
+    case "mode": mode = mode === "dock" ? "float" : "dock"; full = false; layout(); save(); break;
     case "expand": full = !full; layout(); break;
     case "back": unpark(); break;
     case "report": if (!snapshot) unpark(); if (!request) ask("Write me a report for the past 7 days"); break;

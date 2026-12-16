@@ -102,3 +102,9 @@ def test_the_header_has_no_subtitle_and_its_buttons_never_shrink_out_of_reach():
     assert "Qwen 2.5 1.5B · Local" not in PANEL and "<small>Your charts" not in PANEL
     assert re.search(r"\.ip-tools \{[^}]*flex:none", css), "the buttons keep their size"
     assert re.search(r"\.ip-title \{[^}]*min-width:0", css), "the title gives way first"
+
+
+def test_dock_and_float_are_one_button_that_shows_the_other_layout():
+    assert 'tool("mode"' in PANEL and 'tool("dock"' not in PANEL and 'tool("float"' not in PANEL
+    assert 'case "mode": mode = mode === "dock" ? "float" : "dock"' in PANEL
+    assert 'icon(toFloat ? "float" : "dock")' in PANEL
