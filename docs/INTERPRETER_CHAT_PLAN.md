@@ -579,16 +579,41 @@ resolved 81.8% to 100%. The Analyst alone: follow-ups about 18%, wrong source ab
 
 ## Phase 6: a narrower, better-prompted job for Qwen
 
-- [ ] Two or three fixed examples (points and question in, reply out) in the system prompt, in the same tone as
+- [x] Two or three fixed examples (points and question in, reply out) in the system prompt, in the same tone as
       Phase 3's text.
-- [ ] Temperature around 0.6 with Ollama's `seed` set from a hash of the turn, so wording varies but runs repeat.
-- [ ] One retry with a new seed when `accepts` rejects the wording, only if Phase 2's time budget allows.
+- [x] Temperature around 0.6 with Ollama's `seed` set from a hash of the turn, so wording varies but runs repeat.
+- [x] One retry with a new seed when `accepts` rejects the wording, only if Phase 2's time budget allows.
 - [ ] Compare frame-only with full rewording, per planner, on acceptance, wrong facts and the blind review. Full
       rewording replaces frame-only for a planner only where the Phase 0 suite passes for it and it wins the review.
-- [ ] Small, safe loosening only: openers and links that state nothing ("Sure", "So far", "On the other hand") from a
+- [x] Small, safe loosening only: openers and links that state nothing ("Sure", "So far", "On the other hand") from a
       short fixed list. Synonyms only where the grade is identical ("good" ↔ "in good shape"), never one that could
       read as a level up or down ("fine", "OK").
 - **Done when:** model acceptance ≥ 80% on the held-out eval, validator misses 0, and wrong facts stay 0.
+
+**Built 2026-12-17 (Phase 6 commit). Three items are in; the frame-versus-full comparison and the acceptance number wait for
+Ollama.**
+
+- Frame mode already carried its opener and link examples (Phase 0). Full rewording now has two fixed examples in its system
+  prompt (`_FULL_SYSTEM`), placed after the unchanging instructions so Ollama's prompt cache still holds them.
+- Wording calls use temperature 0.6 and Ollama's `seed` from a CRC of the question and points (`_seed`): the same turn repeats
+  exactly, another turn words it differently. The eval header prints both.
+- One retry, with a different seed, when the first wording is rejected and the first call took under 2.5 s
+  (`RETRY_IF_FIRST_UNDER_S`). A turn is then two calls, so the eval's `turns_with_2_calls` counts only calls beyond that one
+  planned retry, and `retries` is a new metric. Stop and a slow first call end the turn with code's text, as before.
+- Loosening: a leading filler from a fixed list ("Sure,", "So far,", "On the other hand,", "Also,", "And"...) and same-grade
+  synonyms ("in good shape" for "good", also "fair" and "poor") are folded out of the text the checks read; what is shown stays
+  as Qwen wrote it. "Fine", "OK" and "great" are not on the list. Applies to full rewording (the frame checks already allow
+  fillers). Tests show a changed grade ("in poor shape" for a fair plan) is still rejected.
+- Not done: **`FULL_REWORDING` stays empty.** Choosing full rewording per planner needs the Phase 0 suite and the blind review
+  against the real model. **pending: Ollama off.** The per-chart route's single wording call (`chart_chat`) is unchanged.
+- Tests: `tests/test_phase6.py` (7): examples in the prompt, repeatable seeds, one call on a good reply, one retry on a bad
+  one, two bad replies stop at two calls with code's text, no retry after a slow call, fillers and synonyms looked past but a
+  changed grade not, full rewording still off.
+
+**Measured (mocked model, 2026-12-17):** faithful mock, held-out: acceptance 1.0, validator misses 0, wrong facts 0, no extra
+calls; adversary mock: acceptance 0, validator misses 0. **Model acceptance ≥ 80% on the held-out eval with the real model:
+pending: Ollama off.** Gates: pytest 318 passed, 3 skipped (small hours); `analyst.eval` 136/138, 10/10, 13/13; `agent.eval`
+27/30, 14/14, 0 wrong high-confidence; `narrate_eval` safety failures 0; `fixcheck --selftest` passes.
 
 ## Phase 7 (conditional): fine-tune Qwen on checked replies
 

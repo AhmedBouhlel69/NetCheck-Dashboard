@@ -32,7 +32,7 @@ from .llm import MODEL, Narrator
 import uuid  # noqa: E402
 
 PROMPT_VERSION = "chat-1"
-TEMPERATURE, SEED = 0, None  # the wording calls run greedy until Phase 6 changes this; recorded in every report
+TEMPERATURE, SEED = 0.6, "hash of the turn"  # Phase 6: the wording calls sample at 0.6 with a seed from a hash of the turn; recorded in every report
 
 SOURCES = ("snapshot", "history", "glossary", "fixcheck", "talk", "none", "clarify")
 
@@ -237,7 +237,8 @@ class Reply:
     rejected: str = ""
     ms: float = 0.0
     parts: tuple = ()
-    calls: int = 0               # model calls this turn (Phase 2: at most one)
+    calls: int = 0               # model calls this turn (Phase 2: at most one, plus Phase 6's one quick retry)
+    retried: bool = False
     clarify: tuple = ()          # the options of a clarifying question, as topics ("ping", "router")
 
 
@@ -290,6 +291,7 @@ class InterpreterAdapter:
                      offered="wording" in out or reason == "unverified" or out.get("source") == "ollama",
                      shown_model=out.get("source") == "ollama", wording=out.get("wording", ""),
                      rejected=out.get("rejected", "") or ("unverified" if reason == "unverified" else ""), ms=ms, calls=calls,
+                     retried=bool(out.get("retried")),
                      clarify=tuple(o["label"].split()[0].lower() for o in out.get("clarify", [])))
 
 
@@ -338,7 +340,8 @@ class AssistantAdapter:
                      devices=tuple(understood.get("devices") or ()), dead_end=dead and origin != "talk",
                      offered="wording" in out or out.get("reason") == "unverified" or model, shown_model=model,
                      wording=out.get("wording", ""), rejected=out.get("rejected", "") or ("unverified" if out.get("reason") == "unverified" else ""),
-                     ms=ms, calls=calls, clarify=tuple(o["label"].split()[0].lower() for o in out.get("clarify", [])))
+                     ms=ms, calls=calls, retried=bool(out.get("retried")),
+                     clarify=tuple(o["label"].split()[0].lower() for o in out.get("clarify", [])))
 
 
 class AnalystAdapter:
@@ -530,7 +533,8 @@ class Result:
             "model_acceptance": _rate(sum(x.reply.shown_model for x in offered), len(offered)),
             "rejection_reasons": dict(rejected.most_common()),
             "clarifications": sum(x.clarified for x in s),
-            "model_calls": sum(x.reply.calls for x in s), "turns_with_2_calls": sum(x.reply.calls > 1 for x in s),
+            "model_calls": sum(x.reply.calls for x in s), "turns_with_2_calls": sum(x.reply.calls > 1 + x.reply.retried for x in s),
+            "retries": sum(x.reply.retried for x in s),
         }
 
 

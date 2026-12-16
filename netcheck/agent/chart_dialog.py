@@ -9,6 +9,8 @@ written, so an answer never depends on the model.
 """
 import json
 import re
+import time
+import zlib
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -1209,6 +1211,43 @@ def with_suggestions(req, result):
     return {**result, "suggest": follow} if follow else result
 
 
+# ---------------------------------------------------------------- the model's job (Phase 6)
+
+# Fixed examples go in the system prompt, in the same tone as `voice.py`. They share the system prompt's cacheable prefix.
+_FULL_EXAMPLES = """
+Example (points, question, then the reply):
+points: ["Your internet ping was good at a median of 48 ms."] question: "is my ping ok?"
+reply: Yes, your internet ping was good at a median of 48 ms.
+points: ["Your packet loss was fair."] question: "any loss?"
+reply: Your packet loss was fair."""
+_FULL_SYSTEM = _SYSTEM + _FULL_EXAMPLES
+
+# Openers and links that state nothing, from a short fixed list, may start a reworded answer without counting against it.
+FILLERS = ("sure", "of course", "so far", "on the other hand", "also", "and", "happy to help", "let me take a look")
+# Same grade, different words. Never one that could read as a level up or down ("fine", "OK", "great").
+SYNONYMS = (("in good shape", "good"), ("in fair shape", "fair"), ("in poor shape", "poor"))
+SAMPLING_TEMPERATURE = 0.6
+RETRY_IF_FIRST_UNDER_S = 2.5   # a second try only when the first was quick: Phase 2's budget is one call a turn
+
+
+def _seed(question, points, attempt=0):
+    """Ollama's seed from a hash of the turn: wording varies between turns but one turn repeats exactly."""
+    return zlib.crc32(json.dumps([question, points, attempt], ensure_ascii=False).encode("utf-8"))
+
+
+def loosen(text):
+    """The text the checks read: the same sentence without a leading filler and with same-grade synonyms folded in.
+    What is shown stays as Qwen wrote it."""
+    out = " ".join((text or "").split())
+    m = re.match(r"^([A-Za-z' ]{2,24}?)[,.!]\s+(?=\S)", out)
+    if m and m.group(1).strip().lower() in FILLERS:
+        out = out[m.end():]
+        out = out[:1].upper() + out[1:]
+    for wording, plain in SYNONYMS:
+        out = re.sub(rf"\b{wording}\b", plain, out, flags=re.I)
+    return out
+
+
 def mode_for(plan_):
     """"full" lets Qwen reword every sentence (checked claim by claim); "frame" keeps code's sentences."""
     return "full" if len(plan_.claims) <= 1 or plan_.intent in FULL_REWORDING else "frame"
@@ -1236,18 +1275,26 @@ def reply(req, plan_, narrator, slot):
         earlier = [{"question": t.question, "answer": t.answer} for t in req.history[-2:] if t.answer]
         data = {"earlier": earlier, "question": req.question or "What stands out?", "points": plan_.points}
         source = json.dumps(data, ensure_ascii=False).replace("<", " ").replace(">", " ")
-        if mode == "frame":
-            raw = narrator._chat(source, model=MODEL, system=_FRAME_SYSTEM, schema=_FRAME_SCHEMA, predict=90, **CHAT)
-        else:
-            raw = " ".join(narrator._chat(source, model=MODEL, system=_SYSTEM, predict=150, **CHAT).split())
+        def once(attempt):
+            kw = dict(CHAT, temperature=SAMPLING_TEMPERATURE, seed=_seed(req.question, plan_.points, attempt))
+            if mode == "frame":
+                raw = narrator._chat(source, model=MODEL, system=_FRAME_SYSTEM, schema=_FRAME_SCHEMA, predict=90, **kw)
+                return frame_answer(raw, plan_.points, req.question, previous)
+            raw = " ".join(narrator._chat(source, model=MODEL, system=_FULL_SYSTEM, predict=150, **kw).split())
+            return raw, check(loosen(raw), plan_.points, previous, plan_.claims)
+
+        started = time.monotonic()
+        answer, reason = once(0)
+        retried = False
+        if reason is not None and time.monotonic() - started < RETRY_IF_FIRST_UNDER_S:
+            retried = True
+            answer, reason = once(1)
     except (ValueError, TypeError, KeyError, AttributeError, OSError, TimeoutError):
         return result
     finally:
         slot.release()
-    if mode == "frame":
-        answer, reason = frame_answer(raw, plan_.points, req.question, previous)
-    else:
-        answer, reason = raw, check(raw, plan_.points, previous, plan_.claims)
+    if retried:
+        result["retried"] = True
     if reason is None:
         result.update(source="ollama", model=MODEL, answer=answer, wording=mode)
     else:
