@@ -1140,8 +1140,8 @@ details.why > summary:focus-visible { outline: 2px solid var(--accent); outline-
 .xadvice { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 12px; }
 .xadvice li::before { content: "→ "; color: var(--muted); }
 /* ---- NetCheck Assistant: the button (analyst.js), the answer cards it draws, the Explain buttons ---- */
-.an-fab { position: fixed; right: 20px; bottom: 20px; z-index: 29; display: flex; align-items: center; gap: 7px; padding: 10px 16px 10px 13px;
-  min-block-size: 42px; border-radius: 999px; background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 600;
+.an-fab { position: fixed; right: 20px; bottom: 20px; z-index: 29; display: flex; align-items: center; gap: 7px; justify-content: center; padding: 0;
+  inline-size: 46px; block-size: 46px; min-block-size: 46px; border-radius: 50%; background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 600;
   box-shadow: 0 10px 28px -6px color-mix(in srgb, var(--accent) 55%, transparent), 0 4px 12px color-mix(in srgb, color-mix(in srgb, var(--accent) 40%, var(--ink)) 26%, transparent);
   transition: transform .32s cubic-bezier(.25,1,.5,1), opacity .2s ease, box-shadow .2s ease; }
 .an-fab:hover { transform: translateY(-2px); background: var(--accent); border-color: transparent;
@@ -1150,7 +1150,10 @@ details.why > summary:focus-visible { outline: 2px solid var(--accent); outline-
 .an-fab[hidden] { display: none; }
 .an-fab.is-away { opacity: 0; transform: scale(.5) translateY(10px); pointer-events: none; }
 .an-fab svg, .an-explain svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.an-fab svg { width: 18px; height: 18px; }
+.an-fab svg { width: 22px; height: 22px; }
+/* A minimized conversation is waiting: a small dot on the button. */
+.an-fab.has-session::after { content: ""; position: absolute; top: 2px; right: 2px; width: 11px; height: 11px; border-radius: 50%;
+  background: var(--good-d, #2fc45a); border: 2px solid var(--surface, #161b22); }
 
 .acard { flex: none; background: color-mix(in srgb, var(--surface-2) 82%, transparent); border: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
   border-radius: 16px; padding: 12px 14px; font-size: 13px; display: grid; gap: 8px; min-width: 0; transform-origin: top left;
@@ -1410,7 +1413,7 @@ a.nc-item:hover { background: var(--surface-2); border-radius: 10px; }
 @keyframes an-draw { to { stroke-dashoffset: 0; } }
 @keyframes an-grow { from { transform: scaleY(0); } to { transform: none; } }
 @keyframes an-glow { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 20%, 60% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent); } }
-@media (max-width: 600px) { .an-fab span { display: none; } .an-fab { padding: 12px; right: 14px; bottom: 14px; } }
+@media (max-width: 600px) { .an-fab { right: 14px; bottom: 14px; } }
 @media (prefers-reduced-motion: reduce) {
   .an-fab, .acard, .acard > *, .an-chip, .achart .aline, .achart .abar, .an-focus {
     animation: none !important; transition: none !important; }

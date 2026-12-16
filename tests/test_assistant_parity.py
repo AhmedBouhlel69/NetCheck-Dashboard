@@ -79,3 +79,19 @@ def test_the_fix_check_pointer_and_the_investigation_trace_are_answered_by_the_a
     period = ask("how was my uptime this week", "parity-per-000000")
     assert period["origin"] in ("history", "snapshot") and (period.get("answer") or period.get("title"))
     chat_state.clear()
+
+
+def test_minimize_keeps_the_conversation_and_close_ends_it():
+    assert 'case "min": minimize()' in PANEL and 'case "close": close()' in PANEL
+    assert 'tool("min"' in PANEL and 'tool("close"' in PANEL
+    minimize = PANEL.split("function minimize()")[1].split("function keptOff")[0]
+    assert "reset()" not in minimize and "endConversation" not in minimize, "minimizing must not end the conversation"
+    assert "kept = true" in minimize
+    close = PANEL.split("function close()")[1].split("addEventListener(\"nc:interpreter-close\"")[0]
+    assert "reset()" in close and "keptOff()" in close
+    assert "minimize();   // Escape never throws a conversation away" in PANEL
+
+
+def test_the_assistant_button_is_the_icon_alone():
+    assert "<span>Assistant</span>" not in SHARED
+    assert 'fab.innerHTML = spark;' in SHARED and 'aria-label", "Assistant"' in SHARED

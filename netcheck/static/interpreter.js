@@ -9,7 +9,8 @@ const icons = {
   refresh:"M4 11a8 8 0 1 1 1.6 6M4 5v6h6", locate:"M12 2v5m0 10v5M2 12h5m10 0h5M12 5a7 7 0 1 0 .01 0",
   back:"m10 5-7 7 7 7M3 12h18", tick:"m5 12 4 4L19 6", stop:"M7 7h10v10H7z",
   spark:"M10 3c1 6 2 7 8 8-6 1-7 2-8 8-1-6-2-7-8-8 6-1 7-2 8-8ZM19 2v5m-2.5-2.5h5M19 16v6m-3-3h6",
-  report:"M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6"
+  report:"M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6",
+  down:"m6 9 6 6 6-6"
 };
 const icon = k => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + icons[k] + '"/></svg>';
 const tool = (id,label,k=id) => '<button type="button" data-ip="' + id + '" aria-label="' + label + '" title="' + label + '">' + icon(k) + '</button>';
@@ -19,7 +20,7 @@ win.setAttribute("aria-label","NetCheck Assistant");
 win.innerHTML = `
   <div class="ip-head">
     <i>${icon("spark")}</i><div><strong tabindex="-1">Assistant</strong><small>Your charts and history · Qwen 2.5 1.5B · Local</small></div>
-    <div class="ip-tools">${tool("report","Report for the past 7 days")}${tool("dock","Dock panel")}${tool("float","Float panel")}${tool("expand","Full screen")}${tool("close","Close the Assistant")}</div>
+    <div class="ip-tools">${tool("report","Report for the past 7 days")}${tool("dock","Dock panel")}${tool("float","Float panel")}${tool("expand","Full screen")}${tool("min","Minimize: keep this conversation going","down")}${tool("close","Close and end this conversation")}</div>
   </div>
   <button type="button" class="ip-resume" data-ip="resume">${icon("chart")} Back to the Assistant</button>
   <div class="ip-body"></div>
@@ -34,7 +35,8 @@ const narrow = () => innerWidth < 1050;
 const phone = () => innerWidth <= 700;
 const clamp = (v,a,b) => Math.min(Math.max(v,a),b);
 let mode = "dock", full = false, box, page = false, snapshot = null, request, timer;
-let selected = new Set(), cards = [], signature = "", marked = [], parked = null, asked = [];
+let selected = new Set(), cards = [], signature = "", marked = [], parked = null, asked = [], kept = false;
+const FAB_TITLE = fab.title;
 try {
   const s = JSON.parse(localStorage.getItem(stateKey));
   if (s?.mode === "float") mode = "float";
@@ -224,8 +226,22 @@ function unpark() {
   if (!find(".ip-prompts")?.childElementCount && !request) prompts();
   find(".ip-foot input")?.focus({preventScroll:true});
 }
-function close() {
+// Minimize hides the panel and keeps the conversation: the thread, the picked charts and the server's memory of it stay, and
+// the Assistant button (with a dot) brings it back as it was. Close ends the conversation.
+function minimize() {
   if (win.hidden) return;
+  clearInterval(timer); win.hidden = true; kept = true; layout(); hold(false);
+  fab.classList.remove("is-away"); fab.inert = false;
+  fab.classList.add("has-session");
+  fab.title = "Back to your conversation (/)"; fab.setAttribute("aria-label", "Assistant: back to your conversation");
+  (fab.offsetWidth ? fab : document.getElementById("navMore"))?.focus({preventScroll:true});
+}
+function keptOff() {
+  kept = false; fab.classList.remove("has-session"); fab.title = FAB_TITLE; fab.setAttribute("aria-label", "Assistant");
+}
+function close() {
+  if (win.hidden && !kept) return;
+  keptOff();
   clearInterval(timer); win.hidden = true; full = false; reset(); layout(); hold(false);
   fab.classList.remove("is-away"); fab.inert = false;
   (fab.offsetWidth ? fab : document.getElementById("navMore"))?.focus({preventScroll:true});
@@ -233,8 +249,8 @@ function close() {
 addEventListener("nc:interpreter-close",close);
 // The Assistant button, "/", and the old entry points all open the same panel. Reading charts opens it on the chart picker.
 function open(opts = {}) {
-  const was = !win.hidden;
-  win.hidden = false; hold(true);
+  const was = !win.hidden || kept;   // a minimized conversation is still the one that is open
+  win.hidden = false; hold(true); keptOff();
   fab.classList.add("is-away"); fab.inert = true;
   layout();
   if (!was) { reset(); startChat(opts.quiet || opts.charts); }
@@ -242,6 +258,7 @@ function open(opts = {}) {
   if (opts.charts) park();
   if (!opts.charts) (find(".ip-foot input") || find("strong")).focus({preventScroll:true});
   else find("strong").focus({preventScroll:true});
+  const thread = find(".ip-thread"); if (thread) thread.scrollTop = thread.scrollHeight;
   clearInterval(timer);
   timer = setInterval(() => {
     if (win.hidden || document.hidden || full && snapshot) return;
@@ -257,7 +274,7 @@ addEventListener("nc:assistant", () => open());
 addEventListener("nc:analyst", () => open());
 addEventListener("nc:interpreter", () => open({charts:true}));
 addEventListener("nc:view",() => {
-  if (win.hidden) return;
+  if (win.hidden && !kept) return;
   if (snapshot && !snapshot.empty) leaveCharts();
   else if (snapshot) prompts();   // another page: its own suggestions
 });
@@ -271,7 +288,7 @@ document.addEventListener("keydown",e => {
   if (win.hidden) return;
   if (e.key === "Escape") {
     if (win.classList.contains("ip-peek")) { win.classList.remove("ip-peek"); return; }
-    if (full) { full = false; layout(); } else close();
+    if (full) { full = false; layout(); } else minimize();   // Escape never throws a conversation away
   }
   if (full && e.key === "Tab") {
     const seq = [...win.querySelectorAll("button:not(:disabled),input,a")].filter(el => el.offsetWidth);
@@ -893,6 +910,7 @@ win.addEventListener("click",e => {
   }
   switch (b.dataset.ip) {
     case "resume": win.classList.remove("ip-peek"); find("strong").focus({preventScroll:true}); break;
+    case "min": minimize(); break;
     case "close": close(); break;
     case "dock": case "float": mode = b.dataset.ip; full = false; layout(); save(); break;
     case "expand": full = !full; layout(); break;

@@ -11,7 +11,7 @@ const ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l
 // ---------------------------------------------------------------- the button
 const fab = document.createElement("button");
 const spark = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3c.9 6 2 7 8 8-6 1-7.1 2-8 8-1-6-2-7-8-8 6-1 7-2 8-8ZM19 2v5m-2.5-2.5h5M19 16v6m-3-3h6"/></svg>';
-fab.className = "an-fab"; fab.type = "button"; fab.innerHTML = spark + "<span>Assistant</span>";
+fab.className = "an-fab"; fab.type = "button"; fab.innerHTML = spark;
 fab.setAttribute("aria-label", "Assistant");
 fab.title = "Ask about your network or read charts (/)";
 document.body.append(fab);

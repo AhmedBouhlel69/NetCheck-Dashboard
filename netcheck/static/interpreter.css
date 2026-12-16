@@ -183,3 +183,5 @@ body.ip-expanded { overflow:hidden; }
   border:1px solid var(--ai-line); border-radius:12px; background:var(--surface); box-shadow:0 14px 30px -12px #000a; }
 .ip-complete [role=option] { padding:7px 10px; border-radius:8px; font-size:13px; cursor:pointer; }
 .ip-complete [role=option]:hover, .ip-complete [role=option][aria-selected=true] { background:var(--ai-tint); color:var(--ip-ink); }
+
+#ipWindow .ip-tools [data-ip=close]:hover { color:var(--critical,#e5534b); background:color-mix(in srgb,var(--critical,#e5534b) 14%,transparent); }
