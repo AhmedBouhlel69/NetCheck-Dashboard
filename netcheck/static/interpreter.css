@@ -49,7 +49,8 @@ body.ip-expanded { overflow:hidden; }
   border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent); }
 .ip-head strong { font-size:14px; letter-spacing:-.3px; outline:none; }
 .ip-head small { white-space:nowrap; font-size:12px; }
-.ip-tools { display:flex; gap:2px; margin-left:auto; }
+.ip-tools { display:flex; flex:none; gap:2px; margin-left:auto; }
+.ip-title { min-width:0; flex:0 1 auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #ipWindow :is(.ip-tools button,[data-ip=refresh]) { justify-content:center; width:32px; height:32px; min-block-size:32px; border-radius:8px; color:var(--text-2); transition:background .15s,color .15s; }
 #ipWindow button:is(:hover,:focus-visible) { background:color-mix(in srgb,var(--text) 8%,transparent); color:var(--text); }
 #ipWindow .ip-tools button[aria-pressed=true] { color:var(--ip-ink); background:color-mix(in srgb,var(--ai) 13%,var(--surface)); }

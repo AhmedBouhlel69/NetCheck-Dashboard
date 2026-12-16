@@ -19,7 +19,7 @@ win.id = "ipWindow"; win.hidden = true;
 win.setAttribute("aria-label","NetCheck Assistant");
 win.innerHTML = `
   <div class="ip-head">
-    <i>${icon("spark")}</i><div><strong tabindex="-1">Assistant</strong><small>Your charts and history · Qwen 2.5 1.5B · Local</small></div>
+    <i>${icon("spark")}</i><div class="ip-title"><strong tabindex="-1">Assistant</strong></div>
     <div class="ip-tools">${tool("report","Report for the past 7 days")}${tool("dock","Dock panel")}${tool("float","Float panel")}${tool("expand","Full screen")}${tool("min","Minimize: keep this conversation going","down")}${tool("close","Close and end this conversation")}</div>
   </div>
   <button type="button" class="ip-resume" data-ip="resume">${icon("chart")} Back to the Assistant</button>

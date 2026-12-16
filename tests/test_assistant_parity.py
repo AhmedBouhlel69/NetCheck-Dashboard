@@ -95,3 +95,10 @@ def test_minimize_keeps_the_conversation_and_close_ends_it():
 def test_the_assistant_button_is_the_icon_alone():
     assert "<span>Assistant</span>" not in SHARED
     assert 'fab.innerHTML = spark;' in SHARED and 'aria-label", "Assistant"' in SHARED
+
+
+def test_the_header_has_no_subtitle_and_its_buttons_never_shrink_out_of_reach():
+    css = (STATIC / "interpreter.css").read_text(encoding="utf-8")
+    assert "Qwen 2.5 1.5B · Local" not in PANEL and "<small>Your charts" not in PANEL
+    assert re.search(r"\.ip-tools \{[^}]*flex:none", css), "the buttons keep their size"
+    assert re.search(r"\.ip-title \{[^}]*min-width:0", css), "the title gives way first"
