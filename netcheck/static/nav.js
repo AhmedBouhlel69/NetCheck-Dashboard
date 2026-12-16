@@ -429,8 +429,8 @@ if (moreBtn && moreSheet) {
   moreSheet.innerHTML = [...document.querySelectorAll("#modnav a[data-more]")].map(a =>
     `<a href="${a.getAttribute("href")}" data-group="${a.dataset.group}">${a.querySelector(".ni").outerHTML}<span>${escH(a.querySelector(".nl").textContent)}</span></a>`).join("") +
     // The two Assistant actions live in More on narrow screens.
-    `<button type="button" class="nav-more-analyst"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 9.5h7M8.5 12.5h4"/></svg></span><span>Ask the Analyst</span></button>
-     <button type="button" class="nav-more-interpreter"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M3 14l5-6 5 5 7-9m-6 0h6v6"/></svg></span><span>Chart Interpreter</span></button>`;
+    `<button type="button" class="nav-more-analyst"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 9.5h7M8.5 12.5h4"/></svg></span><span>Ask the Assistant</span></button>
+     <button type="button" class="nav-more-interpreter"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M3 14l5-6 5 5 7-9m-6 0h6v6"/></svg></span><span>Read charts</span></button>`;
   const setOpen = open => { moreSheet.hidden = !open; moreBtn.setAttribute("aria-expanded", String(open)); };
   moreBtn.addEventListener("click", () => setOpen(moreSheet.hidden));
   moreSheet.addEventListener("click", e => {

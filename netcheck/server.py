@@ -30,7 +30,7 @@ from .audit import KPIS as AUDIT_KPIS, GROUPS as AUDIT_GROUPS, Audit, to_csv_row
 from .agent.timeline import recent_timeline
 from .agent.service import InvestigationService, summary as investigation_summary
 from .agent.llm import MODEL_OPTIONS, Narrator
-from .agent import chat_state, chat_stats
+from .agent import assistant, chat_state, chat_stats
 from .agent.interpreter import ChartRequest, interpret
 from .behavior import Behavior
 from .control import Control, valid_mac
@@ -2012,9 +2012,8 @@ class LearnReq(BaseModel):
     intent: str
 
 
-@app.post("/api/analyst/ask")
-def analyst_ask(req: AskReq):
-    answer = _clean(analyst.ask(req.q, req.context, req.intent))
+def _investigation_for(answer: dict, q: str) -> dict:
+    """An answer about why it was slow, an outage or Wi-Fi vs internet can start an investigation of its time window."""
     intent = (answer.get("understood") or {}).get("intent")
     if intent in {"why_slow", "outages", "wifi_or_internet"}:
         now = time.time()
@@ -2030,10 +2029,15 @@ def analyst_ask(req: AskReq):
             start = end - 24 * 3600
         answer["investigation"] = {
             "intent": intent,
-            "objective": f"Investigate analyst question: {req.q.strip()[:220]}",
+            "objective": f"Investigate analyst question: {q.strip()[:220]}",
             "window": {"start": start, "end": end},
         }
     return answer
+
+
+@app.post("/api/analyst/ask")
+def analyst_ask(req: AskReq):
+    return _investigation_for(_clean(analyst.ask(req.q, req.context, req.intent)), req.q)
 
 
 @app.post("/api/investigations")
@@ -2098,9 +2102,21 @@ def narrator_feedback(investigation_id: str, req: NarratorFeedbackReq):
 @app.post("/api/agent/interpret")
 def interpret_charts(req: ChartRequest):
     job = investigations.get(req.investigation_id) if req.investigation_id and req.notes else None
-    result = interpret(req, narrator, job)
+    result = assistant.interpret_masked(req, narrator, analyst, job)
     chat_stats.record(result)
     return result
+
+
+@app.post("/api/agent/assistant/ask")
+def assistant_ask(req: assistant.AssistantRequest):
+    """The one Assistant: the picked charts or the history, whichever the router picks (`netcheck/agent/assistant.py`)."""
+    job = investigations.get(req.investigation_id) if req.investigation_id and req.notes else None
+    result = assistant.ask(req, narrator, analyst, job)
+    for part in result.get("parts") or [result]:
+        if part.get("origin") == "history":
+            _investigation_for(part, part.get("understood", {}).get("question") or req.question)
+    chat_stats.record(result)
+    return _clean(result)
 
 
 class AssistantOpenReq(BaseModel):

@@ -81,9 +81,9 @@ def test_fix_questions_point_to_optimize(question):
 
 
 @pytest.mark.parametrize("question", ["who are you?", "can you help me?", "what can you do", "help"])
-def test_questions_about_the_interpreter_get_a_help_reply(question):
+def test_questions_about_the_assistant_get_a_help_reply(question):
     out = ask(question)
-    assert out["intent"] == "help" and out["answer"].startswith("I'm NetCheck's Interpreter.")
+    assert out["intent"] == "help" and out["answer"].startswith("I'm NetCheck's Assistant.")
 
 
 def test_help_words_inside_a_real_question_are_not_a_help_request():

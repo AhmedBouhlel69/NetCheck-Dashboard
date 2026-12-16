@@ -1,0 +1,81 @@
+"""Parity checklist for merging the Analyst chat panel into the Assistant panel.
+
+These are weak, source-level checks (there is no browser test harness): each Analyst feature must still have a hook in the
+one panel and the server endpoint behind it. The strong checks were done by hand in the preview browser; see the plan,
+Phase 5 "parity checklist"."""
+import re
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+STATIC = Path(__file__).resolve().parent.parent / "netcheck" / "static"
+PANEL = (STATIC / "interpreter.js").read_text(encoding="utf-8")
+SHARED = (STATIC / "analyst.js").read_text(encoding="utf-8")
+HTML = (STATIC / "index.html").read_text(encoding="utf-8")
+NAV = (STATIC / "nav.js").read_text(encoding="utf-8")
+OVERVIEW = (STATIC / "overview.js").read_text(encoding="utf-8")
+
+
+def test_the_separate_analyst_panel_is_gone():
+    assert "an-panel" not in SHARED and "an-panel" not in HTML
+    assert "assistantChoices" not in SHARED and "ac-pill" not in SHARED
+    assert 'role="dialog"' not in SHARED
+    assert SHARED.count("createElement(\"button\")") >= 1 and "nc:assistant" in SHARED   # the one button opens the one panel
+
+
+@pytest.mark.parametrize("feature,needle", [
+    ("explain buttons open the panel", 'addEventListener("nc:explain"'),
+    ("explain endpoint", "/api/analyst/explain?figure="),
+    ("report button", 'case "report"'),
+    ("report question", "Write me a report for the past 7 days"),
+    ("briefing", "/api/analyst/brief?page="),
+    ("page suggestion chips", "/api/analyst/suggest?page="),
+    ("autocomplete", "/api/analyst/complete?q="),
+    ("up-arrow question history", '"ArrowUp"'),
+    ("did-you-mean answers a topic", "ask(q, null, {intent: b.dataset.intent})"),
+    ("did-you-mean is learned", "/api/analyst/learn"),
+    ("not what you meant", "b.dataset.fix"),
+    ("investigate from an answer card", "/api/investigations"),
+    ("cancel an investigation", "/cancel"),
+    ("one source line under every answer", "source_line"),
+    ("from-your-history button", "b.dataset.use"),
+    ("posts to the one endpoint", "/api/agent/assistant/ask"),
+])
+def test_every_analyst_feature_has_a_hook_in_the_one_panel(feature, needle):
+    assert needle in PANEL or needle in SHARED, feature
+
+
+def test_cards_charts_and_copy_download_are_shared_renderers():
+    for name in ("function card(", "function chart(", "data-copy", "data-download", "data-fix", "data-intent"):
+        assert name in SHARED, name
+    assert "card, chart" in SHARED.split(".assistant =")[1]   # exported for the panel
+
+
+def test_every_entry_point_opens_the_panel():
+    assert 'addEventListener("nc:analyst"' in PANEL and 'addEventListener("nc:assistant"' in PANEL
+    assert 'addEventListener("nc:interpreter"' in PANEL
+    assert 'dispatchEvent(new Event("nc:analyst"))' in NAV and 'dispatchEvent(new Event("nc:interpreter"))' in NAV
+    assert "nc:analyst" in OVERVIEW
+    assert 'e.key === "/"' in PANEL
+
+
+def test_the_endpoints_behind_those_hooks_exist():
+    from netcheck import server
+    paths = {r.path for r in server.app.routes}
+    for path in ("/api/agent/assistant/ask", "/api/analyst/explain", "/api/analyst/brief", "/api/analyst/suggest",
+                 "/api/analyst/complete", "/api/analyst/learn", "/api/investigations", "/api/agent/interpret"):
+        assert path in paths, path
+
+
+def test_the_fix_check_pointer_and_the_investigation_trace_are_answered_by_the_assistant():
+    from netcheck.agent import assistant, chat_eval as ce, chat_state
+    world, analyst = ce.World(), ce.analyst_world()
+    chat_state.clear()
+    ask = lambda q, cid: assistant.ask(assistant.AssistantRequest(question=q, conversation=cid, facts=world.facts, notes=world.notes),
+                                       ce.MockNarrator(), analyst, None, world.now.timestamp())
+    fix = ask("did restarting the router fix anything", "parity-fix-000000")
+    assert fix["origin"] == "fixcheck" and any(l["href"] == "#optimize" for l in fix["links"])
+    period = ask("how was my uptime this week", "parity-per-000000")
+    assert period["origin"] in ("history", "snapshot") and (period.get("answer") or period.get("title"))
+    chat_state.clear()

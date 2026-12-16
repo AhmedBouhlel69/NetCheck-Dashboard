@@ -43,6 +43,7 @@ class State:
     clarify: dict | None = None                     # {"about": "ping", "options": [{"label","question","topic"}]}
     clarified: bool = False                         # the previous turn was a clarifying question
     intent: str = ""
+    analyst_ctx: dict | None = None                 # what the Analyst's own follow-ups read: {"intent", "window", "devices"}
 
     def has_said(self, claims) -> bool:
         return bool(claims) and all(signature(c) in self.said for c in claims)
@@ -91,6 +92,22 @@ def count() -> int:
 def clear() -> None:
     with _lock:
         _states.clear()
+
+
+def remember_history(state: State, question: str, answer: str, context: dict | None, source: str = "history") -> None:
+    """Fold a turn the Analyst answered from the history (or the glossary) into the state."""
+    if state is None:
+        return
+    with _lock:
+        state.touched = time.monotonic()
+        state.turns.append({"question": question[:240], "sources": [], "answer": answer[:600], "intent": ""})
+        del state.turns[:-MAX_TURNS]
+        state.source = source
+        state.clarify, state.clarified = None, False
+        if context:
+            state.analyst_ctx = context
+            state.window = ((context.get("window") or {}).get("label") or "") if isinstance(context.get("window"), dict) else ""
+            state.devices = list(context.get("devices") or [])
 
 
 def remember(state: State, question: str, result: dict) -> None:

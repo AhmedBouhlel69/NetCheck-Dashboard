@@ -56,7 +56,8 @@ _USE_LABEL = {"gaming": "gaming", "calls": "video calls", "streaming": "streamin
 
 _SMALL_WORDS = set("thanks thank you u thx ty cheers ok okay k cool great nice awesome perfect got it i see alright "
                    "hi hello hey yo good morning evening afternoon so much a lot yes no yeah yep nope hmm wow lol "
-                   "understood makes sense".split())
+                   "understood makes sense bye goodbye cya later ya see night goodnight".split())
+_BYE = re.compile(r"\b(?:bye|goodbye|cya|see ya|see you|good ?night)\b", re.I)
 _THANKS = re.compile(r"\b(?:thanks?|thx|ty|cheers|appreciate)\b", re.I)
 # Questions about the Interpreter itself, asked on their own.
 _META = re.compile(r"^\W*(?:who are you|what are you|what can you do|what do you do|can you help(?: me)?|help(?: me)?|"
@@ -137,6 +138,8 @@ class Plan:
     claims: list = field(default_factory=list)
     # A clarifying question's answers: [{"label", "question"}]. The page shows them as buttons.
     options: list = field(default_factory=list)
+    # A period question the charts really cover (a reading from that time, or an uptime row for exactly that period).
+    covers: bool = False
 
 
 def _shown(value):
@@ -281,15 +284,18 @@ def period_plan(req, now=None):
     if exact in rows and (not topics or topics & {"uptime", "incidents"}):
         it = rows[exact]
         lines = [it.rating] + ([it.flag] if it.flag else [])
-        return Plan("period", lines, [it.index], claims=gather(lines, _known([it])))
+        return Plan("period", lines, [it.index], claims=gather(lines, _known([it])), covers=True)
     timed = [it for it in pool if (t := _reading_time(req.facts[it.index], now_dt)) is not None and w.start <= t < w.end]
+    # The charts speak for a period only when it is today (their readings are the last day's peaks and medians, so
+    # "yesterday" or "this week" is a different span than the one they were taken over).
+    today0 = now_dt.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
     if topics:  # "uptime last month" is not answered by a ping peak from that time
         timed = [it for it in timed if it.topic in topics]
     if timed:
         lines = [f"From {w.label}, the charts you picked show this."]
         lines += [it.flag if it.flag and _AT.search(it.flag) else req.facts[it.index] for it in timed[:3]]
         lines.append(f"They can't tell you about the rest of {w.label}. {_ASK_ANALYST}")
-        return Plan("period", lines, [it.index for it in timed[:3]], claims=gather(lines, _known(timed[:3])))
+        return Plan("period", lines, [it.index for it in timed[:3]], claims=gather(lines, _known(timed[:3])), covers=w.start >= today0)
     near = _NEAR_PERIOD.get(w.key) or exact
     if near in rows:
         it = rows[near]
@@ -550,6 +556,12 @@ def classifier(narrator, slot):
 _DIALOG = {"smalltalk", "overview", "problems", "use", "simplify", "more", "other"}
 
 
+def help_plan():
+    return Plan("help", ["I'm NetCheck's Assistant. I explain the charts you pick in plain words, and I look through your full "
+                         "history and your devices: ask whether your connection looks OK, whether it's good enough for gaming or "
+                         "video calls, what a spike means, or who used the most data yesterday."], [], compose=False)
+
+
 def plan(req, ask, indexes):
     """Return a code-written plan for conversational questions, or None for the per-chart route."""
     pool = items(req)
@@ -567,10 +579,7 @@ def plan(req, ask, indexes):
     if intent == "smalltalk":
         return _smalltalk(req.question, req.history[-1].answer if req.history else "")
     if intent == "help":
-        return Plan("help", ["I'm NetCheck's Interpreter. I read the charts you picked and explain them in plain words: "
-                             "ask whether your connection looks OK, whether it's good enough for gaming or video calls, "
-                             "or what a spike means. For your full history and your devices, ask the Analyst."],
-                    [], compose=False)
+        return help_plan()
     if intent == "fixcheck":
         return Plan("fixcheck", ["The charts you picked can't show whether a change helped. Open Internet, then "
                                  "Optimize: each fix you applied there has a \u201cDid it help?\u201d note comparing three "
@@ -648,7 +657,8 @@ def _which_ping(internet, router, req):
 
 
 def _smalltalk(question, previous=""):
-    options = voice.THANKS if _THANKS.search(question) else voice.HELLO if _HELLO.search(question) else voice.CHATTER
+    options = (voice.THANKS if _THANKS.search(question) else voice.BYE if _BYE.search(question)
+               else voice.HELLO if _HELLO.search(question) else voice.CHATTER)
     return Plan("smalltalk", [voice.pick(options, previous, "talk", question)], [], compose=False)
 
 

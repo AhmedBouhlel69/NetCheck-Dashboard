@@ -30,6 +30,8 @@ TOPICS = {
     "best_time": ("Best time to go online", "When is the best time for video calls?", "insights"),
     "optimize": ("What to fix", "What should I fix to make it faster?", "optimize"),
     "trust": ("How much to trust it", "How accurate is the usage forecast?", "insights"),
+    "activity": ("Good enough for gaming, calls or streaming?", "Is my connection good enough for online gaming?", "connection"),
+    "fixcheck": ("Did a fix help?", "Did the router restart help?", "optimize"),
     "define": ("What a word means", "What is SINR?", "help"),
     "report": ("Report", "Write me a report for this week", "reliability"),
     "capabilities": ("What I can do", "What can I ask you?", "help"),
@@ -147,7 +149,8 @@ TRAIN = {
     "uptime": [
         "what is my uptime", "how reliable is my internet", "uptime this week", "availability last 30 days",
         "percent of time online", "reliability of the connection", "how often is the internet working",
-        "uptime compared to last week",
+        "uptime compared to last week", "how available was the line", "was the connection up all the time",
+        "share of the month the internet worked",
     ],
     "signal": [
         "how is the signal", "is my 5g signal good", "signal strength", "what is my sinr", "4g signal quality",
@@ -182,6 +185,20 @@ TRAIN = {
         "how accurate is the forecast", "can I trust these predictions", "how good are the models",
         "is the lag explanation reliable", "how confident are you", "model accuracy", "how reliable are the numbers",
         "how do you know", "are the predictions correct", "how well does the forecast work",
+    ],
+    "activity": [
+        "is my connection good enough for gaming", "can I play online games on this connection", "is it ok for video calls",
+        "will zoom work well", "is this fine for streaming netflix", "can I work from home on this line",
+        "good enough for a teams meeting", "will my games lag tonight", "can we watch 4k without buffering",
+        "is the internet good enough for fortnite", "ok for a skype call", "is it suitable for gaming",
+        "can I stream on twitch with this", "will a video meeting freeze", "is the line fast enough for youtube",
+        "is this connection good for working remotely", "any trouble if I play online now", "is my line ok for voip",
+    ],
+    "fixcheck": [
+        "did my fix help", "did restarting the router help", "was the change worth it", "did the optimization work",
+        "has anything improved since the fix", "did the dns change make a difference", "is it better after I applied the fix",
+        "did the tweak do anything", "did rebooting the modem fix anything", "was the fix useful",
+        "did the setting I changed help", "is it any better since I changed that", "did the router reboot make it better",
     ],
     "define": [
         "what is sinr", "what does rsrp mean", "explain jitter", "what is latency", "meaning of packet loss",

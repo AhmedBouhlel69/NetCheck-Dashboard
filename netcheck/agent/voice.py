@@ -45,8 +45,19 @@ HELLO = ["Hi! Ask me how your connection looks, or about any reading in this sna
          "Hello! I can walk you through these charts. What would you like to know?",
          "Hey there! Ask me whether your connection looks right, or about any reading here.",
          "Hi, nice to see you. Ask about anything in these charts."]
+BYE = ["Bye! I'll be here whenever you want to check on your connection.", "See you! Come back any time to look at your network.",
+       "Take care. Ask me again whenever something feels slow.", "Bye for now. Your readings will be here when you are back."]
 CHATTER = ["Anything else you'd like to know about these readings?", "What else would you like to look at in these charts?",
            "Ask me about any reading here and I'll explain it.", "Happy to keep going. What would you like to know?"]
+
+# Off-topic questions: a short, friendly reply about what NetCheck can help with, and three questions to tap.
+OFF_TOPIC = ["That one's outside what I can help with: I only know your network. I can tell you how your connection is doing, "
+             "who used the most data, or whether it's good enough for gaming.",
+             "I can't help with that, I only know about your network. Ask me how it's doing, who is using the data, "
+             "or whether it suits video calls.",
+             "That's not something I can look up. What I do know is your connection: how it's doing, your devices and your data."]
+OFF_TOPIC_BUTTONS = [("How's my connection?", "Is my connection ok?"), ("Who used the most data?", "Which device used the most data yesterday?"),
+                     ("Good for gaming?", "Is it good enough for online gaming?")]
 
 # A link goes in front of a sentence only when its first word can be lower-cased safely.
 LOWERABLE = {"your", "the", "some", "packet", "this", "there", "these", "it", "a", "no", "nothing", "that", "most"}

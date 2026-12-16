@@ -39,6 +39,12 @@ SOURCES = ("snapshot", "history", "glossary", "fixcheck", "talk", "none", "clari
 
 # ---------------------------------------------------------------- the world
 
+SMALL_HOURS = datetime.now().hour < 6
+"""The world puts its peak at "yesterday 21:40". Before about 06:00 that is still inside a 24-hour chart, so "yesterday evening"
+is then answered from the charts, which is correct but not what the gold labels say. Time-of-day tests skip in the small hours
+and the eval numbers in the plan were taken in the evening."""
+
+
 @dataclass
 class World:
     """One snapshot of charts, with the claims it holds. Times are relative to `now`, so the gold stays true."""
@@ -287,6 +293,54 @@ class InterpreterAdapter:
                      clarify=tuple(o["label"].split()[0].lower() for o in out.get("clarify", [])))
 
 
+class AssistantAdapter:
+    """The merged Assistant (Phase 5): the router sends each question to the picked charts or to the history."""
+    name = "assistant"
+
+    def __init__(self, world, narrator, analyst):
+        self.world, self.narrator, self.analyst = world, narrator, analyst
+        self.topics = world.topics()
+        self.cid = None
+
+    def reset(self):
+        from . import chat_state
+        chat_state.end(self.cid)
+        self.cid = "eval-" + uuid.uuid4().hex[:16]
+
+    def _one(self, out):
+        origin = out.get("origin", "none")
+        text = out.get("answer") or out.get("excerpt") or ""
+        understood = out.get("understood") or {}
+        title = out.get("title") or ""
+        sources = out.get("sources") or []
+        dead = origin == "none" or bool(_DEAD.search(text)) or (origin == "history" and bool(re.match(r"No (?:\w+ )?(?:measurements|data|signal|latency)", title)))
+        readings = tuple(self.topics.get(i) for i in sources if self.topics.get(i))
+        if origin == "history":
+            readings = {"latency": ("ping",), "loss_jitter": ("loss", "jitter"), "signal": ("signal",), "uptime": ("uptime",),
+                        "outages": ("uptime",)}.get(understood.get("intent"), ())
+        return text, origin, readings, understood, dead
+
+    def ask(self, q):
+        from . import assistant
+        started = time.perf_counter()
+        before = getattr(self.narrator, "calls", 0)
+        req = assistant.AssistantRequest(question=q, conversation=self.cid, facts=self.world.facts, notes=self.world.notes)
+        out = assistant.ask(req, self.narrator, self.analyst, None, self.world.now.timestamp())
+        ms = (time.perf_counter() - started) * 1000
+        calls = getattr(self.narrator, "calls", 0) - before
+        if out.get("origin") == "parts":
+            bits = [self._one(p) for p in out["parts"]]
+            return Reply(text=out["answer"], source="parts", readings=tuple(x for b in bits for x in b[2]), dead_end=any(b[4] for b in bits),
+                         parts=tuple(b[1] for b in bits), ms=ms, calls=calls)
+        text, origin, readings, understood, dead = self._one(out)
+        model = out.get("source") == "ollama"
+        return Reply(text=text, source=origin, readings=readings, window=(understood.get("window") or "").lower(),
+                     devices=tuple(understood.get("devices") or ()), dead_end=dead and origin != "talk",
+                     offered="wording" in out or out.get("reason") == "unverified" or model, shown_model=model,
+                     wording=out.get("wording", ""), rejected=out.get("rejected", "") or ("unverified" if out.get("reason") == "unverified" else ""),
+                     ms=ms, calls=calls, clarify=tuple(o["label"].split()[0].lower() for o in out.get("clarify", [])))
+
+
 class AnalystAdapter:
     """The Analyst panel on its own: every question goes to the history."""
     name = "analyst"
@@ -501,8 +555,9 @@ def run(adapter, convs, world, model_name, *, adversary_marks=None):
 
 
 def all_sets():
+    from .chat_eval_fresh import FRESH
     from .chat_eval_heldout import HELDOUT
-    return {"dev": DEV, "heldout": HELDOUT}
+    return {"dev": DEV, "heldout": HELDOUT, "fresh": FRESH}
 
 
 def analyst_world():
@@ -526,9 +581,14 @@ def analyst_world():
         hour = (datetime.now() - timedelta(hours=i)).strftime("%Y-%m-%d %H")
         for mac, gb in (("aa", 2.0), ("bb", .6), ("cc", .1)):
             tracker.db.execute("INSERT OR REPLACE INTO usage_hourly VALUES (?,?,?,?)", (mac, hour, int(gb * 1e8), int(gb * 1e7)))
+        tracker.db.execute("INSERT OR REPLACE INTO usage_hourly VALUES (?,?,?,?)", ("WAN", hour, int(2.7e8), int(2.7e7)))
         tracker.db.execute("INSERT OR REPLACE INTO names VALUES (?,?)", ("aa", "Living room TV"))
     tracker.db.commit()
-    src = Sources(hist=hist, tracker=tracker, insights=lambda: None,
+    today = datetime.now()
+    month = {"used": 38e9, "quota_gb": 200.0, "quota_left": 162e9, "quota_date": None, "days_left": 14.0, "daily_rate": 2.4e9,
+             "projected": 72e9, "safe_daily": 11.5e9, "period_start": f"{today.replace(day=1):%d %b}",
+             "period_end": f"{today.replace(day=28):%d %b}"}   # a household with a 200 GB plan, a quarter of the way through it
+    src = Sources(hist=hist, tracker=tracker, insights=lambda: {"month": month},
                   devices=lambda: {"devices": [dict(d, online=True, ip="192.168.1.2", custom_name=d["name"]) for d in devs]},
                   radio_now=lambda: None, reliability=lambda: {}, live=lambda: {}, test=lambda: None, optimize=lambda: None, health=lambda: {})
     analyst = Analyst(src, tmp, Path(__file__).resolve().parent.parent / "static" / "glossary.json")
@@ -587,10 +647,14 @@ def _print(result, label):
             print(f"  {k:24} {v}")
 
 
+def build(name, world, narrator, analyst=None):
+    return AssistantAdapter(world, narrator, analyst) if name == "assistant" else InterpreterAdapter(world, narrator)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--set", choices=("dev", "heldout", "both"), default="both")
-    ap.add_argument("--adapter", choices=("interpreter", "analyst"), default="interpreter")
+    ap.add_argument("--set", choices=("dev", "heldout", "fresh", "both"), default="both")
+    ap.add_argument("--adapter", choices=("interpreter", "analyst", "assistant"), default="assistant")
     ap.add_argument("--model", choices=("mock", "real"), default="mock")
     ap.add_argument("--runs", type=int, default=3, help="repeats of every conversation with the real model")
     ap.add_argument("--review", help="write a blind A/B sheet for the answers of this run")
@@ -608,6 +672,7 @@ def main(argv=None):
         for label, convs in chosen.items():
             _print(run(adapter, convs, world, "none"), label)
         return 0
+    analyst = analyst_world() if args.adapter == "assistant" else None
     if args.model == "real":
         narrator = Narrator()
         state = narrator.wait_ready(20) if hasattr(narrator, "wait_ready") else narrator.status()
@@ -615,7 +680,7 @@ def main(argv=None):
             print("pending: Ollama off (no real-model numbers without qwen2.5:1.5b-instruct running)")
             return 0
         for label, convs in chosen.items():
-            runs = [run(InterpreterAdapter(world, narrator), convs, world, MODEL).summary() for _ in range(args.runs)]
+            runs = [run(build(args.adapter, world, narrator, analyst), convs, world, MODEL).summary() for _ in range(args.runs)]
             print(f"\n{label}: real model, {args.runs} runs")
             for k in runs[0]:
                 vals = [r[k] for r in runs]
@@ -625,7 +690,7 @@ def main(argv=None):
     for kind in ("faithful", "adversary"):
         for label, convs in chosen.items():
             narrator = MockNarrator(kind)
-            result = run(InterpreterAdapter(world, narrator), convs, world, f"mock {kind}", adversary_marks=True if kind == "adversary" else None)
+            result = run(build(args.adapter, world, narrator, analyst), convs, world, f"mock {kind}", adversary_marks=True if kind == "adversary" else None)
             _print(result, label)
             last = result
     if args.review and last:

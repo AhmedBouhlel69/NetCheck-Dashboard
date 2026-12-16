@@ -16,6 +16,8 @@ import urllib.request
 from concurrent.futures import Future, ThreadPoolExecutor
 from typing import Callable
 
+from . import masking
+
 OLLAMA = "http://127.0.0.1:11434"
 MODEL = "qwen2.5:1.5b-instruct"
 MODEL_OPTIONS = (MODEL,)
@@ -585,6 +587,7 @@ class Narrator:
             options["seed"] = int(seed)
         # The system prompt and its examples come first and never change between turns, so Ollama can reuse what it
         # already computed for them; everything that changes (the points, the question, earlier turns) is last.
+        source, system = masking.guarded(source), masking.guarded(system)
         body_data = {"model": model, "stream": True,
                      "keep_alive": keep_alive or (WARM_KEEP_ALIVE if warmup or self._held_until > time.monotonic() else KEEP_ALIVE),
                      "options": options,

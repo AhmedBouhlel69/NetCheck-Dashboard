@@ -742,6 +742,55 @@ def optimize_(c: Ctx) -> Answer:
     return a.link("#optimize", "Optimize").follow("Why is it slow?", "Where should I put the router?")
 
 
+_USES = {  # (label, (comfortable, workable) latency ms, jitter ms, loss %) : the same limits the Interpreter's use planner holds
+    "gaming": ("online gaming", (50, 100), (15, 30), (0.5, 2)),
+    "calls": ("video calls", (100, 200), (30, 50), (1, 3)),
+    "work": ("working from home", (100, 200), (30, 50), (1, 3)),
+}
+_USE_PATTERNS = {"gaming": r"\b(?:gam\w*|play\w*|fortnite|valorant|fps|xbox|playstation|steam|lag\w*)\b",
+                 "streaming": r"\b(?:stream\w*|netflix|youtube|twitch|4k|watch\w*|buffer\w*|disney)\b",
+                 "work": r"\b(?:work\w*|wfh|remote\w*|vpn)\b"}
+
+
+@handler("activity")
+def activity(c: Ctx) -> Answer:
+    """Is the connection good enough for gaming, calls or streaming? Judged from the same measurements as everything else."""
+    d = c.data
+    w = c.window("day24")
+    use = next((k for k, p in _USE_PATTERNS.items() if re.search(p, c.q, re.I)), "calls")
+    if use == "streaming":
+        sp = d.speeds(w) or d.speeds(deflt("month30", c.now))
+        a = Answer("Streaming mostly needs speed, not a low ping", "good")
+        a.say("Video players load ahead, so ping and brief loss barely matter; what counts is steady speed.")
+        if sp and sp[0].get("down_mbps"):
+            a.say(f"The last speed test ({when(sp[0]['at'])}) measured {sp[0]['down_mbps']} Mb/s down.")
+        return a.link("#reliability", "Speed tests").basis(d.coverage(w)).follow("How fast is my internet?", "Was the internet down this week?")
+    label, ping, jit, loss = _USES[use]
+    st = d.qstats(d.quality(w))
+    if not st or st["median"] is None:
+        return Answer(f"No measurements for {w.label}").say("NetCheck wasn't running then, or this PC was off the Wi-Fi.")
+
+    def grade(v, lim):
+        return "good" if v is None or v <= lim[0] else "warning" if v <= lim[1] else "serious"
+    rows = [("latency", st["median"], ping, fms), ("jitter", st["jitter"], jit, fms), ("packet loss", st["loss"], loss, lambda x: fpct(x, 1))]
+    worst_ = W.worst(*[grade(v, lim) for _, v, lim, _ in rows])
+    verdict = {"good": "fine", "warning": "workable, with some trouble", "serious": "not good"}[worst_ or "good"]
+    a = Answer(f"{W.cap(w.label)}, your connection was {verdict} for {label}", worst_ or "good")
+    for name, v, lim, f in rows:
+        g = grade(v, lim)
+        a.say(f"{W.cap(name)} {W.during(w)} was {f(v)}, " + ("comfortably inside" if g == "good" else "past the comfortable limit of" if g == "warning" else "well past the limit of") + f" {f(lim[0]) if g == 'good' else f(lim[1] if g == 'serious' else lim[0])} for {label}.")
+        a.fact(W.cap(name), f(v), f"Median over {w.label}; comfortable up to {f(lim[0])}, workable up to {f(lim[1])}.")
+    return a.link("#insights", "Latency chart").basis(d.coverage(w)).follow("Why is it slow?", "How was the packet loss?", "When is the best time for calls?")
+
+
+@handler("fixcheck")
+def fixcheck_(c: Ctx) -> Answer:
+    return (Answer("Each fix has its own “Did it help?” check", "")
+            .say("When you apply a fix on the Optimize page, NetCheck notes the time and later compares the three days before with the three days after.")
+            .say("Open Optimize to read it: it says whether latency, loss and the router's response got better, stayed the same or got worse.")
+            .link("#optimize", "Optimize").follow("What should I fix?", "Why is it slow?"))
+
+
 @handler("trust")
 def trust(c: Ctx) -> Answer:
     ins = c.data.insights()
