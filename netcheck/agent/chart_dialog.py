@@ -1030,7 +1030,7 @@ _FRAME_SYSTEM = """You are NetCheck, chatting with someone about their home inte
 Reply with JSON: an "opener" and "links". The opener is one short friendly sentence, at most twelve words, that
 fits their question and states no facts: no numbers, times, ratings, readings, causes, advice or yes/no answers.
 links are up to three connecting words, at most four words each, put before the second, third and fourth sentence.
-Examples of openers: "Sure, here's what I see." / "Good question." / "Let me take a look."
+Examples of openers: "Sure, here's what I see." / "Happy to help." / "Let me take a look."
 Examples of links: "Also," / "On the other hand," / "And"."""
 _FRAME_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["opener", "links"],
                  "properties": {"opener": {"type": "string", "maxLength": 90},

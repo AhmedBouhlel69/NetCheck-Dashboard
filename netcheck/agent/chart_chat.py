@@ -375,7 +375,12 @@ def excerpt(req, indexes, finding):
 
 
 def compose(req, narrator, indexes, finding, assessment=None):
-    """Generate qualitative prose. Chart data, citations and diagnoses are code-owned."""
+    """Generate qualitative prose, or None when the wording was rejected. Chart data, citations and diagnoses are code-owned."""
+    return compose_why(req, narrator, indexes, finding, assessment)[0]
+
+
+def compose_why(req, narrator, indexes, finding, assessment=None):
+    """(answer, None) when Qwen's wording passed every check, else (None, the check that rejected it)."""
     passages = [assessment.text] if assessment else passages_for(req, indexes, finding)
     prior = [{"question": turn.question, "chart": req.notes[turn.sources[0]].chart}
              for turn in req.history[-2:] if turn.sources and turn.question and indexes[0] in turn.sources]
@@ -408,24 +413,29 @@ def compose(req, narrator, indexes, finding, assessment=None):
                           if not re.search(r"\b(?:incident|outage|fault|disruption|failure)\b", s, re.I))
     if assessment:
         if not assessment.accepts(answer, stated):
-            return None
+            return None, "assessment"
     else:
         if stated and (not rating or stated != {rating[1].lower()}):
-            return None
+            return None, "grade_word"
         if rating and len(indexes) == 1 and (not stated or "median" not in terms(answer)):
-            return None
+            return None, "rating_missing"
     # Keep a single unsupported topic or instruction from leaking in through history.
     if not ((terms(answer) & terms(evidence)) - {"peak", "reading", "chart"}):
-        return None
-    if (not answer.endswith((".", "!", "?")) or len(answer) > 340 or _UNSUPPORTED.search(answer)
-            or not _validate(answer, evidence[:2000], mode="summary")[0]
-            or (terms(answer) & _TOPICS) - terms(evidence)):
-        return None
+        return None, "off_topic"
+    if not answer.endswith((".", "!", "?")) or len(answer) > 340:
+        return None, "shape"
+    if _UNSUPPORTED.search(answer):
+        return None, "unsupported"
+    if not _validate(answer, evidence[:2000], mode="summary")[0]:
+        return None, "unverified"
+    if (terms(answer) & _TOPICS) - terms(evidence):
+        return None, "off_topic"
     # Each rating, reading and polarity in the answer must be one the retrieved notes state (no number gets this far).
     planned = [c for p in passages for c in cl.read(p)]
     row = getattr(assessment, "row", None)
     if row and row.pct == 100 and not row.outages:
         planned.append(cl.rating("uptime", "excellent"))   # the uptime check allows "excellent" for a clean 100%
-    if cl.mismatch(answer, planned, evidence):
-        return None
-    return answer
+    why = cl.mismatch(answer, planned, evidence)
+    if why:
+        return None, why
+    return answer, None

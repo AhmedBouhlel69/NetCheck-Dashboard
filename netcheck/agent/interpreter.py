@@ -98,7 +98,9 @@ def _interpret(req: ChartRequest, narrator: Narrator, investigation=None, now: f
                 if assessment.direct:
                     return {"source": "measurements", "answer": assessment.text, **context}
 
-    def fallback(reason):
+    def fallback(reason, rejected=None):
+        if rejected:
+            context["rejected"] = rejected
         if assessment:
             context["answer"] = assessment.text
         elif req.notes:
@@ -114,9 +116,9 @@ def _interpret(req: ChartRequest, narrator: Narrator, investigation=None, now: f
         return fallback("busy")
     try:
         if req.notes:
-            answer = chart_chat.compose(req, narrator, indexes, finding, assessment)
+            answer, why = chart_chat.compose_why(req, narrator, indexes, finding, assessment)
             if not answer:
-                return fallback("unverified")
+                return fallback("unverified", why)
             return {"source": "ollama", "model": MODEL, "answer": answer, **context}
         legacy = isinstance(req.facts, str)
         readings = [s.strip() for s in req.facts.splitlines() if s.strip()] if legacy else req.facts

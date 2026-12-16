@@ -102,8 +102,8 @@ _ZERO = (r"\bno (?:internet )?(?:packet )?(?:loss(?:es)?|outages?|lost packets|d
 _UNITS = {"ms": "ms", "%": "%", "mb/s": "mb/s", "mbps": "mb/s", "db": "db", "outage": "outages", "outages": "outages",
           "day": "days", "days": "days", "hour": "hours", "hours": "hours", "hr": "hours", "hrs": "hours",
           "week": "weeks", "weeks": "weeks", "minute": "minutes", "minutes": "minutes", "device": "devices",
-          "devices": "devices"}
-_NUM = (r"(?<![\w.])\d[\d,]*(?:\.\d+)?(?:\s*%|\s*(?:internet )?(?:ms|mb/s|mbps|db|outages?|days?|hours?|hrs?|weeks?|minutes?|devices?)\b)?"
+          "devices": "devices", "times": "x"}
+_NUM = (r"(?<![\w.])\d[\d,]*(?:\.\d+)?(?:\s*%|\s*(?:internet )?(?:ms|mb/s|mbps|db|outages?|days?|hours?|hrs?|weeks?|minutes?|devices?|times(?= (?:the|its|their|as)\b))\b)?"
         r"(?![\w%])")
 _NUMWORD = r"\b(?:one|two|three|four|five|six|seven|eight|nine|ten) (?:outages?|days?|hours?|weeks?)\b"
 _WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
@@ -307,6 +307,8 @@ class _Reader:
             return Claim(None, cue or "period", value, unit)
         if re.search(r"\b(?:last|past)\s+$", before, re.I):
             return Claim(None, "period", value, unit)   # "the last 182.4 ms": a time span with a measurement's unit
+        if unit == "x":
+            return Claim(None, "ratio", value, unit)   # "22.9 times the median" compares two readings; it is not a peak
         if unit == "outages":
             return Claim("uptime", "count", value, unit)
         pool = self.group + [r for r in self.target if r not in self.group]

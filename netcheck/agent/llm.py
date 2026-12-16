@@ -524,12 +524,15 @@ class Narrator:
                 "models": list(MODEL_OPTIONS), "message": "Loading the local model…"}
 
     def _chat(self, source: str, *, model: str | None = None, system: str | None = None,
-              warmup: bool = False, schema: dict | None = None, predict: int = 80) -> str:
+              warmup: bool = False, schema: dict | None = None, predict: int = 80,
+              temperature: float = 0, seed: int | None = None) -> str:
         if model is not None and model != MODEL:
             raise ValueError("unsupported local model")
         model = MODEL
-        options = {"temperature": 0, "num_ctx": NUM_CTX, "num_predict": 1 if warmup else min(max(predict, 1), 200),
+        options = {"temperature": min(max(float(temperature), 0.0), 1.0), "num_ctx": NUM_CTX, "num_predict": 1 if warmup else min(max(predict, 1), 200),
                    "stop": ["\n\n", "</data>", "Example answer:"]}
+        if seed is not None:
+            options["seed"] = int(seed)
         body_data = {"model": model, "stream": False,
                      "keep_alive": WARM_KEEP_ALIVE if warmup else KEEP_ALIVE,
                      "options": options,

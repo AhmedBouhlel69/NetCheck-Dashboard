@@ -30,6 +30,7 @@ from .audit import KPIS as AUDIT_KPIS, GROUPS as AUDIT_GROUPS, Audit, to_csv_row
 from .agent.timeline import recent_timeline
 from .agent.service import InvestigationService, summary as investigation_summary
 from .agent.llm import MODEL_OPTIONS, Narrator
+from .agent import chat_stats
 from .agent.interpreter import ChartRequest, interpret
 from .behavior import Behavior
 from .control import Control, valid_mac
@@ -2097,7 +2098,9 @@ def narrator_feedback(investigation_id: str, req: NarratorFeedbackReq):
 @app.post("/api/agent/interpret")
 def interpret_charts(req: ChartRequest):
     job = investigations.get(req.investigation_id) if req.investigation_id and req.notes else None
-    return interpret(req, narrator, job)
+    result = interpret(req, narrator, job)
+    chat_stats.record(result)
+    return result
 
 
 @app.get("/api/agent/narrator")
@@ -2184,7 +2187,7 @@ def notifications(days: int = 7):
 @app.get("/api/agent/overview")
 def agent_overview():
     """Everything the local model has written lately, for the Home card and Settings."""
-    return investigations.ai_overview(narrator.status(), days=7)
+    return {**investigations.ai_overview(narrator.status(), days=7), "chat": chat_stats.snapshot()}
 
 
 @app.get("/api/analyst/brief")

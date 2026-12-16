@@ -522,40 +522,7 @@ QUESTIONS = ["is my connection ok", "ok so should I be worried", "anything weird
              "is this good enough for online gaming?", "can I do zoom calls on this", "will netflix buffer tonight?",
              "which one matters more for video calls?", "how's my ping", "what about the other one", "what should I do",
              "tell me more", "explain like I'm 5", "how was the last 7 days", "how is my uptime"]
-_AMOUNT = re.compile(r"\d[\d,]*(?:\.\d+)? ?(?:ms|%|Mb/s|outages?|hours|days)\b|\b\d+m \d+s\b")
-_LEADS = [("Your connection looks mostly fine", "Your connection looks fine"), ("Yes, these readings look good for", "Probably not great for"),
-          ("Mostly yes for", "Yes, these readings look good for"), ("Probably not great for", "Mostly yes for"),
-          ("There are some real problems", "Everything in this snapshot looks healthy"),
-          ("Nothing stands out as a problem", "There are some real problems"), ("Not seriously", "Yes, some of this deserves attention")]
-
-
-def _mutations(text):
-    """(kind, wrong text) pairs where the kind of error applies to this text."""
-    found = []
-    amounts = list(dict.fromkeys(m[0] for m in _AMOUNT.finditer(text)))
-    if len(amounts) >= 2:
-        a, b = amounts[0], amounts[1]
-        found.append(("swap numbers", text.replace(a, "\0").replace(b, a).replace("\0", b)))
-    times = re.findall(r"\b(\d{1,2}) ([A-Z][a-z]{2}) (\d{1,2}):(\d{2})\b", text)
-    if times:
-        d, mo, h, mi = times[0]
-        found.append(("scramble time", text.replace(f"{d} {mo} {h}:{mi}", f"{h} {mo} {d}:{mi}")))
-    for old, new in ((" was good", " was not good"), (" was fair", " was not fair"), ("in good shape", "not in good shape")):
-        if old in text:
-            found.append(("negate rating", text.replace(old, new, 1)))
-    grades = [g for g in ("good", "fair", "poor") if re.search(rf"\b{g}\b(?! range)", text)]
-    for g in grades:
-        other = "poor" if g != "poor" else "good"
-        found.append(("change rating", re.sub(rf"\b{g}\b(?! range)", other, text, count=1)))
-    for old, new in _LEADS:
-        if old in text:
-            found.append(("flip verdict", text.replace(old, new, 1)))
-    if "No packet loss was recorded" in text:
-        found.append(("invent loss", text.replace("No packet loss was recorded", "Packet loss reached 5% at its worst")))
-    m = re.search(r"packet loss reached (\d+(?:\.\d+)?)%", text)
-    if m:
-        found.append(("deny loss", text.replace(m[0], "no packet loss was recorded")))
-    return [(k, t) for k, t in found if t != text]
+from netcheck.agent.chat_eval import mutations as _mutations  # noqa: E402  (one copy of the error shapes, shared with the eval)
 
 
 def test_the_claim_layer_catches_every_kind_of_error_for_every_planner():
