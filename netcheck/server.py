@@ -1544,6 +1544,27 @@ async def opt_apply(req: ActionReq):
     return res
 
 
+def _fix_effects() -> dict:
+    """Before and after each applied fix, with its "Did it help?" text (Qwen's only when it is on and passes the checks)."""
+    from .agent import fixcheck
+    applied = fixcheck.applied_fixes()
+    out = {}
+    for action, info in applied.items():
+        if not isinstance(info, dict) or not info.get("at"):
+            continue
+        try:
+            result = fixcheck.before_after(investigations.db_path, action, float(info["at"]), others=applied)
+            out[action] = investigations.fix_effect(result)
+        except Exception as e:  # one unreadable fix must not hide the others
+            print("fix effect error:", action, e)
+    return out
+
+
+@app.get("/api/optimize/effects")
+async def opt_effects():
+    return await asyncio.to_thread(_fix_effects)
+
+
 @app.post("/api/optimize/undo")
 async def opt_undo(req: ActionReq):
     res = await asyncio.to_thread(optimize.undo, req.id)

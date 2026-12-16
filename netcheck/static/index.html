@@ -624,6 +624,10 @@ form.login .full { grid-column: span 2; }
 .opt-row .t { font-weight: 600; }
 .opt-row ul { margin: 6px 0 0; padding-left: 18px; color: var(--text-2); font-size: 13px; }
 .opt-row ul li { margin: 2px 0; }
+.opt-effect { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; }
+.opt-effect .eh { font-size: 12px; font-weight: 600; color: var(--text-2); }
+.opt-effect .ai-block { margin: 4px 0 0; } .opt-effect .ai-text { margin: 0; }
+.opt-effect details { margin-top: 4px; color: var(--text-2); } .opt-effect summary { cursor: pointer; font-size: 12px; }
 .opt-row .act { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; min-width: 170px; }
 .opt-row .act .sub { text-align: right; max-width: 220px; }
 .ok-msg { color: var(--good-text); font-size: 12px; font-weight: 500; }
@@ -2788,7 +2792,33 @@ function niceMax(v) { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Ma
 
 // ---------- optimize ----------
 const ST = {good: ["good", "Good"], warning: ["warning", "Can improve"], serious: ["critical", "Problem"], info: ["", "Info"]};
-let optData = null, optMsg = {};
+let optData = null, optMsg = {}, optEffects = {}, effectTries = 0, effectTimer = null;
+// "Did it help?": NetCheck's before/after for each applied fix, explained by the local AI when it is on.
+const EFFECT_ROW = {better: "better", worse: "worse", "no clear change": "about the same"};
+function fmtEffect(v, unit) { return v == null ? "n/a" : (Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(1)) + " " + unit; }
+function effectBlock(e) {
+  const box = document.createElement("div"); box.className = "opt-effect";
+  const head = document.createElement("div"); head.className = "eh"; head.textContent = "Did it help?";
+  const meta = {...(e.narrator || {}), source: e.source};
+  const body = window.NCAI ? NCAI.block(e.text, meta) : Object.assign(document.createElement("p"), {textContent: e.text});
+  box.append(head, body);
+  const rows = (e.rows || []).filter(r => r.before != null || r.after != null);
+  if (rows.length) {
+    const d = document.createElement("details");
+    d.innerHTML = `<summary>Before and after (3 days each side)</summary><ul>${rows.map(r =>
+      `<li>${esc(r.label)}: ${esc(fmtEffect(r.before, r.unit))} → ${esc(fmtEffect(r.after, r.unit))} · ${esc(EFFECT_ROW[r.result] || r.result)}</li>`).join("")}</ul>`;
+    box.append(d);
+  }
+  return box;
+}
+async function loadEffects(fresh) {
+  if (fresh) effectTries = 0;
+  clearTimeout(effectTimer);
+  try { optEffects = await api("/api/optimize/effects"); } catch { return; }
+  renderOpt();
+  // The local AI writes in the background: look again a few times while any text is still pending.
+  if (Object.values(optEffects).some(e => e.status === "pending") && effectTries++ < 4) effectTimer = setTimeout(loadEffects, 8000);
+}
 function renderOpt() {
   const O = optData; if (!O || !O.findings) return;
   NC.publish("optimize", O);
@@ -2800,11 +2830,14 @@ function renderOpt() {
       <span class="sub">${esc(a.note || "")}${a.admin ? " Windows asks for admin permission." : ""}</span>`;
     if (ap) act += `<span class="ok-msg">✓ ${ap.at ? "Applied " + new Date(ap.at*1000).toLocaleDateString() : "On"}</span><button data-undo="${esc(f.undo_id || a?.id || f.id)}">Undo</button>`;
     if (m) act += `<span class="${m.ok ? "ok-msg" : "err"}" style="text-align:right;max-width:240px">${esc(m.text)}</span>`;
+    const ek = ap?.at && optEffects[f.undo_id || a?.id || f.id] ? (f.undo_id || a?.id || f.id) : "";
     return `<div class="opt-row" data-tone="${cls}"><div class="st"><span class="dot ${cls}"></span>${label}</div>
       <div><div class="t">${esc(f.title)}</div><div>${esc(f.summary)}</div>
-        ${f.details?.length ? `<ul>${f.details.map(d => `<li>${esc(d)}</li>`).join("")}</ul>` : ""}</div>
+        ${f.details?.length ? `<ul>${f.details.map(d => `<li>${esc(d)}</li>`).join("")}</ul>` : ""}
+        ${ek ? `<div data-effect="${esc(ek)}"></div>` : ""}</div>
       <div class="act">${act}</div></div>`;
   }).join("") + "</div>";
+  document.querySelectorAll("#optBody [data-effect]").forEach(n => n.replaceWith(effectBlock(optEffects[n.dataset.effect])));
   document.querySelectorAll("[data-act]").forEach(b => b.onclick = () => optAction(b, b.dataset.act, false));
   document.querySelectorAll("[data-undo]").forEach(b => b.onclick = () => optAction(b, b.dataset.undo, true));
 }
@@ -2844,7 +2877,7 @@ async function optAction(btn, id, isUndo) {
 async function runOpt(quiet) {
   const b = $("#btnOpt"); b.disabled = true; b.classList.add("spin");
   if (!quiet) $("#optMeta").textContent = "analyzing (about 20 s)…";
-  try { optData = await api("/api/optimize/analyze", {method: "POST"}); renderOpt(); }
+  try { optData = await api("/api/optimize/analyze", {method: "POST"}); renderOpt(); loadEffects(true); }
   catch (e) { $("#optMeta").textContent = "analysis failed: " + e.message; }
   b.disabled = false; b.classList.remove("spin");
 }
@@ -2856,7 +2889,7 @@ $("#btnOpt").onclick = () => { optMsg = {}; runOpt(); };
   const last = await api("/api/test").catch(() => ({}));
   if (last.gateway) renderTest(last); else runTest();
   refreshDevices();
-  api("/api/optimize").then(o => { if (o.findings) { optData = o; renderOpt(); } }).catch(() => {});
+  api("/api/optimize").then(o => { if (o.findings) { optData = o; renderOpt(); loadEffects(true); } }).catch(() => {});
   setInterval(refreshLive, 3000);
   setInterval(refreshDevices, 5000);
 })();
