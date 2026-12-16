@@ -13,7 +13,7 @@ let H = null, svcCat = {};
 const ms = v => v == null ? "–" : `${Math.round(v)} ms`;
 const pct = v => v == null ? "–" : (v >= 99.95 && v < 100 ? v.toFixed(2) : v.toFixed(v >= 99 ? 2 : 1)) + "%";
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
-const svcName = s => String(s || "").replace(/^unnamed servers \((.*)\)$/, "unnamed ($1)").replace(/ \((CDN, )?many apps\)$/, "").replace(/ \(incl\. YouTube\)$/, " / YouTube");
+const svcName = s => String(s || "").replace(/^unnamed servers \((.*)\)$/, "unnamed ($1)").replace(/ \((CDN, )?many apps\)$/, "");
 const letter = s => (svcName(s).match(/[A-Za-z0-9]/) || ["?"])[0].toUpperCase();
 
 function routerState() {

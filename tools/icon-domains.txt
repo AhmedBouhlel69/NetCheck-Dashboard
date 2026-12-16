@@ -1,0 +1,533 @@
+# NetCheck's curated icons. Each row is a slug followed by its domains.
+# Exact hosts take priority over parent domains. A slug alone selects an icon for device or product names.
+1dot1dot1dot1 1.1.1.1 one.one.one.one
+1password 1password.ca 1password.com 1password.eu
+9gag 9cache.com 9gag.com
+acer acer.com
+activision activision.com callofduty.com
+adguard adguard-dns.com adguard.com adguard.io adguard.org
+adobe adobe.com adobe.io adobe.net adobecc.com adobecqms.net adobeexchange.com adobelogin.com typekit.net
+airbnb airbnb.com muscache.com
+airtable airtable.com airtableusercontent.com
+akamai akam.net akamai.com akamai.net akamaiedge.net akamaihd.net akamaistream.net akamaitechnologies.com akamaized.net edgekey.net edgesuite.net
+alexa alexa.amazon.com alexa.com
+alibabacloud alibabacloud.com aliyun.com
+alibabadotcom alibaba.com alicdn.com
+alienware alienware.com
+aliexpress aliexpress.com aliexpress.ru aliexpress.us
+alpinelinux alpinelinux.org
+amazon a2z.com amazon-adsystem.com amazon.ae amazon.ca amazon.co.jp amazon.co.uk amazon.com amazon.com.br amazon.de amazon.dev amazon.es amazon.fr amazon.in amazon.it media-amazon.com ssl-images-amazon.com
+amd amd.com
+android android.clients.google.com android.com
+androidstudio developer.android.com
+anthropic anthropic.com
+anydesk anydesk.com
+apple aaplimg.com apple-dns.net apple.co.uk apple.com cdn-apple.com mzstatic.com news.apple.com
+applearcade arcade.apple.com
+applemusic applemusic.com music.apple.com
+applepay applepay.apple.com
+applepodcasts podcasts.apple.com
+appletv tv.apple.com
+appstore apps.apple.com
+archlinux archlinux.org
+arduino arduino.cc
+arlo arlo.com
+asana asana.com
+asus asus.com asuscomm.com
+atandt att.com att.net
+atlassian atlassian.com
+audi
+audible audible.com
+audiomack audiomack.com
+auth0 auth0.com
+avast avast.com avg.com
+avira avira.com
+avm avm.de
+aws amazonaws.com amazonaws.com.cn aws.amazon.com awsglobalaccelerator.com cloudfront.net s3.amazonaws.com
+azure azure-api.net azure.com azure.net azuredge.net azureedge.net azurefd.net azurestaticapps.net azurewebsites.net blob.core.windows.net windows.net
+backblaze backblaze.com backblazeb2.com
+baidu baidu.com bdstatic.com
+bambulab bambulab.com
+bandcamp bandcamp.com bcbits.com
+battledotnet battle.net blizzard.com blizzard.net
+behance behance.com behance.net
+bereal bereal.com
+bilibili biliapi.net bilibili.com bilivideo.com hdslb.com
+binance binance.com
+bing bing.com bing.net bingapis.com
+bitbucket bitbucket.org
+bitdefender bitdefender.com
+bittorrent
+bitwarden bitwarden.com bitwarden.eu
+blackberry
+blogger blogger.com blogspot.com
+bluesky bsky.app bsky.social
+bmw
+bookingdotcom booking.com bstatic.com
+bose bose.com
+box box.com boxcdn.net
+brave brave.com
+bungie bungie.net
+bunnydotnet b-cdn.net bunny.net bunnyinfra.net
+calendly calendly.com
+centos centos.org
+chessdotcom chess.com chesscomfiles.com
+cisco cisco.com
+claude claude.ai claude.com claudeusercontent.com
+claudecode code.claude.com
+clickup clickup.com
+cloudflare cdnjs.com cloudflare-dns.com cloudflare-ipfs.com cloudflare.com cloudflare.net cloudflareaccess.com cloudflareclient.com cloudflareinsights.com cloudflarestream.com cloudflarewarp.com
+cloudflarepages pages.dev
+cloudflareworkers workers.dev
+cloudinary cloudinary.com
+cnn cnn.com cnn.io
+codeberg codeberg.org
+codesandbox codesandbox.io csb.app
+coinbase coinbase.com
+confluence confluence.atlassian.com
+contabo contabo.com contabo.net
+corsair corsair.com
+counterstrike counter-strike.net
+coursera coursera.org
+creality
+crunchyroll crunchyroll.com crunchyrollsvc.com vrv.co
+curseforge cursecdn.com curseforge.com
+cursor cursor.com cursor.sh
+dailymotion dailymotion.com dailymotion.net dmcdn.net
+dashlane dashlane.com
+datadog datadoghq.com datadoghq.eu
+dazn dazn.com daznservices.com
+debian debian.org
+deepl deepl.com
+deepseek deepseek.com
+deezer deezer.com dzcdn.net
+dell dell.com
+deutschetelekom telekom.de telekom.net
+devdotto dev.to
+digitalocean digitalocean.com digitaloceanspaces.com ondigitalocean.app
+discord discord.com discord.gg discord.gift discord.media discordapp.com discordapp.net discordcdn.com discordstatus.com
+disqus disqus.com disquscdn.com
+dji dji.com
+docker docker.com docker.io docker.net
+dota2 dota2.com
+dribbble dribbble.com
+dropbox dropbox-dns.com dropbox.com dropboxapi.com dropboxstatic.com dropboxusercontent.com
+duckduckgo ddg.gg duck.com duckduckgo.com
+duolingo duolingo.cn duolingo.com
+ea ea.com eaassets-a.akamaihd.net easports.com origin.com
+easyjet easyjet.com
+ebay ebay.co.uk ebay.com ebay.de ebay.fr ebay.it ebayimg.com ebaystatic.com
+ecosia ecosia.org
+ecovacs
+edx edx.org
+elevenlabs elevenlabs.io
+emby emby.media
+epicgames epicgames.com epicgames.dev epicgames.net epicgamescdn.com
+epson epson.com epson.net
+esphome esphome.io
+espressif espressif.com
+etsy etsy.com etsystatic.com
+evernote evernote.com
+expedia expedia.com
+expressvpn expressvpn.com
+facebook facebook.com facebook.net fb.com fb.me fbsbx.com
+faceit faceit.com
+fairphone
+fandom fandom.com nocookie.net wikia.com
+fastly fastly.com fastly.net fastlylb.net
+figma figma.com figma.net
+fing fing.com
+firebase firebase.google.com firebaseapp.com firebaseio.com web.app
+firefox firefox.com firefox.net mozilla.com mozilla.net mozilla.org
+firewalla firewalla.com
+fitbit fitbit.com
+fivem cfx.re fivem.net
+flickr flickr.com staticflickr.com
+flydotio fly.dev fly.io
+ford
+fortinet fortiguard.com fortinet.com
+fortnite fortnite.com
+freebsd freebsd.org
+frigate
+fritz fritz.box fritz.com
+fujitsu
+gandi gandi.net
+garmin garmin.com
+gcore gcore.com gcorelabs.com
+genius genius.com
+giphy giphy.com
+github ghcr.io github-cloud.s3.amazonaws.com github.blog github.com github.dev github.io githubassets.com githubcopilot.com githubusercontent.com
+githubactions actions.githubusercontent.com
+githubpages pages.github.com
+gitlab gitlab.com gitlab.io gitlab.net
+gldotinet gl-inet.com glinet.com
+glovo glovoapp.com
+gmail gmail.com googlemail.com mail.google.com
+godaddy godaddy.com
+gogdotcom gog-statics.com gog.com
+google 1e100.net dns.google g.co ggpht.com goo.gl google.ae google.ca google.co.in google.co.jp google.co.uk google.com google.com.br google.com.sa google.com.tr google.de google.es google.fr google.it google.tn googleadservices.com googleapis.com googleblog.com googleusercontent.com googleweblight.com googlezip.net gstatic.com
+googleadmob admob.com
+googleads ads.google.com doubleclick.net
+googleadsense adsense.google.com googlesyndication.com
+googleanalytics analytics.google.com google-analytics.com
+googleassistant assistant.google.com
+googlecalendar calendar.google.com
+googlecast chromecast.com
+googlechat chat.google.com
+googlechrome chrome.google.com chromestatus.com chromium.org
+googleclassroom classroom.google.com
+googlecloud appspot.com cloud.google.com cloudfunctions.net googlecloud.com run.app
+googlecloudstorage storage.cloud.google.com storage.googleapis.com
+googledocs docs.google.com docs.googleusercontent.com
+googledrive drive.google.com drive.usercontent.google.com
+googleearth earth.google.com
+googlefonts fonts.google.com fonts.googleapis.com fonts.gstatic.com
+googleforms forms.gle forms.google.com
+googlegemini gemini.google.com
+googlehome home.google.com nest.com
+googlekeep keep.google.com
+googlemaps maps.google.com maps.googleapis.com
+googlemeet meet.google.com
+googlemessages messages.google.com
+googlenews news.google.com
+googlepay pay.google.com
+googlephotos photos.google.com
+googleplay gvt1.com play.google.com play.googleapis.com
+googlescholar scholar.google.com
+googlesheets sheets.google.com
+googleslides slides.google.com
+googletagmanager googletagmanager.com tagmanager.google.com
+googletranslate translate.goog translate.google.com
+googletv tv.google
+grammarly grammarly.com
+gravatar gravatar.com
+hbo hbo.com
+hbomax hbo-max.com hbomax.com
+hetzner hetzner.com hetzner.de your-server.de
+homeassistant home-assistant.io nabu.casa
+homebridge homebridge.io
+honor hihonor.com honor.com
+hostinger hostinger.com hostinger.io
+hp hp.com
+htc
+huawei dbankcdn.com dbankcloud.com hicloud.com huawei.com huawei.eu huawei.net huaweicloud.com
+huggingface hf.co hf.space huggingface.co
+humblebundle humblebundle.com
+icloud icloud-content.com icloud.com icloud.net mask-h2.icloud.com mask.icloud.com me.com
+iheartradio iheart.com
+ikea ikea.com
+imdb imdb.com imdbws.com media-imdb.com
+imessage
+imgur imgur.com
+imou imou.com imoulife.com
+instagram cdninstagram.com ig.me instagr.am instagram.com
+intel intel.com
+internetarchive archive.org
+ionos ionos.com ionos.de
+ios
+irobot irobot.com
+itchdotio itch.io
+itunes itunes.apple.com itunes.com
+jbl
+jellyfin jellyfin.org
+jetbrains jetbrains.com jetbrains.net
+jira atlassian.net jira.com
+jitsi jit.si jitsi.org
+jsdelivr jsdelivr.com jsdelivr.net
+junipernetworks juniper.net
+kaggle kaggle.com kaggleusercontent.com
+kahoot kahoot.com kahoot.it
+kakaotalk kakao.com kakaocdn.net
+kalilinux kali.org
+kasasmart kasasmart.com
+kaspersky kaspersky.com
+keenetic keenetic.com keenetic.net
+keycdn keycdn.com kxcdn.com
+khanacademy kastatic.org khanacademy.org
+kick kick.com
+kik kik.com
+klarna klarna.com
+kodi kodi.tv
+kofi ko-fi.com
+kyocera
+lastdotfm last.fm lastfm.freetls.fastly.net
+lastpass lastpass.com
+leagueoflegends leagueoflegends.com lolesports.com
+lenovo lenovo.com
+letterboxd letterboxd.com ltrbxd.com
+lg lg.com lge.com lgtvsdp.com
+lichess lichess.org
+lifx lifx.com
+line line-apps.com line-scdn.net line.biz line.me linecorp.com
+linkedin licdn.com linkedin.com lnkd.in
+linksys linksys.com
+linux kernel.org linux.org
+linuxmint linuxmint.com
+lmstudio lmstudio.ai
+macos
+malwarebytes malwarebytes.com
+manjaro manjaro.org
+mastercard mastercard.com
+mastodon joinmastodon.org mastodon.online mastodon.social
+matrix matrix.org
+mattermost mattermost.com
+max max.com
+mcafee mcafee.com
+mediafire mediafire.com
+medium medium.com
+meetup meetup.com
+mega mega.co.nz mega.io mega.nz
+meizu meizu.com
+messenger m.me messenger.com
+meta fbcdn.net meta.com meta.net tfbnw.net
+metaai meta.ai
+microsoft aka.ms live.com microsoft.com microsoft.net microsoft365.com microsoftazure.com microsoftonline-p.com microsoftonline.com msecnd.net msedge.com msedge.net msft.net msftauth.net msftauthimages.net msftconnecttest.com msftncsi.com msn.com msn.net office.com office.net sharepoint.com trafficmanager.net visualstudio.com vscode.dev
+microsoft-teams teams.cloud.microsoft teams.live.com teams.microsoft.com
+mihoyo hoyolab.com hoyoverse.com mihoyo.com
+mikrotik mikrotik.com
+miro miro.com
+mistralai mistral.ai
+mixcloud mixcloud.com
+modrinth modrinth.com
+motorola motorola.com
+mozilla mozilla.cloud
+msi msi.com
+mullvad mullvad.net
+musicbrainz musicbrainz.org
+namecheap namecheap.com
+netflix netflix.com netflix.net netflixdnstest.com nflxext.com nflximg.com nflximg.net nflxso.net nflxvideo.net
+netgear netgear.com routerlogin.net
+netlify netlify.app netlify.com
+newyorktimes nyt.com nytimes.com
+nextcloud nextcloud.com
+nextdns nextdns.io
+nextdoor nextdoor.com
+nintendo-switch nintendo-europe.com nintendo.co.jp nintendo.co.uk nintendo.com nintendo.net
+nodedotjs nodejs.org
+nokia nokia.com
+nordvpn nordvpn.com
+norton norton.com nortonlifelock.com
+notebooklm notebooklm.google.com
+notion notion.com notion.site notion.so notionusercontent.com
+npm npmjs.com npmjs.org
+nuget nuget.org
+nvidia nvidia.com
+obsidian obsidian.md
+oculus oculus.com oculuscdn.com
+odnoklassniki ok.ru
+odysee odysee.com
+okta okta.com
+ollama ollama.ai ollama.com
+omadacloud omadacloud.com
+onedrive 1drv.com 1drv.ms onedrive.com onedrive.live.com
+oneplus oneplus.com oneplus.net
+onlyfans onlyfans.com
+openai chat.com chatgpt.com oaistatic.com oaiusercontent.com openai.com sora.com
+openbsd openbsd.org
+openhab
+openmediavault openmediavault.org
+openrouter openrouter.ai
+opensuse opensuse.org
+openvpn openvpn.com openvpn.net
+openwrt openwrt.org
+opera opera-api.com opera-mini.net opera.com
+opnsense opnsense.org
+oppo oppo.com
+orange orange-business.com orange.com orange.fr orange.tn
+ovh ovh.com ovh.fr ovh.net ovhcloud.com
+owncloud owncloud.com
+p-bulb tuya.com tuyacn.com tuyaeu.com tuyaus.com
+p-camera blinkforhome.com dahua.com dahuasecurity.com ezviz.com ezvizlife.com hik-connect.com hikvision.com reolink.com
+p-cart jumia.com jumia.com.tn jumia.dz jumia.eg jumia.ma jumia.tn shein.com temu.com temuapp.com
+p-cloud edgecastcdn.net edgio.net
+p-folder sendgb.com
+p-game garena.com garena.live minecraft.net minecraftservices.com mojang.com
+p-mail hotmail.com live.fr outlook.com outlook.live.com outlook.office.com
+p-network globalnet.tn gnet.tn hexabyte.tn ooredoo.tn telecom.tn topnet.tn tunisie-telecom.tn
+p-news aljazeera.com aljazeera.net bbc.co.uk bbc.com bbci.co.uk france24.com reuters.com
+p-shield eset.com eset.eu
+p-video aiv-cdn.net amazonvideo.com bamgrid.com disney.com disneyplus.com dplus.com hulu.com huluim.com media-amazonvideo.com peacocktv.com primevideo.com shahid.mbc.net shahid.net youtubeeducation.com
+panasonic
+pandora pandora.com
+paramountplus paramountplus.com
+patreon patreon.com patreonusercontent.com
+payoneer payoneer.com
+paypal paypal.com paypal.me paypalobjects.com
+perplexity perplexity.ai pplx.ai
+pfsense pfsense.org
+philipshue meethue.com philips-hue.com
+pihole pi-hole.net
+pinterest pinimg.com pinterest.com
+playstation playstation.com playstation.net sonyentertainmentnetwork.com
+playstation3
+playstation4 ps4.playstation.net
+playstation5 ps5.playstation.net
+plex plex.direct plex.tv
+pnpm pnpm.io
+pocketcasts pca.st pocketcasts.com
+poe poe.com
+privateinternetaccess privateinternetaccess.com
+proton proton.ch proton.me
+protoncalendar calendar.proton.me
+protondrive drive.proton.me
+protonmail mail.proton.me pm.me protonmail.ch protonmail.com
+protonvpn protonvpn.com protonvpn.net
+proxmox proxmox.com
+pubg pubg.com pubgmobile.com
+pypi pypi.org pythonhosted.org
+python python.org
+qnap myqnapcloud.com qnap.com
+qq qq.com
+quad9 quad9.net
+quizlet quizlet.com
+quora quora.com
+qwant qwant.com
+qwen qwen.ai
+railway railway.app railway.com
+raspberrypi raspberrypi.com raspberrypi.org
+razer razer.com
+reddit redd.it reddit.com redditinc.com redditmedia.com redditspace.com redditstatic.com
+redhat redhat.com
+render onrender.com render.com
+replicate replicate.com replicate.delivery
+replit repl.co replit.com replit.dev
+republicofgamers rog.asus.com
+revolut revolut.com
+ring ring.com
+riotgames riotcdn.net riotgames.com riotgames.net
+roblox rbxcdn.com roblox.cn roblox.com
+rockstargames rockstarcdn.com rockstargames.com
+roku roku.com
+rottentomatoes rottentomatoes.com
+rubygems rubygems.org
+rumble rumble.com
+rustdesk rustdesk.com
+ryanair ryanair.com
+safari
+samsung samsung.com samsung.net samsungapps.com samsungcloud.com samsungosp.com samsungqbe.com
+scaleway online.net scaleway.com scaleway.fr
+sentry sentry-cdn.com sentry.io
+serverfault serverfault.com
+shazam shazam.com
+shelly shelly.cloud shelly.com
+shopee shopee.com
+shopify myshopify.com shop.app shopify.com shopifycdn.com
+signal signal.art signal.me signal.org whispersystems.org
+sinaweibo weibo.com
+skype skype.com skypeassets.com
+slack slack-edge.com slack-imgs.com slack.com slackb.com
+smartthings smartthings.com
+snapchat sc-cdn.net snap.com snapads.com snapchat.com snapkit.com
+sonos sonos.com sonosradio.com
+sony sony.co.jp sony.com sony.net
+soundcloud sndcdn.com soundcloud.com
+speedtest ookla.com ooklaserver.net speedtest.net speedtestcustom.com
+spotify scdn.co spoti.fi spotify.com spotify.link spotify.net spotifycdn.com spotifycdn.net
+stackexchange stackexchange.com stackoverflow.blog
+stackoverflow sstatic.net stackoverflow.com
+starz starz.com
+steam steam-chat.com steamcommunity.com steamcontent.com steamgames.com steampowered.com steamserver.net steamstatic.com steamusercontent.com valve.net
+steamdb steamdb.info
+steamdeck steamdeck.com
+strava strava.com
+stremio strem.io stremio.com
+stripe stripe.com stripe.network
+substack substack.com substackcdn.com
+suno suno.ai suno.com
+supabase supabase.co supabase.com
+supercell clashofclans.com supercell.com supercell.net
+superuser superuser.com
+surfshark surfshark.com
+suse suse.com
+synology quickconnect.to synology.cn synology.com synology.me
+tado
+tailscale tailscale.com tailscale.io
+taobao taobao.com
+tasmota tasmota.github.io
+teamspeak teamspeak.com
+teamviewer teamviewer.com
+ted ted.com
+telegram t.me telegram-cdn.org telegram.dog telegram.me telegram.org
+tesla tesla.com
+theguardian guim.co.uk theguardian.com
+themoviedatabase themoviedb.org tmdb.org
+thewashingtonpost washingtonpost.com
+thinkpad thinkpad.com
+threads threads.com threads.net
+threema threema.ch
+thunderbird thunderbird.net
+tidal tidal.com tidalhifi.com
+tiktok bytedance.com bytefcdn-oversea.com byteimg.com byteoversea.com ibytedtos.com musical.ly tiktok.com tiktokcdn-eu.com tiktokcdn-us.com tiktokcdn.com tiktokrow-cdn.com tiktokstaticb.com tiktokv.com
+tinder gotinder.com tinder.com
+todoist todoist.com
+torproject torproject.org
+toshiba toshiba.com
+toyota
+tplink tapo.com tp-link.com tplink.com tplinkcloud.com tplinkdns.com tplinknbu.com tplinkwifi.net
+trakt trakt.tv
+trello trello.com
+tripadvisor tripadvisor.com
+trivago trivago.com
+truenas truenas.com
+tubi tubitv.com
+tumblr tumblr.com
+twitch jtvnw.net ttvnw.net twitch.tv twitchcdn.net twitchsvc.net
+uber uber.com ubercdn.com
+ubereats ubereats.com
+ubiquiti ubnt.com ui.com unifi.ui.com
+ubisoft ubi.com ubisoft.com ubisoftconnect.com
+ubuntu canonical.com ubuntu.com ubuntu.net
+udemy udemy.com udemycdn.com
+unity unity.com unity3d.com
+unpkg unpkg.com
+unraid unraid.net
+unrealengine unrealengine.com
+valorant playvalorant.com
+valve valvesoftware.com
+vercel vercel.app vercel.com
+verizon verizon.com verizon.net
+viber viber.com viber.net
+vimeo vimeo.com vimeocdn.com
+vinted vinted.com vinted.net
+virustotal virustotal.com
+visa visa.com
+vivaldi vivaldi.com
+vivo vivo.com
+vk userapi.com vk.com vk.me vk.ru
+vlcmediaplayer videolan.org
+vodafone vodafone.co.uk vodafone.com vodafone.de
+volkswagen volkswagen.com volkswagen.de
+vultr vultr.com
+w3schools w3schools.com
+waze waze.com
+wearos
+wechat wechat.com wechatapp.com weixin.com weixin.qq.com
+wemo wemo.com
+wetransfer we.tl wetransfer.com
+whatsapp wa.me whatsapp.biz whatsapp.com whatsapp.net
+wikidata wikidata.org
+wikimediacommons commons.wikimedia.org
+wikipedia wikimedia.org wikipedia.com wikipedia.org
+windows download.windowsupdate.com update.microsoft.com windows.com windowsupdate.com
+wire wire.com
+wireguard wireguard.com wireguard.net
+wise transferwise.com wise.com
+wordpress wordpress.com wp.com
+wyze wyze.com wyzecam.com
+x t.co twimg.com twitter.com x.com
+xbox gamepass.com xbox.com xboxlive.com xboxservices.com
+xiaohongshu xhscdn.com xiaohongshu.com
+xiaomi mi.com miui.com miwifi.com xiaomi.com xiaomi.net
+yahoo yahoo.co.jp yahoo.co.uk yahoo.com yahoo.de yahoo.fr yahoo.net ymail.com
+youtube googlevideo.com youtu.be youtube-nocookie.com youtube.com youtube.googleapis.com youtubecdn.com youtubei.googleapis.com yt.be ytimg.com ytimg.l.google.com
+youtubegaming gaming.youtube.com
+youtubekids youtubekids.com
+youtubemusic music.youtube.com
+youtubestudio studio.youtube.com
+youtubetv tv.youtube.com
+zalando zalando.com zalando.de zalando.fr
+zalo zalo.me zalo.vn
+zerotier zerotier.com
+zoho zoho.com zoho.eu zohocdn.com
+zoom zoom.com zoom.us zoomcdn.net
+zulip zulip.com zulipchat.com

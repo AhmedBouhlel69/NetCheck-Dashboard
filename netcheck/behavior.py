@@ -24,11 +24,14 @@ KEEP_DAYS = 35
 
 # reverse-DNS suffix -> service. First match wins, so specific names come before the CDNs they run on.
 SERVICES = [
-    (("googlevideo.com", "youtube.com", "ytimg.com"), "YouTube"),
-    (("1e100.net", "google.com", "googleusercontent.com", "gstatic.com", "googleapis.com", "dns.google"), "Google (incl. YouTube)"),
-    (("whatsapp.net", "whatsapp.com"), "WhatsApp"),
-    (("cdninstagram.com", "instagram.com"), "Instagram"),
-    (("fbcdn.net", "facebook.com", "tfbnw.net", "fb.com"), "Meta (Facebook, Instagram, WhatsApp)"),
+    (("googlevideo.com", "youtube.com", "ytimg.com", "youtu.be", "youtube-nocookie.com", "youtubekids.com",
+      "youtubeeducation.com", "youtubecdn.com", "yt.be", "youtube.googleapis.com", "youtubei.googleapis.com",
+      "youtube.l.google.com", "ytimg.l.google.com", "yt3.ggpht.com", "yt3.googleusercontent.com"), "YouTube"),
+    (("1e100.net", "google.com", "googleusercontent.com", "gstatic.com", "googleapis.com", "dns.google"), "Google"),
+    (("whatsapp.net", "whatsapp.com", "whatsapp.biz", "wa.me"), "WhatsApp"),
+    (("cdninstagram.com", "instagram.com", "instagr.am", "ig.me"), "Instagram"),
+    (("facebook.com", "facebook.net", "fb.com", "fb.me", "fbsbx.com"), "Facebook"),
+    (("fbcdn.net", "tfbnw.net", "meta.com", "meta.net"), "Meta"),
     (("nflxvideo.net", "nflxso.net", "netflix.com", "nflximg.net"), "Netflix"),
     (("tiktokcdn.com", "tiktokv.com", "byteoversea.com", "ibytedtos.com", "bytedance.com", "tiktokcdn-us.com"), "TikTok"),
     (("snapchat.com", "sc-cdn.net", "snapads.com"), "Snapchat"),
@@ -103,13 +106,36 @@ def port_kind(proto: str | None, port) -> str:
     return f"{proto or 'other'} port {p}"
 
 
+# Some reverse names identify a product in the host label of a shared domain.
+# Only inspect labels under the matching provider, never unrelated domains.
+_META_PRODUCT = re.compile(r"(?:^|[.-])(whatsapp|wa|instagram|ig|facebook|fblite)(?=[.-]|$)")
+_META_LABELS = {"whatsapp": "WhatsApp", "wa": "WhatsApp", "instagram": "Instagram", "ig": "Instagram",
+                "facebook": "Facebook", "fblite": "Facebook"}
+_YOUTUBE_PRODUCT = re.compile(r"(?:^|[.-])(?:youtubei?|googlevideo|ytimg)(?=[.-]|$)")
+
+
 def service_for(name: str | None) -> str | None:
     """Reverse-DNS name -> service, or the name's own domain when it isn't a known one."""
     if not name:
         return None
-    n = name.lower().rstrip(".")
+    n = name.strip().lower().rstrip(".")
+    if not n:
+        return None
     for suffixes, svc in SERVICES:
-        if any(n == s or n.endswith("." + s) for s in suffixes):
+        for suffix in suffixes:
+            if n == suffix:
+                return svc
+            if not n.endswith("." + suffix):
+                continue
+            host = n[:-(len(suffix) + 1)]
+            if svc == "Google" and _YOUTUBE_PRODUCT.search(host):
+                return "YouTube"
+            if svc in ("Facebook", "Meta"):
+                product = _META_PRODUCT.search(host)
+                if product:
+                    return _META_LABELS[product[1]]
+                if host.startswith(("edge-", "edgeray-")):
+                    return "Meta"
             return svc
     parts = n.split(".")
     if len(parts) >= 3 and parts[-2] in _SECOND_LEVEL and len(parts[-1]) == 2:
@@ -123,10 +149,10 @@ _IPV4 = re.compile(r"^\d+\.\d+\.\d+\.\d+$")
 # address has no reverse-DNS name: Apple and Cloudflare, for example, publish almost none.
 _RANGES = {
     "Apple": ["17.0.0.0/8"],
-    "Google (incl. YouTube)": ["142.250.0.0/15", "172.217.0.0/16", "216.58.192.0/19", "74.125.0.0/16", "173.194.0.0/16",
-                               "209.85.128.0/17", "108.177.0.0/17", "64.233.160.0/19", "34.64.0.0/10", "35.184.0.0/13"],
-    "Meta (Facebook, Instagram, WhatsApp)": ["157.240.0.0/16", "31.13.24.0/21", "31.13.64.0/18", "179.60.192.0/22",
-                                             "129.134.0.0/16", "185.60.216.0/22", "102.132.96.0/20", "163.70.128.0/17"],
+    "Google": ["142.250.0.0/15", "172.217.0.0/16", "216.58.192.0/19", "74.125.0.0/16", "173.194.0.0/16",
+               "209.85.128.0/17", "108.177.0.0/17", "64.233.160.0/19", "34.64.0.0/10", "35.184.0.0/13"],
+    "Meta": ["157.240.0.0/16", "31.13.24.0/21", "31.13.64.0/18", "179.60.192.0/22",
+             "129.134.0.0/16", "185.60.216.0/22", "102.132.96.0/20", "163.70.128.0/17"],
     "Cloudflare": ["104.16.0.0/13", "104.24.0.0/14", "172.64.0.0/13", "162.158.0.0/15", "188.114.96.0/20",
                    "141.101.64.0/18", "108.162.192.0/18", "173.245.48.0/20", "198.41.128.0/17", "1.1.1.0/24", "1.0.0.0/24"],
     "Netflix": ["45.57.0.0/17", "198.38.96.0/19", "108.175.32.0/20", "23.246.0.0/18", "37.77.184.0/21",

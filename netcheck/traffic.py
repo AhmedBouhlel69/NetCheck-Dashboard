@@ -15,10 +15,12 @@ KEEP_DAYS = 400
 # service name (behavior.SERVICES) -> category
 SERVICE_CATEGORY = {
     "YouTube": "Video & music", "Netflix": "Video & music", "TikTok": "Video & music", "Spotify": "Video & music",
-    "Instagram": "Social", "Meta (Facebook, Instagram, WhatsApp)": "Social", "Snapchat": "Social", "X (Twitter)": "Social",
+    "Instagram": "Social", "Facebook": "Social", "Meta": "Social", "Snapchat": "Social", "X (Twitter)": "Social",
+    # Older hourly rows only identify the group. Preserve their categories during rollups.
+    "Meta (Facebook, Instagram, WhatsApp)": "Social", "Google (incl. YouTube)": "Google, Apple & Microsoft",
     "WhatsApp": "Messaging & calls", "Telegram": "Messaging & calls", "Discord": "Messaging & calls",
     "Steam": "Gaming", "PlayStation": "Gaming", "Xbox": "Gaming", "Epic Games": "Gaming", "Riot Games": "Gaming",
-    "Google (incl. YouTube)": "Google, Apple & Microsoft", "Apple": "Google, Apple & Microsoft",
+    "Google": "Google, Apple & Microsoft", "Apple": "Google, Apple & Microsoft",
     "Microsoft": "Google, Apple & Microsoft", "Samsung": "Phone makers' clouds", "Xiaomi": "Phone makers' clouds",
     "Huawei / Honor": "Phone makers' clouds", "Amazon": "Shopping & Amazon",
     "Amazon CloudFront (CDN, many apps)": "Content networks (many apps)", "Amazon Web Services (many apps)": "Content networks (many apps)",
