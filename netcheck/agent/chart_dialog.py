@@ -14,7 +14,7 @@ from datetime import datetime
 
 from . import chart_assessment, claims as cl, uptime_chat
 from .claims import Claim
-from .llm import MODEL, _BAD_MARKUP, _DIRECTION, _UNSAFE, _number_errors
+from .llm import CHAT, MODEL, WAIT_FOR_MODEL_S, _BAD_MARKUP, _DIRECTION, _UNSAFE, _number_errors
 
 
 INTENTS = ("status", "overview", "problems", "use", "why", "when", "compare", "advice",
@@ -499,8 +499,9 @@ def classifier(narrator, slot):
     """Return a classify function that uses Qwen only when it is ready and free."""
     def classify(question, previous):
         state = narrator.status()
-        if state.get("state") != "ready" or state.get("busy") or not slot.acquire(blocking=False):
+        if state.get("state") != "ready" or not slot.acquire(timeout=WAIT_FOR_MODEL_S):
             return None
+        classify.spent = True    # this turn has used its one model call; the caller words nothing more with Qwen
         try:
             schema = {"type": "object", "additionalProperties": False, "required": ["intent", "topics", "use"],
                       "properties": {"intent": {"enum": list(INTENTS)},
@@ -510,7 +511,7 @@ def classifier(narrator, slot):
             if previous:
                 data["previous question"] = previous
             source = json.dumps(data, ensure_ascii=False).replace("<", " ").replace(">", " ")
-            raw = json.loads(narrator._chat(source, model=MODEL, system=_CLASSIFY, schema=schema))
+            raw = json.loads(narrator._chat(source, model=MODEL, system=_CLASSIFY, schema=schema, predict=60, **CHAT))
             intent = raw.get("intent")
             if intent not in INTENTS or intent in ("unknown", "other", "more"):
                 return None
@@ -523,6 +524,7 @@ def classifier(narrator, slot):
             return None
         finally:
             slot.release()
+    classify.spent = False
     return classify
 
 
@@ -1102,7 +1104,7 @@ def reply(req, plan_, narrator, slot):
     if not plan_.compose:
         return result
     state = narrator.status()
-    if not state.get("enabled") or state.get("state") != "ready" or state.get("busy") or not slot.acquire(blocking=False):
+    if not state.get("enabled") or state.get("state") != "ready" or not slot.acquire(timeout=WAIT_FOR_MODEL_S):
         return result
     mode = mode_for(plan_)
     try:
@@ -1110,9 +1112,9 @@ def reply(req, plan_, narrator, slot):
         data = {"earlier": earlier, "question": req.question or "What stands out?", "points": plan_.points}
         source = json.dumps(data, ensure_ascii=False).replace("<", " ").replace(">", " ")
         if mode == "frame":
-            raw = narrator._chat(source, model=MODEL, system=_FRAME_SYSTEM, schema=_FRAME_SCHEMA, predict=90)
+            raw = narrator._chat(source, model=MODEL, system=_FRAME_SYSTEM, schema=_FRAME_SCHEMA, predict=90, **CHAT)
         else:
-            raw = " ".join(narrator._chat(source, model=MODEL, system=_SYSTEM, predict=150).split())
+            raw = " ".join(narrator._chat(source, model=MODEL, system=_SYSTEM, predict=150, **CHAT).split())
     except (ValueError, TypeError, KeyError, AttributeError, OSError, TimeoutError):
         return result
     finally:

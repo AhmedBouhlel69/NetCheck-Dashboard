@@ -218,6 +218,7 @@ class Reply:
     rejected: str = ""
     ms: float = 0.0
     parts: tuple = ()
+    calls: int = 0               # model calls this turn (Phase 2: at most one)
 
 
 def _strip(text):
@@ -237,7 +238,9 @@ class InterpreterAdapter:
 
     def ask(self, q):
         started = time.perf_counter()
+        before = getattr(self.narrator, "calls", 0)
         out = interpret(self.world.request(q, self.history), self.narrator, None, self.world.now.timestamp())
+        calls = getattr(self.narrator, "calls", 0) - before
         ms = (time.perf_counter() - started) * 1000
         text = out.get("answer") or out.get("excerpt") or out.get("finding") or ""
         sources = out.get("sources") or []
@@ -257,7 +260,7 @@ class InterpreterAdapter:
                      dead_end=dead and src != "talk",
                      offered="wording" in out or reason == "unverified" or out.get("source") == "ollama",
                      shown_model=out.get("source") == "ollama", wording=out.get("wording", ""),
-                     rejected=out.get("rejected", "") or ("unverified" if reason == "unverified" else ""), ms=ms)
+                     rejected=out.get("rejected", "") or ("unverified" if reason == "unverified" else ""), ms=ms, calls=calls)
 
 
 class AnalystAdapter:
@@ -441,6 +444,7 @@ class Result:
             "model_offered": len(offered), "model_shown": sum(x.reply.shown_model for x in offered),
             "model_acceptance": _rate(sum(x.reply.shown_model for x in offered), len(offered)),
             "rejection_reasons": dict(rejected.most_common()),
+            "model_calls": sum(x.reply.calls for x in s), "turns_with_2_calls": sum(x.reply.calls > 1 for x in s),
         }
 
 

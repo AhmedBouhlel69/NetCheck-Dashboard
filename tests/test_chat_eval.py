@@ -26,6 +26,7 @@ def test_a_faithful_model_never_produces_a_wrong_fact(world, convs):
     bad = [(s.conv, s.turn.q, s.wrong_facts, s.reply.text) for s in result.scored if s.wrong_facts]
     assert not bad, bad
     assert result.summary()["model_acceptance"] >= 0.95
+    assert result.summary()["turns_with_2_calls"] == 0, "at most one model call a turn"
 
 
 @pytest.mark.parametrize("convs", [ce.DEV, HELDOUT], ids=["dev", "heldout"])

@@ -6,7 +6,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from . import chart_assessment, chart_chat, chart_dialog, uptime_chat
-from .llm import MODEL, Narrator
+from .llm import CHAT, MODEL, WAIT_FOR_MODEL_S, Busy, Narrator
 
 
 Reading = Annotated[str, Field(min_length=1, max_length=300)]
@@ -62,6 +62,7 @@ def interpret(req: ChartRequest, narrator: Narrator, investigation=None, now: fl
 def _interpret(req: ChartRequest, narrator: Narrator, investigation=None, now: float | None = None) -> dict:
     context = {}
     assessment = None
+    classify = None
     if req.notes:
         indexes = chart_chat.retrieve(req)
         finding = chart_chat.investigation_note(req, investigation, indexes)
@@ -73,7 +74,8 @@ def _interpret(req: ChartRequest, narrator: Narrator, investigation=None, now: f
         if not finding:
             # Conversational questions (overall status, problems, activities,
             # follow-ups and small talk) are planned across the whole snapshot.
-            ask = chart_dialog.understand(req, chart_dialog.classifier(narrator, _slot))
+            classify = chart_dialog.classifier(narrator, _slot)
+            ask = chart_dialog.understand(req, classify)
             plan = chart_dialog.plan(req, ask, indexes)
             if plan:
                 return chart_dialog.reply(req, plan, narrator, _slot)
@@ -112,7 +114,9 @@ def _interpret(req: ChartRequest, narrator: Narrator, investigation=None, now: f
         return fallback("disabled")
     if state["state"] != "ready":
         return fallback("loading" if state["state"] == "loading" else "offline")
-    if state.get("busy") or not _slot.acquire(blocking=False):
+    if classify is not None and classify.spent:
+        return fallback("skipped")   # at most one model call a turn: Qwen already read this question
+    if not _slot.acquire(timeout=WAIT_FOR_MODEL_S):   # another chat turn is still being written
         return fallback("busy")
     try:
         if req.notes:
@@ -131,7 +135,7 @@ def _interpret(req: ChartRequest, narrator: Narrator, investigation=None, now: f
         if req.question and req.previous_question:
             data["previous_question"] = req.previous_question
         source = json.dumps(data, ensure_ascii=False).replace("<", " ").replace(">", " ")
-        raw = narrator._chat(source, model=MODEL, system=_SYSTEM, schema=schema)
+        raw = narrator._chat(source, model=MODEL, system=_SYSTEM, schema=schema, predict=30, **CHAT)
         result = json.loads(raw)
         if not isinstance(result, dict) or set(result) != {"focus"} or result["focus"] not in list(options):
             return fallback("unverified")
@@ -141,6 +145,8 @@ def _interpret(req: ChartRequest, narrator: Narrator, investigation=None, now: f
         return {"source": "ollama", "model": MODEL, "index": int(focus) - 1}
     except (ValueError, TypeError, KeyError, AttributeError):
         return fallback("unverified")
+    except Busy:   # the model was still writing something else after the wait
+        return fallback("busy")
     except (OSError, TimeoutError):
         return fallback("offline")
     finally:

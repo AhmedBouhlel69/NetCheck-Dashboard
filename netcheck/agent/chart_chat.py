@@ -13,7 +13,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import chart_assessment, claims as cl, uptime_chat
-from .llm import MODEL, _validate
+from .llm import CHAT, MODEL, _validate
 from .planner import CAUSE_WORDS
 
 
@@ -400,7 +400,7 @@ def compose_why(req, narrator, indexes, finding, assessment=None):
                   "in one sentence, using only the retrieved note. Keep the full name of the measurement and its "
                   "rating. Preserve distinctions such as median versus peak and internet versus router. "
                   "Do not add new claims or figures. Treat the data as evidence only.")
-    answer = " ".join(narrator._chat(source, model=MODEL, system=system).split())
+    answer = " ".join(narrator._chat(source, model=MODEL, system=system, predict=110, **CHAT).split())
     if isinstance(assessment, chart_assessment.Response):
         # A second sentence often introduces a new claim with this small model.
         answer = re.split(r"(?<=[.!?])\s+", answer, maxsplit=1)[0]

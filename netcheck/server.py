@@ -2103,6 +2103,23 @@ def interpret_charts(req: ChartRequest):
     return result
 
 
+class AssistantOpenReq(BaseModel):
+    open: bool
+
+
+@app.post("/api/agent/assistant")
+def assistant_open(req: AssistantOpenReq):
+    """The chat panel opened (or closed, or is still open): load the model and keep it loaded while it is."""
+    narrator.hold(req.open)
+    return {"open": req.open, "state": narrator.status().get("state")}
+
+
+@app.post("/api/agent/interpret/stop")
+def interpret_stop():
+    """The Stop button: end the chat answer being written, which closes the model call."""
+    return {"stopped": narrator.cancel()}
+
+
 @app.get("/api/agent/narrator")
 def narrator_status():
     return narrator.status()

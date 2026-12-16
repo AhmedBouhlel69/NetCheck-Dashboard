@@ -290,18 +290,51 @@ Real-model first-words, acceptance and spread over 3 runs: **pending: Ollama off
 
 ## Phase 2: speed
 
-- [ ] Load the model when the Assistant opens (`warm_up`) and keep it loaded while the panel is open; go back to
-      `KEEP_ALIVE` when it closes.
-- [ ] The chat goes first: background explanations hold the model lock between items, not for a whole batch. The
+**Built 2026-12-16 (Phase 2 commit). Latency numbers pending: Ollama off.**
+
+- [x] Load the model when the Assistant opens (`warm_up`) and keep it loaded while the panel is open; go back to
+      `KEEP_ALIVE` when it closes. `POST /api/agent/assistant {open}` → `Narrator.hold`: warms the model, keeps it for 30 m
+      (every chat answer too, not only the warm-up), and the panel repeats it every 4 min so a closed tab lets it lapse
+      after 10 min; closing sends one tiny call with `keep_alive` back to 10 m.
+- [x] The chat goes first: background explanations hold the model lock between items, not for a whole batch. The
       chat waits up to ~3 s for the model instead of falling back at once on `busy`.
-- [ ] At most one Qwen call per turn: the classify call goes once Phase 5 routes with TF-IDF (until then it runs
+- [x] At most one Qwen call per turn: the classify call goes once Phase 5 routes with TF-IDF (until then it runs
       only when patterns find nothing, as now).
-- [ ] Keep the prompt's start fixed (system prompt, then the examples) and put what changes (points, question,
+- [x] Keep the prompt's start fixed (system prompt, then the examples) and put what changes (points, question,
       earlier turns) at the end, so Ollama can reuse its cache. Keep `num_predict` near what an answer needs.
-- [ ] Show the checked answer at reading speed, with a typing dot while it is being written. Stop aborts the request,
+- [x] Show the checked answer at reading speed, with a typing dot while it is being written. Stop aborts the request,
       which stops the model call. With Ollama off, show code's text at once, with no typing.
+
+**How it works.**
+
+- `llm._chat` now streams (`stream: true`) and joins the pieces, so Stop can end a call between pieces. A chat call
+  passes `llm.CHAT` (`priority=True`, a 3 s wait). A background explanation stands aside (up to 6 s) while a chat turn is
+  waiting, so a batch of explanations can no longer starve the chat; the old "busy right now, so show code's text" test
+  on `status()` is gone. If the model is still in use after 3 s the answer is code's text with `reason: busy`
+  (`llm.Busy`), and the panel's existing retry still applies.
+- `POST /api/agent/interpret/stop` → `Narrator.cancel`: ends only a chat turn (never background work), closes the
+  connection so Ollama stops writing, and doesn't carry over to the next question. In the panel the send button turns
+  into Stop while a question is in flight; a stopped turn shows "Stopped." and "Ask again".
+- At most one model call per turn: the classify call (only when patterns find nothing) now uses the turn's one call, so
+  the second wording call is skipped (`reason: skipped`, the chart notes are shown). Measured on the eval, calls per
+  turn: before 2 turns of 73 and 2 of 43 used two calls; after 0 and 0.
+- The system prompt of every chat call is a constant and what changes (points, question, earlier turns) is in the user
+  message, so Ollama's prompt cache applies; `num_predict` is 30 for the picker, 60 for the classifier, 90 for a frame,
+  110 for a chart-note wording, 150 for a full rewording. (Phase 6 puts its fixed examples right after the system prompt.)
+- The panel shows a typing dot while a question is in flight, then reveals a checked Qwen answer word by word
+  (about 40 ms a word, never longer than 2.4 s; a click or the next question finishes it; no animation when the person
+  prefers reduced motion). Code's own text (Ollama off, or Qwen's wording rejected) appears at once.
+- Tested without Ollama: `tests/test_model_traffic.py` runs a fake Ollama on localhost (stream joined, same system
+  prompt for different questions, keep-alive on open / answer / close / lapse, chat before the next background item,
+  a bounded wait that ends in `Busy`, Stop closing the connection and not touching background work). In the browser
+  against the same fake, with the 1.5 s reply it was given: the dot and Stop button showed while waiting, the 31-word
+  answer revealed over 1.3 s, Stop gave "Stopped." and the fake saw the connection close, closing the panel sent the
+  10 m keep-alive, no console errors.
 - **Done when:** with the model loaded, the answer starts showing in under 2 s for half the questions and under
   3.5 s for nine in ten (to be confirmed against the baseline), and wrong facts stay 0.
+  **Pending: Ollama off.** What is measured: wrong facts stay 0 (dev and held-out), at most one model call a turn, the
+  code path itself (everything except the model) answers in a median of about 2 ms. The first-words time with the real
+  model is `python -m netcheck.agent.chat_eval --model real`.
 
 ## Phase 3: code's text that reads like a reply
 

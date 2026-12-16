@@ -7,7 +7,7 @@ const icons = {
   restore:"M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5",
   close:"m6 6 12 12M6 18 18 6", send:"M12 20V4m-7 7 7-7 7 7",
   refresh:"M4 11a8 8 0 1 1 1.6 6M4 5v6h6", locate:"M12 2v5m0 10v5M2 12h5m10 0h5M12 5a7 7 0 1 0 .01 0",
-  back:"m10 5-7 7 7 7M3 12h18", tick:"m5 12 4 4L19 6",
+  back:"m10 5-7 7 7 7M3 12h18", tick:"m5 12 4 4L19 6", stop:"M7 7h10v10H7z",
   spark:"M10 3c1 6 2 7 8 8-6 1-7 2-8 8-1-6-2-7-8-8 6-1 7-2 8-8ZM19 2v5m-2.5-2.5h5M19 16v6m-3-3h6"
 };
 const icon = k => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + icons[k] + '"/></svg>';
@@ -166,6 +166,15 @@ document.addEventListener("click", e => {
   if (el) { e.preventDefault(); e.stopPropagation(); pick(el.id); }
 },true);
 function cancel() { request?.abort(); request = null; }
+// While the panel is open the model stays loaded; the heartbeat lets the server stop holding it if this tab goes away.
+let holdTimer;
+function hold(open) {
+  clearInterval(holdTimer);
+  const body = JSON.stringify({open});
+  fetch("/api/agent/assistant", {method:"POST", headers:{"Content-Type":"application/json"}, body, keepalive:true}).catch(() => {});
+  if (open) holdTimer = setInterval(() => { if (!win.hidden) hold(true); }, 240000);
+}
+addEventListener("pagehide", () => { if (!win.hidden) navigator.sendBeacon?.("/api/agent/assistant", new Blob([JSON.stringify({open:false})], {type:"application/json"})); });
 function reset() {
   win.classList.remove("ip-peek");
   cancel(); snapshot = null; selected.clear(); page = false; clearMarks();
@@ -173,13 +182,13 @@ function reset() {
 }
 function close() {
   if (win.hidden) return;
-  clearInterval(timer); win.hidden = true; full = false; reset(); layout();
+  clearInterval(timer); win.hidden = true; full = false; reset(); layout(); hold(false);
   fab.classList.remove("is-away"); fab.inert = false;
   (fab.offsetWidth ? fab : document.getElementById("navMore"))?.focus({preventScroll:true});
 }
 addEventListener("nc:interpreter-close",close);
 addEventListener("nc:interpreter",() => {
-  win.hidden = false;
+  win.hidden = false; hold(true);
   fab.classList.add("is-away"); fab.inert = true;
   layout(); reset();
   find("strong").focus({preventScroll:true});
@@ -249,7 +258,39 @@ function run() {
     const input = foot.querySelector("input"), q = input.value.trim();
     if (q && !request) { input.value = ""; ask(q); }
   };
+  foot.querySelector("form button").addEventListener("click", e => { if (request) { e.preventDefault(); stop(); } });
   main.scrollTop = 0; paintMarks(); ask("");
+}
+// Stop: end the request here and the model call on the server; the half-written answer is never shown.
+function stop() {
+  if (!request) return;
+  request.userStop = true;
+  request.abort();
+  fetch("/api/agent/interpret/stop", {method:"POST", keepalive:true}).catch(() => {});
+}
+function asking(on) {
+  const b = foot.querySelector("form button");
+  if (!b) return;
+  b.innerHTML = icon(on ? "stop" : "send");
+  b.setAttribute("aria-label", on ? "Stop" : "Ask Interpreter");
+  b.title = on ? "Stop" : "";
+  b.classList.toggle("ip-stop", on);
+}
+// A checked answer is shown at reading speed; code's own text (Ollama off) is shown at once.
+let revealing = null;
+function finishReveal() { revealing?.(); revealing = null; }
+function reveal(p) {
+  finishReveal();
+  if (!p || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const words = p.textContent.split(/\s+/).filter(Boolean);
+  if (words.length < 4) return;
+  p.innerHTML = words.map(w => '<span class="ip-w">' + esc(w) + '</span>').join(" ");
+  const spans = [...p.children], step = Math.min(40, 2400 / spans.length);
+  let i = 0;
+  const done = () => { clearInterval(tick); spans.forEach(w => w.classList.add("on")); revealing = null; };
+  const tick = setInterval(() => { spans[i++]?.classList.add("on"); if (i >= spans.length) done(); }, step);
+  revealing = done;
+  p.addEventListener("click", done, {once:true});
 }
 function showEvidence(on) {
   const b = find('[data-ip="sources"]');
@@ -322,6 +363,7 @@ const reasons = {
   loading:"Qwen is starting. Try again in a moment.",
   busy:"Qwen is finishing another answer.",
   offline:"Ollama or Qwen is unavailable on this PC.",
+  skipped:"Showing the chart notes for this one.",
   unverified:"Showing chart notes because Qwen’s wording couldn’t be verified.",
   rejected:"NetCheck couldn’t read this chart snapshot. Refresh the page and select the charts again.",
   blocked:"NetCheck denied this request. Open the dashboard on the monitoring PC.",
@@ -336,8 +378,9 @@ async function ask(q, retryTarget=null) {
   request = ctl;
   const target = retryTarget || appendTurn(q);
   const submit = foot.querySelector("form button");
-  target.innerHTML = '<p class="ip-reading">Reading your charts…</p>';
-  submit.disabled = true;
+  finishReveal();
+  target.innerHTML = '<p class="ip-reading">Reading your charts<span class="ip-typing" aria-hidden="true"><i></i><i></i><i></i></span></p>';
+  asking(true);
   find(".ip-prompts").innerHTML = "";
   const timeout = setTimeout(() => ctl.abort(),16000);
   const {readings, history, job} = snapshot;
@@ -363,13 +406,20 @@ async function ask(q, retryTarget=null) {
     data = {reason:ctl.signal.aborted ? "timeout" : error instanceof SyntaxError ? "server" : "failed"};
   } finally { clearTimeout(timeout); }
   if (request !== ctl) return;
-  request = null; submit.disabled = false;
+  request = null; asking(false);
+  if (ctl.userStop) {
+    target.innerHTML = '<small>Stopped.</small>';
+    const again = document.createElement("button"); again.textContent = "Ask again"; again.dataset.ip = "retry";
+    again.onclick = () => ask(q, target); target.append(again);
+    prompts(); return;
+  }
   const model = data.source === "ollama";
   const indexes = data.sources || [0];
   const picked = readings[indexes[0]];
   if (!picked && data.answer) {
     // Small talk and questions about readings that are not in the snapshot.
-    target.innerHTML = `<b>${icon("spark")}${model ? "Qwen 2.5 1.5B" : "NetCheck"}</b><p>${esc(data.answer)}</p>`;
+    target.innerHTML = `<b>${icon("spark")}${model ? "Qwen 2.5 1.5B" : "NetCheck"}</b><p class="ip-answer">${esc(data.answer)}</p>`;
+    if (model) reveal(target.querySelector(".ip-answer"));
     if (!retryTarget) history.push({question:q,sources:[],investigation:false,answer:data.answer.slice(0,600),intent:data.intent || ""});
     prompts(); return;
   }
@@ -412,11 +462,12 @@ async function ask(q, retryTarget=null) {
     direct ? "NetCheck · Measurements" : explanation ? "NetCheck · Chart notes" : "Measurements only";
   target.innerHTML = `<b>${icon("spark")}${heading}</b>
     ${data.lookup && !finding ? evidence : ""}
-    ${!timing && explanation && explanation !== data.finding ? '<p>' + esc(explanation) + '</p>' : ""}
+    ${!timing && explanation && explanation !== data.finding ? '<p class="ip-answer">' + esc(explanation) + '</p>' : ""}
     ${data.finding && !explanation?.includes(data.finding) ? '<p>' + esc(data.finding) + '</p>' : ""}
     ${basis && !timing ? '<small>' + esc(basis) + '</small>' : ""}
     ${data.lookup && !finding ? "" : evidence}
     <div class="ip-refs">${cited.map(link).join("")}${finding}</div>`;
+  if (model) reveal(target.querySelector(".ip-answer"));
   if (!model && !trace && !direct) {
     target.insertAdjacentHTML("beforeend",'<small>' + esc(reasons[data.reason] || reasons.server) + '</small>');
     if (["loading","busy","offline","failed","server","timeout"].includes(data.reason)) {
