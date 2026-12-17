@@ -72,7 +72,7 @@ function connection() {
     tile("95th percentile", f0(st.p95), "1 reply in 20 is slower", "", "ms", Z(st.p95, 150, 300)) +
     tile("Jitter", f0(st.jitter), "average change between pings", "", "ms", Z(st.jitter, 30, 60)) +
     tile("Packet loss", f1(st.loss), "of pings unanswered", "", "%", Z(st.loss, 1, 10)) +
-    tile("Availability", up ? (up.pct >= 99.95 && up.pct < 100 ? up.pct.toFixed(2) : up.pct.toFixed(1)) : f1(st.availability), up ? `${up.outages} outage${up.outages === 1 ? "" : "s"}, ${fmtDur(up.down_s)} down` : "", "", "%", Z(up ? up.pct : st.availability, 99.9, 99, true, 100)) +
+    tile("Availability", up?.pct != null ? (up.pct >= 99.95 && up.pct < 100 ? up.pct.toFixed(2) : up.pct.toFixed(1)) : f1(st.availability), up?.pct != null ? `${up.outages} outage${up.outages === 1 ? "" : "s"}, ${fmtDur(up.down_s)} down` : "", "", "%", Z(up?.pct != null ? up.pct : st.availability, 99.9, 99, true, 100)) +
     tile("Wi-Fi hop", f1(gw), "PC to router, median", "", "ms", Z(gw, 20, 100)));
   $("#cnLegend").innerHTML = `<span class="legend">${legend([["var(--accent)", "Internet ping"], ["var(--muted)", "Router (Wi-Fi hop)"], ["var(--critical)", "Packet loss"]])}</span>`;
   const wasOpen = $("#cnChart details")?.open;
