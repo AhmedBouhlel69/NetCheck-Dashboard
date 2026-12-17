@@ -1,4 +1,13 @@
-# NetCheck Dashboard
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="netcheck/static/brand/4-theta-lockup-dark.png">
+    <img src="netcheck/static/brand/5-theta-lockup-light.png" width="360" alt="Theta">
+  </picture>
+  <br>
+  <em>From telemetry to intelligence.</em>
+</p>
+
+# Theta Dashboard
 
 **A local dashboard that tells you, in plain language, how your internet is doing, who is using it, and why it stops.**
 
