@@ -450,16 +450,38 @@ document.querySelectorAll(".module .mod-title").forEach(h => { if (!h.hasAttribu
 // Sources ("incident", "server", "reboot") each set {level, text} or null; the most severe one wins.
 let baseTitle = document.title, statusSrc = {};
 const LEVEL = {critical: [3, "#e5484d"], muted: [2, "#8a919c"], warning: [1, "#e0a400"]};
-function favicon(color) {
-  const dot = color ? `<circle cx="25" cy="25" r="7" fill="${color}" stroke="#fff" stroke-width="2.5"/>` : "";
-  return "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#2370d1"/>` +
-    `<path d="M5 17.5h5.5l3.6-9 5.8 16 3.6-7H27" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>${dot}</svg>`);
+// Leave the SVG intact unless there is a status badge to draw.
+const tabIcon = document.getElementById("favicon");
+const tile = new Image();
+let badgeColor;
+function updateIcon(color) {
+  badgeColor = color;
+  if (!color) {
+    tabIcon.type = "image/svg+xml";
+    tabIcon.href = "/static/brand/favicon.svg";
+    return;
+  }
+  if (!tile.naturalWidth) return;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(tile, 0, 0, 64, 64);
+  ctx.beginPath();
+  ctx.arc(50, 50, 12, 0, 2 * Math.PI);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#fff";
+  ctx.stroke();
+  tabIcon.type = "image/png";
+  tabIcon.href = canvas.toDataURL();
 }
+tile.onload = () => { if (badgeColor) updateIcon(badgeColor); };
+tile.src = "/static/brand/icon-192.png";
 function applyStatus() {
   const top = Object.values(statusSrc).filter(Boolean).sort((a, b) => (LEVEL[b.level]?.[0] || 0) - (LEVEL[a.level]?.[0] || 0))[0];
   document.title = top ? `${top.text} · ${baseTitle}` : baseTitle;
-  const href = favicon(top ? LEVEL[top.level]?.[1] : null), link = document.getElementById("favicon");
-  if (link && link.getAttribute("href") !== href) link.setAttribute("href", href);
+  updateIcon(top ? LEVEL[top.level]?.[1] : null);
 }
 function setStatus(source, st) {
   if (JSON.stringify(statusSrc[source] || null) === JSON.stringify(st || null)) return;
@@ -537,7 +559,7 @@ function show() {
     const subEl = document.querySelector(`.module[data-mod="${name}"] .mod-head > .sub:not([id])`);
     if (subEl) { if (!subEl.dataset.orig) subEl.dataset.orig = subEl.textContent; subEl.textContent = grouped && TAB_SUB[id] ? TAB_SUB[id] : subEl.dataset.orig; }
     const label = grouped ? `${TAB[id] || id} · ${g.label}` : g.label;
-    baseTitle = name === "overview" ? "NetCheck" : `${label} · NetCheck`;
+    baseTitle = name === "overview" ? "Theta" : `${label} · Theta`;
     applyStatus();
     if (!first) window.scrollTo(0, 0);
     const strip = document.querySelector("#modnav"), link = strip?.querySelector(`a[data-group="${g.id}"]`);
