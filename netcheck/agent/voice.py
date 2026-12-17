@@ -50,7 +50,7 @@ BYE = ["Bye! I'll be here whenever you want to check on your connection.", "See 
 CHATTER = ["Anything else you'd like to know about these readings?", "What else would you like to look at in these charts?",
            "Ask me about any reading here and I'll explain it.", "Happy to keep going. What would you like to know?"]
 
-# Off-topic questions: a short, friendly reply about what NetCheck can help with, and three questions to tap.
+# Off-topic questions: a short, friendly reply about what Theta can help with, and three questions to tap.
 OFF_TOPIC = ["That one's outside what I can help with: I only know your network. I can tell you how your connection is doing, "
              "who used the most data, or whether it's good enough for gaming.",
              "I can't help with that, I only know about your network. Ask me how it's doing, who is using the data, "

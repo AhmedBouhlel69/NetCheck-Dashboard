@@ -1,12 +1,12 @@
 """Which network this PC is on: the home router, or somewhere else (a café, a phone hotspot, work).
 
-NetCheck watches one home network. On any other network its pings measure someone else's link, its scans find
+Theta watches one home network. On any other network its pings measure someone else's link, its scans find
 someone else's devices, and a lost connection there isn't an outage of the home internet. So every quality sample
 records the gateway it went through, and samples taken away from home are kept apart: no incidents, no new-device
 alerts, and they don't count towards baselines, audits or reliability.
 
 The home router is known by its hardware (MAC) address, the same check phone view uses (lan.py):
-- `home_gw_mac`: set once NetCheck has read the router it's logged in to through the current gateway on 3 checks in a
+- `home_gw_mac`: set once Theta has read the router it's logged in to through the current gateway on 3 checks in a
   row, each after a fresh read (the login and the pinned certificate prove it's the home router; 3 fresh reads rule
   out a read made just before the PC changed networks), so a replaced router is picked up by itself;
 - until then, `lan_gw_mac`: the router phone view was enabled on.
@@ -36,7 +36,7 @@ class HomeNet:
         return self.hist.get(HOME_MAC) or self.hist.get("lan_gw_mac")
 
     def seed(self, gw_ip: str | None, gw_mac: str | None, away: int | None):
-        """The newest recorded sample with a gateway MAC: where NetCheck was when it last knew."""
+        """The newest recorded sample with a gateway MAC: where Theta was when it last knew."""
         if gw_mac and self.last is None:
             self.last = {"gw_ip": gw_ip, "gw_mac": gw_mac, "away": bool(away)}
 

@@ -1,6 +1,6 @@
 """SQLite storage for investigation state and timeline links.
 
-Only new tables are created. Existing NetCheck history tables are left intact,
+Only new tables are created. Existing Theta history tables are left intact,
 and rows written here expire after 90 days.
 """
 from __future__ import annotations

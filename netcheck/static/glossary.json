@@ -1,11 +1,11 @@
 {
- "about": "NetCheck glossary: plain-language explanations of every word, abbreviation and sign. Used by glossary.js (underlines, Help page) and analyst (what is X?). k: name, g: group, full: what the letters stand for, plain: the explanation, good: a good value, cs/ci: words matched case-sensitively/-insensitively, re: regex sources, auto:false = Help page only.",
+ "about": "Theta glossary: plain-language explanations of every word, abbreviation and sign. Used by glossary.js (underlines, Help page) and analyst (what is X?). k: name, g: group, full: what the letters stand for, plain: the explanation, good: a good value, cs/ci: words matched case-sensitively/-insensitively, re: regex sources, auto:false = Help page only.",
  "groups": {
   "money": "Amounts and speed",
   "quality": "Connection quality",
   "mobile": "Mobile network (4G and 5G)",
   "home": "Wi-Fi and your home network",
-  "windows": "Windows and NetCheck settings",
+  "windows": "Windows and Theta settings",
   "stats": "Statistics and AI"
  },
  "terms": [
@@ -217,7 +217,7 @@
   {
    "k": "HTTPS",
    "g": "quality",
-   "plain": "The secure way web pages load. NetCheck loads a small HTTPS page as an extra check that the internet really works.",
+   "plain": "The secure way web pages load. Theta loads a small HTTPS page as an extra check that the internet really works.",
    "cs": [
     "HTTPS"
    ]
@@ -649,7 +649,7 @@
    "k": "ARP",
    "g": "home",
    "full": "Address Resolution Protocol",
-   "plain": "How devices on the home network find each other. NetCheck uses it to discover devices.",
+   "plain": "How devices on the home network find each other. Theta uses it to discover devices.",
    "cs": [
     "ARP"
    ]
@@ -657,7 +657,7 @@
   {
    "k": "mDNS / NetBIOS",
    "g": "home",
-   "plain": "Ways devices announce their own names on the home network, which NetCheck uses to name them.",
+   "plain": "Ways devices announce their own names on the home network, which Theta uses to name them.",
    "cs": [
     "mDNS",
     "NetBIOS"
@@ -674,7 +674,7 @@
   {
    "k": "PIN",
    "g": "home",
-   "plain": "A 6-digit code a phone must enter before it can see NetCheck.",
+   "plain": "A 6-digit code a phone must enter before it can see Theta.",
    "cs": [
     "PIN"
    ]
@@ -682,7 +682,7 @@
   {
    "k": "Connection table",
    "g": "home",
-   "plain": "The router's list of every connection each device has open to the internet. NetCheck reads it to see who uses how much data.",
+   "plain": "The router's list of every connection each device has open to the internet. Theta reads it to see who uses how much data.",
    "ci": [
     "connection table",
     "connection-table"
@@ -708,7 +708,7 @@
    "k": "UAC",
    "g": "windows",
    "full": "User Account Control",
-   "plain": "Windows' “Do you want to allow this app to make changes?” window. NetCheck only changes system settings after you approve it there.",
+   "plain": "Windows' “Do you want to allow this app to make changes?” window. Theta only changes system settings after you approve it there.",
    "cs": [
     "UAC"
    ],
@@ -758,7 +758,7 @@
   {
    "k": "Scheduled task",
    "g": "windows",
-   "plain": "A Windows feature that starts programs automatically. Here it starts NetCheck when you log in.",
+   "plain": "A Windows feature that starts programs automatically. Here it starts Theta when you log in.",
    "ci": [
     "scheduled task"
    ]

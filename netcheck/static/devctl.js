@@ -1,4 +1,4 @@
-// NetCheck device control & monitoring: block, pause, schedules, approval of new devices, watch,
+// Theta device control & monitoring: block, pause, schedules, approval of new devices, watch,
 // plus each device's activity (when it's online, which services it talks to, live connections, behavior flags).
 // Uses helpers from index.html ($, esc, api, fmtB, fmtDur, ago, refreshDevices, devData, openMac).
 (() => {
@@ -26,8 +26,8 @@ function tags(d) {
 function presence(d) {
   if (d.wifi?.connected_s != null) return fmtDur(d.wifi.connected_s);
   if (d.online && d.online_since) {
-    const gap = d.online_since - (devData?.monitor_started || 0), atStart = gap >= 0 && gap < 120;  // already online when NetCheck started
-    return `${atStart ? "≥ " : ""}${fmtDur(Date.now() / 1000 - d.online_since)}<div class="sub nowrap" ${atStart ? 'data-tip="It was already online when NetCheck started, so it may have been online longer."' : ""}>since ${hhmm(d.online_since)}${atStart ? " or earlier" : ""}</div>`;
+    const gap = d.online_since - (devData?.monitor_started || 0), atStart = gap >= 0 && gap < 120;  // already online when Theta started
+    return `${atStart ? "≥ " : ""}${fmtDur(Date.now() / 1000 - d.online_since)}<div class="sub nowrap" ${atStart ? 'data-tip="It was already online when Theta started, so it may have been online longer."' : ""}>since ${hhmm(d.online_since)}${atStart ? " or earlier" : ""}</div>`;
   }
   if (!d.online && d.last_seen) return `<span class="sub nowrap">seen ${ago(d.last_seen)}</span>`;
   return "–";
@@ -72,7 +72,7 @@ function activityHtml(d) {
   const fl = (A.flags || []).map(f => `<li><span class="dot ${f.level === "warning" ? "warning" : ""}"></span><div><b>${esc(f.label)}</b><div class="sub">${esc(f.why)}</div></div></li>`).join("");
   const svcs = svcRange === "today" ? A.services_today : A.services_week;
   const maxB = Math.max(1, ...svcs.map(s => s.bytes));
-  const svcRows = svcs.map(s => `<tr><td>${esc(s.service)}${s.new ? ' <span class="tag ctl-new" data-tip="First time NetCheck saw this device talk to it">new today</span>' : ""}
+  const svcRows = svcs.map(s => `<tr><td>${esc(s.service)}${s.new ? ' <span class="tag ctl-new" data-tip="First time Theta saw this device talk to it">new today</span>' : ""}
       <div class="sub">${esc(s.kinds.filter(Boolean).join(" · "))}</div></td>
     <td style="width:42%"><div class="dev-bar-cell" style="min-width:120px">${NC.bar(s.bytes, 0, maxB)}
       <span class="num">${fmtB(s.bytes)}</span></div></td>
@@ -91,9 +91,9 @@ function activityHtml(d) {
     <div class="grid2" style="margin-top:14px">
       <div><h3 style="display:flex;align-items:center">Talks to <span class="seg" style="margin-left:auto"><button data-svc="today" class="${svcRange === "today" ? "on" : ""}">Today</button><button data-svc="week" class="${svcRange === "week" ? "on" : ""}">7 days</button></span></h3>
         ${svcRows ? `<table class="dc-tbl"><thead><tr><th>Service</th><th>Data</th><th class="num">Connections</th></tr></thead><tbody>${svcRows}</tbody></table>`
-          : `<p class="sub">Nothing recorded ${svcRange === "today" ? "today" : "this week"} yet. It fills in as NetCheck reads the router's connection table${devData?.router_logged_in ? "" : " (log in to the router first)"}.</p>`}
+          : `<p class="sub">Nothing recorded ${svcRange === "today" ? "today" : "this week"} yet. It fills in as Theta reads the router's connection table${devData?.router_logged_in ? "" : " (log in to the router first)"}.</p>`}
         <p class="note">Names come from the router's reverse-DNS lookup of each server's address, so you see the company running the server
-          (“Akamai”, “Amazon Web Services”) rather than the exact app. NetCheck never sees what's inside a connection.</p></div>
+          (“Akamai”, “Amazon Web Services”) rather than the exact app. Theta never sees what's inside a connection.</p></div>
       <div><h3>Connections right now <span class="sub">${live.length} open${A.live_at ? " · " + ago(A.live_at) : ""}</span></h3>
         ${liveRows ? `<table class="dc-tbl"><thead><tr><th>Server</th><th>Service</th><th>Kind</th><th class="num">Bytes</th><th class="num">Open for</th></tr></thead><tbody>${liveRows}</tbody></table>
           ${live.length > 12 ? `<button data-liveall style="margin-top:6px">${liveAll ? "Show fewer" : `Show all ${live.length}`}</button>` : ""}`
@@ -130,7 +130,7 @@ function drawTimeline() {
         data-tip="${esc(`Online ${when(se.start)} – ${se.open ? "now" : hhmm(se.end)}<br>${fmtDur(se.end - se.start)}`)}"/>`;
     }
   }
-  if (!(A.sessions || []).length && !Object.keys(use).length) s += `<text class="axis" x="${padL + iw / 2}" y="${padT + 40}" text-anchor="middle">Nothing recorded yet: presence starts with this version of NetCheck.</text>`;
+  if (!(A.sessions || []).length && !Object.keys(use).length) s += `<text class="axis" x="${padL + iw / 2}" y="${padT + 40}" text-anchor="middle">Nothing recorded yet: presence starts with this version of Theta.</text>`;
   el.innerHTML = s + "</svg>";
 }
 
@@ -150,7 +150,7 @@ function controlHtml(d, name) {
   const tomorrow7 = (() => { const t = new Date(); t.setHours(7, 0, 0, 0); if (t <= new Date()) t.setDate(t.getDate() + 1); return Math.round((t - new Date()) / 60000); })();
   const scheds = (c.schedules || []).map((s, i) => `<li>${esc(c.schedules_text[i])} <button type="button" class="btn-xs" data-unsched="${i}">Remove</button></li>`).join("");
   const log = (act && act.mac === d.mac ? act.log : []).map(l => `<li><span>${ACT_ICON[l.action] || "•"}</span><div>${esc(l.detail)}<div class="sub">${when(l.ts)}</div></div></li>`).join("");
-  if (prot) return `<p class="note">${d.is_self ? "This is the PC running NetCheck" : "This is the router"}: NetCheck won't block it, so you can't lock yourself out.
+  if (prot) return `<p class="note">${d.is_self ? "This is the PC running Theta" : "This is the router"}: Theta won't block it, so you can't lock yourself out.
     You can still watch it.</p>${watchHtml(c)}`;
   return `<div class="grid2 dc-ctl">
     <div>
@@ -170,8 +170,7 @@ function controlHtml(d, name) {
         <button type="button" data-pause="${tomorrow7}">Until 07:00</button></div>` : ""}
       ${m ? `<p class="${m.ok ? "ok-msg" : "err"}">${esc(m.text)}</p>` : ""}
       ${watchHtml(c)}
-      <p class="note">A block refuses every <b>new</b> internet connection at once, through a rule in the router's firewall
-        (“${esc("NetCheck: blocked devices")}”). Your router sends most traffic through a hardware fast path that skips the firewall once a
+      <p class="note">A block refuses every <b>new</b> internet connection at once, through a rule in the router's firewall. Your router sends most traffic through a hardware fast path that skips the firewall once a
         connection is running, so a video or download already playing can go on for a few minutes until the app reconnects.
         Wi-Fi itself stays connected, and the device can still reach other devices at home.</p>
     </div>
@@ -184,7 +183,7 @@ function controlHtml(d, name) {
         <button type="button" data-addsched>Add schedule</button>
       </div>
       <p class="sub" style="margin:6px 0 0">A window that passes midnight belongs to the day it starts: Fri 22:00–07:00 ends Saturday morning.
-        NetCheck switches schedules on and off, so they only change while this PC runs NetCheck; when it's off the router keeps the last state.</p>
+        Theta switches schedules on and off, so they only change while this PC runs Theta; when it's off the router keeps the last state.</p>
       <h3 style="margin-top:14px">History</h3>
       ${log ? `<ul class="dc-list dc-log">${log}</ul>` : `<p class="sub">No changes yet.</p>`}
     </div></div>`;
@@ -277,7 +276,7 @@ function renderCard() {
         <div><div class="k">Watched</div><div class="v">${watched.length}</div><div>${watched.map(chip).join("")}</div></div>
       </div>
       <label class="dc-watch" style="margin-top:12px"><input type="checkbox" id="ctlQuar" ${ctl.quarantine_new ? "checked" : ""}>
-        Block new devices until I approve them <span class="xinfo" tabindex="0" data-tip="When a device NetCheck has never seen joins your Wi-Fi, its internet is blocked and you get a notification. Approve it on its Control tab. Phones that use a private (randomized) MAC can look new when they change it.">i</span></label>
+        Block new devices until I approve them <span class="xinfo" tabindex="0" data-tip="When a device Theta has never seen joins your Wi-Fi, its internet is blocked and you get a notification. Approve it on its Control tab. Phones that use a private (randomized) MAC can look new when they change it.">i</span></label>
       <div style="display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap">
         <button type="button" id="ctlSync">Check router now</button>
         ${blocked.some(([m]) => P[m]) ? `<button type="button" id="ctlFree">Unblock everything</button>` : ""}
@@ -313,16 +312,16 @@ function renderCard() {
   };
   const f = $("#ctlFree"); if (f) f.onclick = async () => {
     const ok = await NC.confirm({
-      title: "Unblock all NetCheck devices?",
+      title: "Unblock all Theta devices?",
       sub: "Control & monitoring",
-      body: "Lifts every block, pause, and approval hold set in NetCheck. Schedules stay saved and will switch on again at their next window.",
+      body: "Lifts every block, pause, and approval hold set in Theta. Schedules stay saved and will switch on again at their next window.",
       okLabel: "Unblock all",
       tone: "warning",
     });
     if (!ok) return;
     try {
       await api("/api/control/unblock_all", {method: "POST"});
-      NC.toast("Unblocked all NetCheck-managed devices");
+      NC.toast("Unblocked all Theta-managed devices");
       await refreshDevices(); loadCard();
     } catch (err) {
       NC.toast("Couldn't unblock: " + err.message, {tone: "error"});

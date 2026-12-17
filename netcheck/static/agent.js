@@ -8,7 +8,7 @@
   const WHY = reason => {
     reason = String(reason || "");
     if (reason.startsWith("model_")) return "local AI wasn't running";
-    return ({disabled: "local AI is off in Settings", rules_only: "written from NetCheck's rules",
+    return ({disabled: "local AI is off in Settings", rules_only: "written from Theta's rules",
       narration_pending: "local AI is still writing", low_or_undetermined: "nothing measured to explain",
       no_hypotheses_or_measurements: "nothing measured to explain", no_measured_facts: "nothing measured to explain",
       number_check_failed: "AI answer rejected: it used a number that wasn't measured",
@@ -91,7 +91,7 @@
     list.replaceChildren();
     stats.replaceChildren();
     if (state === "disabled") {
-      const note = el("p", "rel-ai-note", "Turn on Qwen to explain incidents on this PC. NetCheck still uses its measurements to determine the cause.");
+      const note = el("p", "rel-ai-note", "Turn on Qwen to explain incidents on this PC. Theta still uses its measurements to determine the cause.");
       const link = el("a", "btnlink", "Turn on in Settings");
       link.href = "#settings";
       list.append(note, link);
@@ -107,7 +107,7 @@
       f.append(el("span", "big", String(v)), el("span", "sub", k));
       figs.append(f);
     }
-    stats.append(figs, el("p", "rel-ai-note", "NetCheck identifies possible causes. Qwen explains them locally, and NetCheck checks the text against your measurements."));
+    stats.append(figs, el("p", "rel-ai-note", "Theta identifies possible causes. Qwen explains them locally, and Theta checks the text against your measurements."));
     for (const item of (data.latest || []).slice(0, 3)) {
       const ai = item.narrator?.source === "ollama";
       const row = el("div", "rel-ai-row");
@@ -134,7 +134,7 @@
     } catch {
       status.textContent = "Unavailable";
       stats.replaceChildren();
-      list.replaceChildren(el("p", "rel-ai-note", "Couldn't load the latest explanations. NetCheck will try again shortly."));
+      list.replaceChildren(el("p", "rel-ai-note", "Couldn't load the latest explanations. Theta will try again shortly."));
     } finally { loading = false; }
   }
   refreshOverview();

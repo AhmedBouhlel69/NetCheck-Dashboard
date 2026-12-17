@@ -66,10 +66,6 @@ motion.js   scope() ─ once() registry ─ announce() ─ the ten primitives �
 
 * **Header dot.** While the verdict is good, the dot's ring (a `::after`) grows and fades every 2.8 s: transform and opacity only,
   off under reduced motion. It used to animate `box-shadow`, which repainted the bar on every frame of every page.
-* **Home's ambient light** (`.nc-ambient` in index.html) is static: two faint radial pools of `--accent` and `--accent-edge` on the
-  canvas, shown when `:root[data-page="home"]` (set by nav.js) and faded in or out between pages. The grain on it is grey noise centred
-  on 50% and blended with `overlay`, so it dithers the gradients without shifting the canvas colour. No drift was added: the header
-  dot is the one idle movement. It is hidden under `prefers-reduced-transparency`, `prefers-contrast: more` and forced colours.
 * **Investigations** (interpreter.js `paintJob`): checks are listed only once the backend reports them, joined by a violet rail. A
   newly reported check draws the rail down to it, then its dot and row, once (`ip-link`, `ip-new`); re-renders do not replay it.
   Evidence cards enter with `--mo-d3` and `--mo-dist-1`.

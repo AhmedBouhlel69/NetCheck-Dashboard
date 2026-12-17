@@ -1,4 +1,4 @@
-"""Complaint packs: what to send the mobile provider, prepared from NetCheck's own measurements and never sent.
+"""Complaint packs: what to send the mobile provider, prepared from Theta's own measurements and never sent.
 
 A pack has four parts, all plain text built by code (no model):
     evidence summary        the period's key measurements, from the weekly audit's KPIs
@@ -11,8 +11,8 @@ Only incidents the measurements place outside the home count against the provide
 router restarts, router overload and a busy network are listed as not claimed, with the reason. A complaint that
 claims its own Wi-Fi drops is easy to dismiss.
 
-NetCheck stores no contract: promised speeds, availability, tariff and customer number are left as [missing: ...]
-for you to fill in. The audit's targets are NetCheck's own, not the contract's, and the pack says so.
+Theta stores no contract: promised speeds, availability, tariff and customer number are left as [missing: ...]
+for you to fill in. The audit's targets are Theta's own, not the contract's, and the pack says so.
 
     python -m netcheck.agent.complaint                    the last 14 days, printed
     python -m netcheck.agent.complaint --days 30 --out data/complaints
@@ -165,13 +165,13 @@ def _kpi_line(k: dict) -> str:
     value = audit.fmt(k["value"], k["unit"])
     status = {"pass": "meets", "warn": "just misses", "fail": "misses"}.get(k["status"], "")
     target = f"{audit.fmt(k['target'], k['unit'])}" if k["weight"] else ""
-    return f"- {k['label']}: {value}" + (f" ({status} NetCheck's target of {target})" if status and target else "")
+    return f"- {k['label']}: {value}" + (f" ({status} Theta's target of {target})" if status and target else "")
 
 
 def evidence_summary(p: dict) -> str:
     k, info = p["kpis"], p["info"]
     lines = [f"EVIDENCE SUMMARY: {p['label']}", "",
-             f"Measured by NetCheck on this PC every 30 seconds (pings to 1.1.1.1 and 8.8.8.8, an HTTPS check, and the "
+             f"Measured by Theta on this PC every 30 seconds (pings to 1.1.1.1 and 8.8.8.8, an HTTPS check, and the "
              f"router's own 4G/5G radio and health readings). Monitoring covered "
              f"{audit.fmt(k['coverage']['value'], '%') if k['coverage']['value'] is not None else 'an unknown share'} "
              f"of the period.", "",
@@ -180,7 +180,7 @@ def evidence_summary(p: dict) -> str:
     if info.get("speedtests"):
         lines.append(f"- Speed tests: {info['speedtests']}, median {info['speed_down_p50']:.1f} Mb/s down, "
                      f"{info['speed_up_p50']:.1f} Mb/s up")
-    lines += ["", "The targets above are NetCheck's own defaults, not the contract's. Contract values to compare with:"]
+    lines += ["", "The targets above are Theta's own defaults, not the contract's. Contract values to compare with:"]
     lines += [f"- {field}: {MISSING.format(field)}" for field in CONTRACT_FIELDS if field.startswith("promised")]
     n_claimed = len(p["claimed"])
     lines += ["", f"Incidents: {len(p['incidents'])} recorded, {n_claimed} placed outside the home by the measurements "
@@ -217,7 +217,7 @@ def formal_complaint(p: dict) -> str:
              f"Date: {datetime.now():%d %B %Y}", "",
              f"Subject: Repeated connection failures, {p['label']}", "", "Dear Sir or Madam,", ""]
     if not claimed:
-        lines += ["[NetCheck found no incident in this period that the measurements place outside the home. "
+        lines += ["[Theta found no incident in this period that the measurements place outside the home. "
                   "A complaint is not supported by this data.]"]
         return "\n".join(lines)
     avail = k["availability"]["value"]
@@ -251,14 +251,14 @@ def formal_complaint(p: dict) -> str:
               f"3. credit my bill for the time without a usable service, as my contract provides "
               f"{MISSING.format('credit or compensation clause')}.", "",
               "Please reply in writing within 14 days.", "", "Yours faithfully,", MISSING.format("your name"), "",
-              "Attachments: evidence summary, incident report (prepared with NetCheck)."]
+              "Attachments: evidence summary, incident report (prepared with Theta)."]
     return "\n".join(lines)
 
 
 def support_message(p: dict) -> str:
     claimed = p["claimed"]
     if not claimed:
-        return ("NetCheck found no incident in this period that points outside the home, so there is nothing to "
+        return ("Theta found no incident in this period that points outside the home, so there is nothing to "
                 "report to the provider.")
     radio = [i for i in claimed if i["cause"] in ("lte_fallback", "cell_switching", "weak_signal")]
     worst = max(claimed, key=lambda i: i["duration_s"])

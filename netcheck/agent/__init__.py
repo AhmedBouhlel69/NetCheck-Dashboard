@@ -1,4 +1,4 @@
-"""NetCheck investigations: finding out why the connection failed, from NetCheck's own measurements.
+"""Theta investigations: finding out why the connection failed, from Theta's own measurements.
 
 Separate from the analyst (netcheck/analyst), which it never changes or depends on. Built in phases:
 

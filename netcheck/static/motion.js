@@ -1,4 +1,4 @@
-// NetCheck motion primitives (NC.motion). Loaded right after nav.js; the styles are in motion.css, the guide in docs/MOTION.md.
+// Theta motion primitives (NC.motion). Loaded right after nav.js; the styles are in motion.css, the guide in docs/MOTION.md.
 //
 //   scope()                       shared lifecycle: one AbortController, tracked frames/timers, cleanups; dispose() undoes all of it
 //   toggle.pending/settle/save    state ring and revert for the .sw switch (the squash itself is CSS)
@@ -564,7 +564,7 @@ function searchExpand(box, {input = box.querySelector("input"), label = "Search"
 
 // ---------------------------------------------------------------- 9. velocity tilt (opt-in)
 // The tilt follows how fast the pointer moves over an element, not where it is: 1-3 degrees at most, smoothed. One pointermove
-// listener for every element, added with the first and removed with the last. Not enabled in NetCheck (see docs/MOTION.md).
+// listener for every element, added with the first and removed with the last. Not enabled in Theta (see docs/MOTION.md).
 const tilt = (() => {
   const els = new Set(); let s = null, raf = 0, lastX = 0, lastY = 0, lastT = 0, vx = 0, vy = 0, cur = {x: 0, y: 0}, hot = null, max = 2;
   const frame = () => {

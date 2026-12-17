@@ -265,7 +265,7 @@ def _opening(state: dict) -> str:
     confidence = verdict.get("confidence", "undetermined")
     key = _cause_key(cause)
     if confidence in ("low", "undetermined") or not key:
-        return "NetCheck can't tell for sure what caused this."
+        return "Theta can't tell for sure what caused this."
     certainty = "most likely " if confidence == "medium" else ""
     return f"The problem was {certainty}{SENTENCE_PHRASES[key]}."
 
@@ -280,13 +280,13 @@ def template(state: dict, reason: str = "rules_only", model: str | None = None) 
         if facts["possible"]:
             lines.append("Possible explanations include " + " or ".join(facts["possible"]) + ".")
         if facts["seen"]:
-            lines.append("NetCheck measured " + "; ".join(facts["seen"][:2]) + ".")
+            lines.append("Theta measured " + "; ".join(facts["seen"][:2]) + ".")
         if facts["not_seen"]:
             lines.append("It did not measure " + "; ".join(facts["not_seen"][:2]) + ".")
         text = " ".join(lines)
     else:
         reasons = _reasons(verdict, key)
-        text = opening + (" What NetCheck measured: " + reasons[0] + "." if reasons else "")
+        text = opening + (" What Theta measured: " + reasons[0] + "." if reasons else "")
     packaged = _facts(state)
     facts = packaged[0] if packaged else _unsure_facts(state)
     return text, {"source": "template", "reason": reason, "model": model or MODEL, "facts": facts,
@@ -404,7 +404,7 @@ def _validate(text: str, source: str, cause_phrase: str | None = None, *, mode: 
         if pattern.search(text) and not pattern.search(source):
             return False, "direction_not_in_facts"
     if mode == "unsure":
-        # Code already opens with "NetCheck can't tell for sure what caused this.", so plain facts need no hedge of
+        # Code already opens with "Theta can't tell for sure what caused this.", so plain facts need no hedge of
         # their own; only a mention of a possible cause does. (Requiring one everywhere rejected every answer.)
         if mentions and not _UNCERTAINTY.search(text):
             return False, "uncertainty_missing"

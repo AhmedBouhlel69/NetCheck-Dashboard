@@ -1,6 +1,6 @@
 """Score investigations against reviewed incidents and planted simulations.
 
-This is a development evaluation, not part of NetCheck's runtime or analyst.
+This is a development evaluation, not part of Theta's runtime or analyst.
 It reads labels and the real history without modifying either one.
 
     python -m netcheck.agent.eval
@@ -112,7 +112,7 @@ def score_simulation(seed: int = 7) -> tuple[int, int, int, list[tuple[str, str]
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m netcheck.agent.eval", description=__doc__.split("\n\n")[0])
-    parser.add_argument("--db", type=Path, default=label.DB, help="read-only NetCheck history database")
+    parser.add_argument("--db", type=Path, default=label.DB, help="read-only Theta history database")
     parser.add_argument("--labels", type=Path, default=label.LABELS, help="reviewed incident label JSON")
     parser.add_argument("--seed", type=int, default=7, help="simulation seed")
     parser.add_argument("--real-target", type=int, default=REAL_TARGET, help="minimum correct reviewed incidents")

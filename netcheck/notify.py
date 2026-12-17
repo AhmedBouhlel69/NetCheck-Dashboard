@@ -6,6 +6,7 @@ passed through environment variables and XML-escaped in PowerShell: device names
 anything. On Linux the desktop notification goes through `notify-send` (libnotify) instead.
 """
 import os
+from pathlib import Path
 import shutil
 import sqlite3
 import subprocess
@@ -29,9 +30,9 @@ CATEGORIES = {  # id: (label, on by default)
 RULES = {
     "outage": "When “Internet down” or “Wi-Fi link lost” lasts 60 s, and again when it's over. Internet down means "
               "1.1.1.1, 8.8.8.8 and an HTTPS check all failed while the router answered. Only on your home network.",
-    "quota": "When the data NetCheck measured since your billing day passes 80%, 95% and 100% of the plan set on Insights. "
+    "quota": "When the data Theta measured since your billing day passes 80%, 95% and 100% of the plan set on Insights. "
              "Checked every 5 minutes.",
-    "new_device": "The first time a device's MAC address shows up in a scan (never on NetCheck's very first scan). "
+    "new_device": "The first time a device's MAC address shows up in a scan (never on Theta's very first scan). "
                   "Only on your home network: devices on other networks this PC joins are ignored.",
     "usage_spike": "When a device's hour is more than 4 usual spreads above its typical use for that hour, over 50 MB "
                    "and over 3× typical. Checked every 5 minutes, for hours in the last 2 hours.",
@@ -42,7 +43,7 @@ RULES = {
                 "direct SMTP) or to far more addresses at once than normal. Checked every 2 minutes, at most once a day per "
                 "device and reason.",
     "audit": "Once a week, early on Monday: last week's audit (score, grade and SLA verdict) has been generated and "
-             "saved. Only if NetCheck watched part of that week.",
+             "saved. Only if Theta watched part of that week.",
     "phone_pin": "When phone view gets 10 or more wrong PINs within an hour, from any devices. At most once an hour. "
                  "If it wasn't you, choose New PIN in Settings: the guesses so far are then worthless.",
 }
@@ -52,6 +53,8 @@ PAGE = {"outage": "reliability", "degraded": "reliability", "quota": "insights",
         "usage_spike": "devices", "device_watch": "devices", "behavior": "devices", "audit": "audit",
         "phone_pin": "settings"}
 
+_ICON = Path(__file__).resolve().parent / "static" / "brand" / "icon-192.png"
+
 _PS = r"""
 $ErrorActionPreference = 'Stop'
 [void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
@@ -59,8 +62,9 @@ $ErrorActionPreference = 'Stop'
 $t = [System.Security.SecurityElement]::Escape($env:NC_TITLE)
 $b = [System.Security.SecurityElement]::Escape($env:NC_BODY)
 $u = [System.Security.SecurityElement]::Escape($env:NC_URL)
+$icon = [System.Security.SecurityElement]::Escape($env:NC_ICON)
 $xml = New-Object Windows.Data.Xml.Dom.XmlDocument
-$xml.LoadXml("<toast activationType='protocol' launch='$u'><visual><binding template='ToastGeneric'><text>$t</text><text>$b</text></binding></visual></toast>")
+$xml.LoadXml("<toast activationType='protocol' launch='$u'><visual><binding template='ToastGeneric'><image placement='appLogoOverride' src='$icon'/><text>$t</text><text>$b</text></binding></visual></toast>")
 $app = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
 [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($app).Show([Windows.UI.Notifications.ToastNotification]::new($xml))
 'OK'
@@ -71,7 +75,7 @@ def toast(title: str, body: str, page: str | None = None) -> str | None:
     """Show a Windows toast; clicking it opens the dashboard at `page`. Returns None on success, else the error text."""
     if not IS_WIN:
         return _notify_send(title, body)
-    env = dict(os.environ, NC_TITLE=title[:120], NC_BODY=body[:400], NC_URL=DASHBOARD_URL + (f"#{page}" if page else ""))
+    env = dict(os.environ, NC_ICON=_ICON.as_uri(), NC_TITLE=title[:120], NC_BODY=body[:400], NC_URL=DASHBOARD_URL + (f"#{page}" if page else ""))
     try:
         p = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", _PS],
                            capture_output=True, timeout=25, env=env, creationflags=NO_WINDOW)
@@ -87,7 +91,7 @@ def _notify_send(title: str, body: str) -> str | None:
     if not exe:
         return "notify-send not found (install libnotify-bin / libnotify)"
     try:
-        p = subprocess.run([exe, "--app-name=NetCheck", "--", title[:120], body[:400]], capture_output=True, timeout=10)
+        p = subprocess.run([exe, "--app-name=Theta", "--icon", str(_ICON), "--", title[:120], body[:400]], capture_output=True, timeout=10)
     except Exception as e:
         return f"{type(e).__name__}: {e}"
     return None if p.returncode == 0 else (p.stderr.decode("utf-8", "replace").strip()[:300] or "notify-send failed")

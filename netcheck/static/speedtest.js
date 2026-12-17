@@ -1,4 +1,4 @@
-// NetCheck speed test page: a live dual-ring gauge fed by the server's byte counter (/api/speedtest/progress), the result with
+// Theta speed test page: a live dual-ring gauge fed by the server's byte counter (/api/speedtest/progress), the result with
 // latency and latency under load, and the history of earlier tests (/api/speedtests). Uses $, esc, api, fmtB from index.html.
 (() => {
 const NS = "http://www.w3.org/2000/svg";

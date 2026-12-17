@@ -2,8 +2,8 @@
 #ipWindow {
   color:var(--text);
   /* a light, see-through surface with a soft purple wash from the top corner and a purple glow, as before the token pass */
-  background:radial-gradient(130% 160% at 100% 0%,color-mix(in srgb,var(--ai) 10%,transparent),transparent 55%),color-mix(in srgb,var(--surface) 88%,transparent);
-  -webkit-backdrop-filter:blur(18px) saturate(1.3); backdrop-filter:blur(18px) saturate(1.3);
+  background:radial-gradient(130% 160% at 100% 0%,color-mix(in srgb,var(--ai) 10%,transparent),transparent 55%),color-mix(in srgb,var(--surface) 78%,transparent);
+  -webkit-backdrop-filter:blur(20px) saturate(1.3); backdrop-filter:blur(20px) saturate(1.3);
   border:1px solid var(--ai-line);
   box-shadow:0 30px 70px -18px color-mix(in srgb,var(--ink) 50%,transparent),0 10px 24px -10px color-mix(in srgb,var(--ink) 30%,transparent),var(--ai-glow),inset 0 1px 0 color-mix(in srgb,var(--text-d) 6%,transparent);
 }
@@ -208,7 +208,7 @@ body.ip-expanded { overflow:hidden; }
     -webkit-backdrop-filter:none; backdrop-filter:none; }
 }
 /* The floating window can sit over the header, and two blurred layers would stack (each samples the other's blur).
-   While it floats, the header is drawn solid instead: at 92% it was nearly solid already, so the look does not change.
+   While it floats, the header is drawn solid instead (it is 82% opaque otherwise), so only the window shows the page through it.
    The child combinators matter: a descendant :has() on body makes every DOM change anywhere restyle the whole page. */
 body:has(> #ipWindow[data-layout=float]:not([hidden])) > header { background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none; }
 

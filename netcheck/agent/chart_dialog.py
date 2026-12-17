@@ -1,6 +1,6 @@
 """Conversation layer for the chart Interpreter.
 
-NetCheck reads every selected reading, grades it, flags what stands out and
+Theta reads every selected reading, grades it, flags what stands out and
 plans the points an answer has to make. Qwen helps in two narrow places: it
 classifies loosely worded questions that the patterns below miss, and it turns
 the code-written points into conversational sentences. Anything Qwen writes is
@@ -397,7 +397,7 @@ def items(req):
                 if row.down_s:
                     minutes, seconds = divmod(row.down_s, 60)
                     total = ", " + (f"{minutes}m " if minutes else "") + f"{seconds}s in total"
-                it.flag = f"NetCheck recorded {row.outages} internet {noun} in the last {label}{total}."
+                it.flag = f"Theta recorded {row.outages} internet {noun} in the last {label}{total}."
                 it.claims["flag"] = [Claim("uptime", "count", float(row.outages), "outages"), span]
                 if row.down_s:
                     it.claims["flag"].append(Claim("uptime", "total", float(row.down_s), "s"))
@@ -559,7 +559,7 @@ _DIALOG = {"smalltalk", "overview", "problems", "use", "simplify", "more", "othe
 
 
 def help_plan():
-    return Plan("help", ["I'm NetCheck's Assistant. I explain the charts you pick in plain words, and I look through your full "
+    return Plan("help", ["I'm Theta's Assistant. I explain the charts you pick in plain words, and I look through your full "
                          "history and your devices: ask whether your connection looks OK, whether it's good enough for gaming or "
                          "video calls, what a spike means, or who used the most data yesterday."], [], compose=False)
 
@@ -888,8 +888,8 @@ _PLAIN = {
     "signal": "Signal quality is how clearly your router hears the mobile tower over background noise. Higher is better.",
     "router_health": "Router health shows whether the router itself has enough memory and power to keep up.",
     "speed": "A speed test measures the most your connection could move at that moment.",
-    "incidents": "Incidents are moments NetCheck noticed something going wrong, like an outage or a slow patch.",
-    "forecast": "The forecast is NetCheck's estimate of upcoming usage, based on earlier days.",
+    "incidents": "Incidents are moments Theta noticed something going wrong, like an outage or a slow patch.",
+    "forecast": "The forecast is Theta's estimate of upcoming usage, based on earlier days.",
 }
 _PLAIN_GRADE = {"good": "in good shape", "excellent": "in excellent shape", "fair": "okay but not great", "poor": "poor"}
 
@@ -1025,7 +1025,7 @@ def _polish(req, result):
 
 # ---------------------------------------------------------------- wording
 
-_SYSTEM = """You are NetCheck, chatting with someone about their home internet.
+_SYSTEM = """You are Theta, chatting with someone about their home internet.
 Answer their latest question in two or three short, friendly sentences.
 Use only the facts in "points", keeping the first point first.
 Keep each rating word with its own measurement and copy numbers and times exactly.
@@ -1108,7 +1108,7 @@ def accepts(answer, points, previous="", claims=None):
 # an answer with more than one claim keeps code's sentences and takes only an opener and links from Qwen.
 FULL_REWORDING = frozenset()
 
-_FRAME_SYSTEM = """You are NetCheck, chatting with someone about their home internet.
+_FRAME_SYSTEM = """You are Theta, chatting with someone about their home internet.
 Reply with JSON: an "opener" and "links". The opener is one short friendly sentence, at most twelve words, that
 fits their question and states no facts: no numbers, times, ratings, readings, causes, advice or yes/no answers.
 links are up to three connecting words, at most four words each, put before the second, third and fourth sentence.

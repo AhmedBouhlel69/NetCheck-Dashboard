@@ -49,7 +49,7 @@ class ChartRequest(BaseModel):
         return self
 
 
-_SYSTEM = """You are the NetCheck chart interpreter. Pick the best observation to answer the user's question.
+_SYSTEM = """You are the Theta chart interpreter. Pick the best observation to answer the user's question.
 Study the chart readings and choose one ID. For an overview prefer a comparison or pattern.
 Use the reading exactly as given. For a question about something else choose 0."""
 _slot = threading.BoundedSemaphore(1)

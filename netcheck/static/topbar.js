@@ -1,5 +1,5 @@
 // The top bar: the state of the internet in one pill (the Home verdict with ping and loss) and, beside the rates index.html
-// writes, a sparkline of the router's download over the last few minutes. Also the "NetCheck stopped answering" state.
+// writes, a sparkline of the router's download over the last few minutes. Also the "Theta stopped answering" state.
 // Data: NC.data (home, live).
 (() => {
 const D = NC.data, el = document.getElementById("hdrStatus"), spark = document.getElementById("wanSpark");
@@ -28,7 +28,7 @@ function verdict() {
   const L = D.live, S = D.home?.status, ad = L?.adapter || {};
   const link = [ad.alias, ad.ip].filter(Boolean).join(" · ");
   const tip = `${link ? esc(link) + ", this PC's link. " : ""}Click for the connection check.`;
-  if (down) return paint("critical", "NetCheck isn't answering", "", "If it was closed, start it again with NetCheck.bat.");
+  if (down) return paint("critical", "Theta isn't answering", "", "If it was closed, start it again with Theta.bat.");
   if (rebooting) return paint("warning", "Router restarting", `${rebooting} left`, "Devices reconnect by themselves once it's back.");
   if (L && !ad.ip) return paint("critical", "Offline", "not on a network", tip);
   if (S?.tag) return paint(S.level || "", S.tag, figure(S), tip);

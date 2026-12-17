@@ -1,9 +1,9 @@
 """Answers: one function per topic, written from the live figures.
 
 Each handler reads the measurements for the window the question asked about, compares them with what's usual for
-that window, judges them with the same limits as the rest of NetCheck, and writes a few plain sentences, the key
+that window, judges them with the same limits as the rest of Theta, and writes a few plain sentences, the key
 figures (with how each was computed), an optional small chart, links and follow-up questions. Nothing is invented:
-when NetCheck has no data for something, the answer says so.
+when Theta has no data for something, the answer says so.
 """
 import re
 import time
@@ -111,7 +111,7 @@ def status(c: Ctx) -> Answer:
         a = Answer(f"{cur['label'].split(' (')[0]} right now", "critical")
         a.say(f"It started {when(cur['start'])} and has lasted {dur(cur['duration_s'])} so far.")
     elif not st:
-        a = Answer("No recent measurements", "warning").say("NetCheck hasn't measured in the last 15 minutes. Is it running, and is this PC on the Wi-Fi?")
+        a = Answer("No recent measurements", "warning").say("Theta hasn't measured in the last 15 minutes. Is it running, and is this PC on the Wi-Fi?")
     else:
         line, lvl = lat_line(st, usual, "right now")
         lw, ll = W.loss_word(st["loss"])
@@ -152,7 +152,7 @@ def why_slow(c: Ctx) -> Answer:
     df = d.quality(w)
     st = d.qstats(df)
     if not st or st["median"] is None:
-        return Answer(f"No latency measurements for {w.label}", "").say("NetCheck needs to be running to measure. Try a wider time, like “why was it slow today?”.")
+        return Answer(f"No latency measurements for {w.label}", "").say("Theta needs to be running to measure. Try a wider time, like “why was it slow today?”.")
     usual = d.usual_q(w, "median")
     elevated = (usual and st["median"] > max(1.3 * usual, usual + 15)) or st["median"] > 150 or (st["loss"] or 0) > 1 or (st["jitter"] or 0) > 30
     causes = []  # (ms or None, sentence, (href, link text))
@@ -181,7 +181,7 @@ def why_slow(c: Ctx) -> Answer:
     if not elevated:
         a = Answer(f"Latency {'is' if is_now(w) else 'was'} normal {W.during(w)}", "good").say(line)
         a.say("Nothing on the network side explains a slowdown. If something still feels slow, it may be that website or app, "
-              "or that device's own Wi-Fi: NetCheck measures from this PC.")
+              "or that device's own Wi-Fi: Theta measures from this PC.")
         if causes:
             a.say("Small effects: " + join([x[1] for x in causes[:2]]) + ".")
     else:
@@ -195,7 +195,7 @@ def why_slow(c: Ctx) -> Answer:
             if other:
                 a.say("Also: " + join([x[1] for x in other[:3]]) + ".")
         else:
-            a.say("None of the things NetCheck measures (traffic, Wi-Fi, 5G signal) explain it, so it's likely the mobile network itself: a busy cell or the operator.")
+            a.say("None of the things Theta measures (traffic, Wi-Fi, 5G signal) explain it, so it's likely the mobile network itself: a busy cell or the operator.")
         if incs:
             a.say(f"There {'was' if len(incs) == 1 else 'were'} {plural(len(incs), 'incident')} in this period: " + join([f"{i['label'].split(' (')[0].lower()} {when(i['start'])}" for i in incs[:3]]) + ".")
         for _, _, (href, txt) in causes[:3]:
@@ -225,7 +225,7 @@ def wifi_or_internet(c: Ctx) -> Answer:
     w = c.window("half")
     st = d.qstats(d.quality(w))
     if not st:
-        return Answer(f"No measurements for {w.label}").say("NetCheck needs to be running to compare the Wi-Fi with the internet.")
+        return Answer(f"No measurements for {w.label}").say("Theta needs to be running to compare the Wi-Fi with the internet.")
     usual = d.usual_q(w, "median")
     wifi_bad = (st["gw"] or 0) > 20 or (st["gw_p90"] or 0) > 60 or (st["gw_noreply"] or 0) > 5
     inet_bad = (st["median"] or 999) > 150 or (st["loss"] or 0) > 1 or bool(usual and st["median"] and st["median"] > max(1.3 * usual, usual + 15))
@@ -256,7 +256,7 @@ def latency(c: Ctx) -> Answer:
     df = d.quality(w)
     st = d.qstats(df)
     if not st or st["median"] is None:
-        return Answer(f"No latency measurements for {w.label}").say("NetCheck wasn't running then, or this PC was off the Wi-Fi.")
+        return Answer(f"No latency measurements for {w.label}").say("Theta wasn't running then, or this PC was off the Wi-Fi.")
     usual = d.usual_q(w, "median")
     agg, th = c.det.get("agg"), c.det.get("threshold")
     word, lvl = W.lat_word(st["median"])
@@ -295,7 +295,7 @@ def loss_jitter(c: Ctx) -> Answer:
     w, other = c.main_and_other("hour")
     st = d.qstats(d.quality(w))
     if not st:
-        return Answer(f"No measurements for {w.label}").say("NetCheck wasn't running then, or this PC was off the Wi-Fi.")
+        return Answer(f"No measurements for {w.label}").say("Theta wasn't running then, or this PC was off the Wi-Fi.")
     lw, ll = W.loss_word(st["loss"])
     jw, jl = W.jitter_word(st["jitter"])
     a = Answer(f"{lw.capitalize()}, {jw} timing {W.during(w)}", W.worst(ll, jl))
@@ -388,7 +388,7 @@ def data_used(c: Ctx) -> Answer:
     u = d.usage(w)
     kind = re.search(r"\b(tv|camera|console|laptop|tablet|printer|phone|watch|speaker)s?\b", c.q.lower())
     if not u["bytes"]:
-        a = Answer(f"No data use recorded for {w.label}").say("Data use is recorded from the router while NetCheck runs and is logged in to it.")
+        a = Answer(f"No data use recorded for {w.label}").say("Data use is recorded from the router while Theta runs and is logged in to it.")
         return a.link("#connection", "Router login")
     a = Answer(f"{fb(u['bytes'])} used {W.during(w)}", "good")
     usual = d.usual_usage(w)
@@ -414,10 +414,10 @@ def data_used(c: Ctx) -> Answer:
         for h, v in hrs:
             days[h[:10]] = days.get(h[:10], 0) + v
         a.chart("bars", f"Data per day, {w.label}", [[datetime.strptime(k, "%Y-%m-%d").strftime("%a %d"), round(v / 1e9, 2)] for k, v in days.items()], "GB")
-    a.fact("Total", fb(u["bytes"]), "Whole network, from the router's internet counters as NetCheck recorded them, by hour.")
+    a.fact("Total", fb(u["bytes"]), "Whole network, from the router's internet counters as Theta recorded them, by hour.")
     if usual:
         a.fact("Usual", fb(usual), "Median for the same window on the previous 7 days (or the period before).")
-    return a.link("#insights", "Usage chart").basis("Counted per hour while NetCheck was running and logged in to the router.").follow(
+    return a.link("#insights", "Usage chart").basis("Counted per hour while Theta was running and logged in to the router.").follow(
         "Who uses the most data?", "Will my data last the month?", "How much will we use in the next 24 hours?")
 
 
@@ -425,7 +425,7 @@ def data_used(c: Ctx) -> Answer:
 def plan(c: Ctx) -> Answer:
     mo = c.data.insights().get("month")
     if not mo:
-        return Answer("No data plan figures yet").say("NetCheck needs some usage history first.").link("#insights", "Insights")
+        return Answer("No data plan figures yet").say("Theta needs some usage history first.").link("#insights", "Insights")
     if not mo.get("quota_gb"):
         a = Answer(f"{fb(mo['used'])} used since {mo['period_start']}").say(
             f"At the current pace that's about {fb(mo['projected'])} by {mo['period_end']}.",
@@ -609,7 +609,7 @@ def uptime(c: Ctx) -> Answer:
     w, other = c.main_and_other("week7")
     u = d.uptime(w)
     if u["pct"] is None:
-        return Answer(f"Not enough data for uptime {W.during(w)}").say("NetCheck needs at least 10 minutes of measurements.")
+        return Answer(f"Not enough data for uptime {W.during(w)}").say("Theta needs at least 10 minutes of measurements.")
     p = u["pct"]
     a = Answer(f"Internet uptime {W.during(w)}: {p:.2f}%".replace(".00%", "%"), "good" if p >= 99.5 else "warning" if p >= 98 else "serious")
     a.say(f"The internet worked {p:.2f}% of the watched time {W.during(w)}, down for {dur(u['down_s'])} across {plural(u['outages'], 'outage')}.")
@@ -618,7 +618,7 @@ def uptime(c: Ctx) -> Answer:
         uo = d.uptime(other)
         if uo["pct"] is not None:
             a.say(f"{other.label.capitalize()}: {uo['pct']:.2f}%.")
-    a.fact("Uptime", f"{p:.2f}%", "Time the internet wasn't down ÷ time watched. Time NetCheck wasn't running, and time this PC was off the Wi-Fi, don't count.")
+    a.fact("Uptime", f"{p:.2f}%", "Time the internet wasn't down ÷ time watched. Time Theta wasn't running, and time this PC was off the Wi-Fi, don't count.")
     return a.link("#reliability", "Reliability").basis(f"Watched for {dur(u['seen_s'])} of this period.").follow("Was the internet down this week?")
 
 
@@ -661,7 +661,7 @@ def drops_5g(c: Ctx) -> Answer:
     w = c.window("day24")
     rs = d.radio_stats(w)
     if not rs:
-        return Answer(f"No signal readings for {w.label}").say("The radio is read from the router while NetCheck is logged in to it.")
+        return Answer(f"No signal readings for {w.label}").say("The radio is read from the router while Theta is logged in to it.")
     n = len(rs["drops"])
     a = Answer(f"5G dropped {plural(n, 'time')} {W.during(w)}" if n else f"5G didn't drop {W.during(w)}", "good" if n <= 3 else "warning" if n <= 15 else "serious")
     a.say(f"The router was on 4G only for about {dur(rs['off_min'] * 60)} {W.during(w)}; 5G was paired {rs['paired']:.0f}% of the time.")
@@ -768,7 +768,7 @@ def activity(c: Ctx) -> Answer:
     label, ping, jit, loss = _USES[use]
     st = d.qstats(d.quality(w))
     if not st or st["median"] is None:
-        return Answer(f"No measurements for {w.label}").say("NetCheck wasn't running then, or this PC was off the Wi-Fi.")
+        return Answer(f"No measurements for {w.label}").say("Theta wasn't running then, or this PC was off the Wi-Fi.")
 
     def grade(v, lim):
         return "good" if v is None or v <= lim[0] else "warning" if v <= lim[1] else "serious"
@@ -786,7 +786,7 @@ def activity(c: Ctx) -> Answer:
 @handler("fixcheck")
 def fixcheck_(c: Ctx) -> Answer:
     return (Answer("Each fix has its own “Did it help?” check", "")
-            .say("When you apply a fix on the Optimize page, NetCheck notes the time and later compares the three days before with the three days after.")
+            .say("When you apply a fix on the Optimize page, Theta notes the time and later compares the three days before with the three days after.")
             .say("Open Optimize to read it: it says whether latency, loss and the router's response got better, stayed the same or got worse.")
             .link("#optimize", "Optimize").follow("What should I fix?", "Why is it slow?"))
 
@@ -819,7 +819,7 @@ def trust(c: Ctx) -> Answer:
 def define(c: Ctx) -> Answer:
     t = c.r.get("term")
     if not t:
-        return Answer("Which word?").say("Ask about any word you see in NetCheck, like “what is SINR?”. The Help page lists them all.").link("#help", "Help")
+        return Answer("Which word?").say("Ask about any word you see in Theta, like “what is SINR?”. The Help page lists them all.").link("#help", "Help")
     a = Answer(f"{t['k']}" + (f" ({t['full']})" if t.get("full") else ""), "")
     a.say(t["plain"])
     if t.get("good"):
@@ -835,7 +835,7 @@ def define(c: Ctx) -> Answer:
 # ---------------------------------------------------------------- the rest
 @handler("capabilities")
 def capabilities(c: Ctx) -> Answer:
-    a = Answer("I explain your NetCheck figures", "")
+    a = Answer("I explain your Theta figures", "")
     a.say("I read the same measurements as the pages (latency, data use, devices, the 4G/5G signal, outages, the models) and explain them in plain English. "
           "I work offline and only about your network: I'm not a chatbot.")
     a.say("You can name a time (“yesterday evening”, “at 9pm”, “last week”), a device (“the TV”), ask for the worst or average, "
@@ -853,6 +853,6 @@ def greeting(c: Ctx) -> Answer:
 
 @handler("out_of_scope")
 def out_of_scope(c: Ctx) -> Answer:
-    return Answer("I only explain your NetCheck figures", "").say(
-        "I'm not a general assistant: I read NetCheck's own measurements (connection, data, devices, signal, outages) and explain them. "
+    return Answer("I only explain your Theta figures", "").say(
+        "I'm not a general assistant: I read Theta's own measurements (connection, data, devices, signal, outages) and explain them. "
         "For anything else, I can't help.").follow("How is my internet right now?", "What can I ask you?")

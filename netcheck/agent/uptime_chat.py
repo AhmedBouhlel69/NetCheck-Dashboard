@@ -115,7 +115,7 @@ def assess(req, indexes):
         return Assessment("Uptime is the share of monitored time your internet was reachable. "
                           "Slow connections can still count as online.")
     if re.search(r"\b(?:why|how come)\b", question, re.I) and rows[0].outages == 0:
-        return Assessment("NetCheck recorded no internet outages during the time it could monitor. "
+        return Assessment("Theta recorded no internet outages during the time it could monitor. "
                           "Slow periods and Wi-Fi interruptions are counted separately.")
     if re.search(r"\b(?:why|cause\w*|next|should I do|recommend\w*)\b", question, re.I):
         return None
@@ -128,7 +128,7 @@ def assess(req, indexes):
                           "The periods overlap, so the outage counts should not be added together.")
     row = rows[0]
     if row.pct == 100 and row.outages == 0:
-        detail = "NetCheck recorded no internet outages while monitoring."
+        detail = "Theta recorded no internet outages while monitoring."
     elif row.pct == 100:
         detail = "The percentage rounds to full uptime despite recorded interruptions."
     elif row.grade == "good":
@@ -139,11 +139,11 @@ def assess(req, indexes):
         detail = "It fell into the lowest availability range on the Reliability page."
     if re.search(r"\b(?:how many|outage count|any outages?)\b", question, re.I):
         noun = "outage" if row.outages == 1 else "outages"
-        return Assessment(f"NetCheck recorded {row.outages} internet {noun} in the last {_LABELS[row.period]}.")
+        return Assessment(f"Theta recorded {row.outages} internet {noun} in the last {_LABELS[row.period]}.")
     if re.search(r"\b(?:down|downtime|offline)\b", question, re.I) and row.down_s is not None:
         minutes, seconds = divmod(row.down_s, 60)
         duration = (f"{minutes}m " if minutes else "") + f"{seconds}s"
         return Assessment(f"Recorded internet downtime totaled {duration} in the last {_LABELS[row.period]}.")
     if question and row.pct == 100 and not row.outages:
-        detail = "That is the best possible result for the time NetCheck monitored."
+        detail = "That is the best possible result for the time Theta monitored."
     return Assessment(f"Your internet uptime was {row.grade}. {detail}", row)

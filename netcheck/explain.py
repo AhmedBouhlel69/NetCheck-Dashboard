@@ -1,4 +1,4 @@
-"""Explanations for NetCheck's models (explainable AI).
+"""Explanations for Theta's models (explainable AI).
 
 Tree models get SHAP values from shap.TreeExplainer, which is exact for tree ensembles (no sampling):
   - Usage forecaster (gradient boosting on log1p bytes): why each forecast hour is high or low, and which inputs

@@ -1,4 +1,4 @@
-// NetCheck router page: health score with its reasons, radios, 30-day memory / load / response charts, restarts.
+// Theta router page: health score with its reasons, radios, 30-day memory / load / response charts, restarts.
 // Data: /api/router/overview (views.py) and /api/router/health/full. Uses $, esc, api, fmtB, fmtDur, fmtRate and timeChart.
 (() => {
 const LV = {good: ["good", "Good"], fair: ["warning", "Fair"], poor: ["critical", "Poor"]};
@@ -69,7 +69,7 @@ function renderTrends() {
   const xs = S.map(b => new Date(b.t * 1000));
   const reboots = (O?.reboots || []).map(e => ({t: new Date(e.ts * 1000), tip: `<b>Restart · ${esc(when(e.ts))}</b><br>${esc(e.detail)}`}));
   const markers = reboots.filter(m => xs.length && m.t >= xs[0]);
-  const base = {x: xs, step: 900e3, height: 160, markers, xFmt: t => day(t), empty: "Fills in while NetCheck is logged in to the router (memory history started on 6 Dec)."};
+  const base = {x: xs, step: 900e3, height: 160, markers, xFmt: t => day(t), empty: "Fills in while Theta is logged in to the router (memory history started on 6 Dec)."};
   const memMB = S.map(b => b.mem_avail != null ? b.mem_avail / 2 ** 20 : null);
   timeChart($("#rtMem"), {...base, label: "Router free memory over 30 days", series: [{type: "line", color: "var(--down)", values: memMB}],
     yFmt: v => `${Math.round(v)} MB`, tip: i => `<b>${esc(day(xs[i]))} ${pad2(xs[i].getHours())}:${pad2(xs[i].getMinutes())}</b><br>Lowest free memory: ${memMB[i] == null ? "–" : Math.round(memMB[i]) + " MB"}`,
@@ -89,7 +89,7 @@ function renderTrends() {
     : `<p class="sub">No restarts recorded in the last 30 days. Restarts are detected from the router's uptime, read every minute.</p>`;
 }
 
-// ---------- ad & malware blocking (the router's adblock package, set up by NetCheck: dnsblock.py) ----------
+// ---------- ad & malware blocking (the router's adblock package, set up by Theta: dnsblock.py) ----------
 let DB = null, dnsBusy = false;
 const pick = {preset: null, extras: null, refresh: null};   // what the page has selected but not applied yet; survives redraws
 const fmtN = n => n >= 1e6 ? `${(n / 1e6).toFixed(1)} million` : n >= 1000 ? `${Math.round(n / 1000).toLocaleString()},000` : String(n);
@@ -110,18 +110,18 @@ function renderDns() {
   const tests = C ? `<div class="dns-tests">${C.samples.map(s => `<span class="tag" data-tip="${esc(`${esc(s.name)}: ${s.rcode === 3 ? "blocked (no such domain)" : s.addrs.length ? esc(s.addrs[0]) : "no answer"}${s.ms != null ? ` · ${s.ms} ms` : ""}`)}">
       ${s.ok ? "✓" : "✗"} ${esc(s.name)} ${s.expect === "blocked" ? "blocked" : "works"}</span>`).join("")}</div>
       <p class="sub" style="margin:6px 0 0">Tested ${esc(ago(C.at))} by asking the router's DNS from this PC: ${C.blocked}/${C.of} ad domains blocked, ${C.resolving}/${C.of_ok} normal sites working.</p>` : "";
-  const guard = G ? `<p class="note" role="status">Checking the new lists (started ${esc(ago(G.started))}). NetCheck goes back to the previous setting by itself if DNS stops working,
+  const guard = G ? `<p class="note" role="status">Checking the new lists (started ${esc(ago(G.started))}). Theta goes back to the previous setting by itself if DNS stops working,
       everyday sites get blocked or the router runs short of memory.</p>` : "";
   const applied = !G && LA && LA.at ? `<p class="sub" style="margin:6px 0 0">${esc((DB.presets[LA.preset] || {}).label || LA.preset)}${LA.extras && LA.extras.length ? ` + ${esc(LA.extras.map(e => (DB.extras_all[e] || e).toLowerCase()).join(", "))}` : ""}
       loaded ${esc(ago(LA.at))}: about ${esc(fmtN(Math.round(LA.domains_est / 1000) * 1000))} domains, ${esc(fmtB(LA.list_bytes))} on the router, ${LA.mem_avail_mb} of its ${LA.mem_total_mb} MB of memory left${LA.lookup_ms != null ? `, ${LA.lookup_ms} ms per new lookup` : ""}.</p>` : "";
   el.innerHTML = `<div class="dns-state"><span class="dot ${state[0]}"></span><span class="big">${esc(state[1])}</span>
-      ${on && L.domains_est ? `<span class="sub" data-tip="Estimated from the size of the router's list file (${esc(fmtB(L.bytes))}); the router doesn't let NetCheck count the lines.">about ${esc(fmtN(Math.round(L.domains_est / 1000) * 1000))} domains blocked</span>` : ""}
+      ${on && L.domains_est ? `<span class="sub" data-tip="Estimated from the size of the router's list file (${esc(fmtB(L.bytes))}); the router doesn't let Theta count the lines.">about ${esc(fmtN(Math.round(L.domains_est / 1000) * 1000))} domains blocked</span>` : ""}
       ${on ? `<span class="sub">${esc(liveLabel)}${DB.extras && DB.extras.length ? ` + ${esc(DB.extras.map(e => (DB.extras_all[e] || e).toLowerCase()).join(", "))}` : ""}</span>` : ""}
       ${on && C && C.lookup_ms != null ? `<span class="sub" data-tip="Whenever a device asks for a name the router doesn't remember, the router first checks it against the block list, and a longer list takes longer (about 8 ms for every 100,000 names). Names it already knows are answered in about 2 ms.">+${C.lookup_ms} ms per new lookup</span>` : ""}
       ${M.total_mb ? `<span class="sub" data-tip="The block list is loaded into the router's memory. Bigger sets use more, and when memory runs short the router starts swapping to storage, which is slow.">router memory ${M.avail_mb} MB free of ${M.total_mb} MB${M.swap_mb ? `, ${M.swap_mb} MB swapped` : ""}</span>` : ""}</div>
     ${guard}${tests}${applied}
     <div class="dns-actions">
-      <label class="sub">Lists <select id="dnsPreset">${live === "custom" ? `<option value="custom" ${pk === "custom" ? "selected" : ""} disabled>Custom (set outside NetCheck)</option>` : ""}${Object.entries(DB.presets).map(([k, p]) => `<option value="${esc(k)}" ${k === pk ? "selected" : ""}>${esc(p.label)}</option>`).join("")}</select></label>
+      <label class="sub">Lists <select id="dnsPreset">${live === "custom" ? `<option value="custom" ${pk === "custom" ? "selected" : ""} disabled>Custom (set outside Theta)</option>` : ""}${Object.entries(DB.presets).map(([k, p]) => `<option value="${esc(k)}" ${k === pk ? "selected" : ""}>${esc(p.label)}</option>`).join("")}</select></label>
       <label class="sub" data-tip="Each update downloads every list again over the router's mobile connection. The bigger sets download more.">Update <select id="dnsRefreshSel"><option value="daily" ${refresh === "daily" ? "selected" : ""}>daily</option><option value="weekly" ${refresh === "weekly" ? "selected" : ""}>weekly</option></select></label>
       <label class="sub" data-tip="Sends DNS lookups from devices that use another server (for example 8.8.8.8) to the router, so they're filtered too. It doesn't catch encrypted DNS."><input type="checkbox" id="dnsForce" ${DB.forcedns ? "checked" : ""}> Force router DNS</label>
       ${on || paused ? `<button type="button" id="dnsApply">Apply</button>
@@ -135,7 +135,7 @@ function renderDns() {
     <p class="sub" style="margin:8px 0 0">${esc(P.about || "")}${P.names ? ` About ${esc(fmtN(P.names))} names: every new website lookup waits roughly ${P.delay_ms} ms while the router checks them.` : ""}${P.download_mb ? ` Each update downloads up to ${P.download_mb} MB.` : ""}</p>
     <p class="note">Works for every device that uses the router for DNS, even while this PC is off. Devices with encrypted DNS
       (Android Private DNS, Chrome or iPhone secure DNS, iCloud Private Relay) get around it. The bigger the set, the more sites and apps it breaks, and
-      this router doesn't let NetCheck edit an allowlist: if something breaks, pause blocking or choose a smaller set.</p>`;
+      this router doesn't let Theta edit an allowlist: if something breaks, pause blocking or choose a smaller set.</p>`;
   const send = async (body, msg, confirmOpts) => {
     if (dnsBusy) return;
     if (confirmOpts && !(await NC.confirm(confirmOpts))) return;
@@ -155,7 +155,7 @@ function renderDns() {
     const names = ex.map(e => (DB.extras_all[e] || e).toLowerCase());
     return {title: `Block ${preset_() === "maximum" ? "the widest set" : "more"}?`, sub: "Every device on your Wi-Fi",
       body: `${preset_() === "maximum" ? `The router downloads up to ${pr.download_mb} MB of lists (${refresh_() === "weekly" ? "weekly" : "daily"} after that), holds about ${fmtN(pr.names)} names in memory and waits roughly ${pr.delay_ms} ms on every new website lookup while it checks them. ` : ""}${names.length ? `This also blocks ${names.join(", ")} for everyone. ` : ""}
-        More sites and apps will break, and this router can't allowlist them. NetCheck checks the result and goes back by itself if DNS stops working or memory runs low; you can also pause or choose a smaller set here.`,
+        More sites and apps will break, and this router can't allowlist them. Theta checks the result and goes back by itself if DNS stops working or memory runs low; you can also pause or choose a smaller set here.`,
       okLabel: "Turn it on"};
   };
   $("#dnsPreset").onchange = () => { pick.preset = preset_(); pick.refresh = null; pick.extras = extras_(); renderDns(); };
@@ -215,7 +215,7 @@ function renderBk() {
       <td>${i ? "" : `<b>${esc(d.name)}</b>`}</td><td>${esc(KINDS[v.kind])}</td><td>${esc(v.label ? `${v.label} (${v.server})` : v.server)}</td>
       <td style="white-space:nowrap">${esc(ago(v.last))}</td></tr>`).join("")).join("")}</tbody></table>
     <p class="note">These lookups never reach the router's block list, so ads and trackers get through on these devices. ${BK.forcedns ? "" : "Turn on <b>Force router DNS</b> above to catch plain DNS (port 53). "}Encrypted DNS (port 853 or HTTPS) can only be fixed on the device: turn off Private DNS or secure DNS in its settings.</p>`
-    : `<p class="sub">No device has sent DNS straight to another server${BK.forcedns ? " (plain DNS is redirected to the router)" : ""} in the last 6 hours. NetCheck reads this from the router's connection table, so DNS over HTTPS to a server it doesn't know isn't detected.</p>`;
+    : `<p class="sub">No device has sent DNS straight to another server${BK.forcedns ? " (plain DNS is redirected to the router)" : ""} in the last 6 hours. Theta reads this from the router's connection table, so DNS over HTTPS to a server it doesn't know isn't detected.</p>`;
 }
 async function loadBk(refresh) {
   try { BK = await api(`/api/dnsblock/insights${refresh ? "?refresh=1" : ""}`); bkAt = Date.now(); renderBk(); }

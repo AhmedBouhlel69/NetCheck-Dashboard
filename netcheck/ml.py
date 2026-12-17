@@ -1,4 +1,4 @@
-"""Statistics and ML models over NetCheck's recorded history.
+"""Statistics and ML models over Theta's recorded history.
 
 Models (each reports its own status, data used, accuracy and how its output is explained - see explain.py -
 so nothing pretends to know more than it does):
@@ -36,7 +36,7 @@ def _anomaly_id(kind: str, at: float, discriminator: str = "") -> str:
 # model cards: what each model sees, how it's checked and where it falls short (shown in Insights > Models)
 CARDS = {
     "forecast": {"inputs": "Hour of day, day of week, usage 1 h, 2 h and 24 h before, and the average of the 6 h before (log scale)",
-                 "data": "Whole-network usage per hour, everything NetCheck has recorded", "refresh": "Retrained every 5 minutes",
+                 "data": "Whole-network usage per hour, everything Theta has recorded", "refresh": "Retrained every 5 minutes",
                  "accuracy": "1 − weighted absolute error of one-hour-ahead forecasts over the last 24 measured hours (needs 96 h of history)",
                  "limits": "Hours further ahead build on earlier forecasts, so errors grow along the day. The range comes from separate "
                            "10% and 90% quantile models. It can't foresee things it hasn't seen, like a new device or a big game update."},
@@ -64,7 +64,7 @@ CARDS = {
                 "refresh": "Retrained every 5 minutes",
                 "accuracy": "How much smaller its error is than always guessing your typical latency, measured on the newest 20% "
                             "of samples, which it didn't train on",
-                "limits": "It shows association, not proof of cause. What NetCheck can't see (how busy the cell is, the carrier's "
+                "limits": "It shows association, not proof of cause. What Theta can't see (how busy the cell is, the carrier's "
                           "own network) ends up in the baseline or in time of day. Inputs that never change (always 5G paired) are left out."},
 }
 
@@ -84,7 +84,7 @@ def _hour_index(rows) -> pd.Series:
 
 
 def _features(idx: pd.DatetimeIndex, y: pd.Series) -> pd.DataFrame:
-    """Calendar + lag features. y is log1p(bytes) on a complete hourly index (NaN = NetCheck wasn't running)."""
+    """Calendar + lag features. y is log1p(bytes) on a complete hourly index (NaN = Theta wasn't running)."""
     f = pd.DataFrame(index=idx)
     h = idx.hour
     f["hs"], f["hc"] = np.sin(2 * np.pi * h / 24), np.cos(2 * np.pi * h / 24)
@@ -146,7 +146,7 @@ class Insights:
             X = _features(full_idx, y)
             mask = y.notna()
 
-            fill = X[mask].mean()  # lags are missing where NetCheck wasn't running
+            fill = X[mask].mean()  # lags are missing where Theta wasn't running
 
             def fit(q, Xt, yt, fill_v=fill):
                 return GradientBoostingRegressor(loss="quantile", alpha=q, n_estimators=150, learning_rate=0.06,
@@ -211,7 +211,7 @@ class Insights:
             if base is None:
                 return {"method": "none", "history": [], "forecast": []}, dict(model, status="learning")
             prior = base
-            w = n / 48 if n >= 6 else 0.0  # trust what NetCheck measured more as it measures more
+            w = n / 48 if n >= 6 else 0.0  # trust what Theta measured more as it measures more
             if w:
                 base = w * observed.mean() + (1 - w) * base
             yhat = [base] * 24

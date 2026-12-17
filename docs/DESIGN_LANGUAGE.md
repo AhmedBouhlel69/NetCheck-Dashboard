@@ -76,7 +76,9 @@ Depth comes from lightness steps, borders and shadows together, never from shado
 
 Two smaller shadows complete the set. `--shadow-raised` lifts the selected segment of a segmented control or filter strip, and a switch thumb. `--shadow-popover` is for tooltips, toasts and autocomplete lists. The surfaces that lead a page get `--edge-light`, a faint highlight along the top edge: Home's verdict card and its four figures, and the weekly report's KPI tiles. It is not a general card style.
 
-Home also has a faint ambient light: two large, static pools of the accent blue and violet on the canvas, behind every card, with a fine grain that only dithers them. No other page has it. Asking for less transparency or more contrast turns it off. It also makes the translucent header and Assistant solid, and more contrast strengthens the borders.
+Every local-AI feature carries a violet light (`--ai`, `--ai-line`, `--ai-glow`). This covers the Assistant and its button, Qwen's explanations, investigations, the Local AI card and the ML panels in Reports › Insights. A card that is AI throughout uses `.ai-surface`, which adds border, wash and glow. A card that shows a model's output as charts or tables uses `.ai-glow`, which adds border and glow only, so the figures stay on the plain surface. Buttons that hand work to the Assistant or the model glow softly and carry the sparkle. Explain buttons show a violet icon and glow on hover.
+
+The canvas is plain `--bg` on every page, with no background glow. Asking for less transparency or more contrast makes the translucent header and Assistant solid, and more contrast also strengthens the borders.
 
 The dashboard supports System, Light, and Dark. The saved preference applies before first paint. Reuse the semantic properties in [design-tokens.css](../netcheck/static/design-tokens.css) so a component follows the active theme. The phone view keeps its own small set at the top of [phone.html](../netcheck/static/phone.html).
 

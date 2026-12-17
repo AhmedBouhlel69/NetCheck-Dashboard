@@ -64,7 +64,7 @@ class StateStore:
     def __init__(self, path: str | Path = STATE_FILE):
         self.path = Path(path)
         if not self.path.exists():
-            raise FileNotFoundError(f"No NetCheck history at {self.path}")
+            raise FileNotFoundError(f"No Theta history at {self.path}")
         with sqlite3.connect(self.path, timeout=10) as connection:
             ensure_tables(connection)
 
@@ -102,7 +102,7 @@ class Engine:
 
     def _connection(self) -> sqlite3.Connection:
         if not self.db_path.exists():
-            raise FileNotFoundError(f"No NetCheck history at {self.db_path}")
+            raise FileNotFoundError(f"No Theta history at {self.db_path}")
         return open_readonly(self.db_path)
 
     def start(self, incident_id: int, objective: str | None = None, budget: int = DEFAULT_BUDGET,

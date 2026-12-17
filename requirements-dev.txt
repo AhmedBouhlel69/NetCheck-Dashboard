@@ -1,2 +1,5 @@
 -r requirements.txt
 pytest>=8.0
+# Build Theta icons
+Pillow>=9.1
+resvg-py>=0.5

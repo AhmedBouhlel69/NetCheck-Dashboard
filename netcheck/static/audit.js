@@ -1,4 +1,4 @@
-// NetCheck weekly audit: KPIs against SLA / QoS targets for one week, findings, actions, targets editor.
+// Theta weekly audit: KPIs against SLA / QoS targets for one week, findings, actions, targets editor.
 // Uses helpers from index.html ($, esc, api, fmtB, fmtDur) and NC from nav.js. Data: /api/audit/* (netcheck/audit.py).
 (() => {
 const STATUS = {pass: "Met", warn: "Close", fail: "Missed", nodata: "No data"};
@@ -47,7 +47,7 @@ function stabilityPanel(R) {
   const rr = S.router_restarts || [];
   return `<h3>Router stability <span class="sub">this week</span></h3><div class="kv">
       <span class="k">Router restarts</span><span class="v">${rr.length ? rr.map(r => `${esc(when(r.ts))}: ${esc(r.detail)}`).join("<br>") : S.tracked_from ? "none" : "not tracked yet"}</span>
-      <span class="k">NetCheck crashes</span><span class="v">${S.tracked_from ? S.netcheck_crashes : "not tracked yet"}</span>
+      <span class="k">Theta crashes</span><span class="v">${S.tracked_from ? S.netcheck_crashes : "not tracked yet"}</span>
       <span class="k">Failed router reads</span><span class="v">${S.failed_reads ?? "–"}</span></div>`;
 }
 
@@ -115,7 +115,7 @@ function render() {
   $("#audBody").innerHTML = `
     <div class="tiles">${grade}${sla}${["availability", "latency_p50", "loss", "qos_compliance"].map(k => K[k] ? tile(K[k]) : "").join("")}</div>
     <p style="margin:0 0 6px;line-height:1.55">${esc(R.summary)}</p>
-    ${K.coverage && K.coverage.status !== "pass" ? `<p class="note warn">NetCheck watched ${fmt(K.coverage.value, "%")} of this week${R.complete ? "" : " so far"}. Time it wasn't running is left out, not counted as up or down.</p>` : ""}
+    ${K.coverage && K.coverage.status !== "pass" ? `<p class="note warn">Theta watched ${fmt(K.coverage.value, "%")} of this week${R.complete ? "" : " so far"}. Time it wasn't running is left out, not counted as up or down.</p>` : ""}
     ${R.frozen && W ? `<div style="margin:10px 0 0"><button type="button" id="audRegen">Recalculate with current targets</button>
       <span class="sub" style="margin-left:8px">This week is saved as generated; recalculating uses the raw data still on file (radio and router data are kept 30 days).</span></div>` : ""}`;
   put("audSecFind", `<h3>Findings</h3><ul class="aud-find">${R.findings.filter(f => !PC_TEXT.test(f.text)).map(f => `<li class="${esc(f.level)}">${esc(f.text)}</li>`).join("") || '<li class="good">No issues found.</li>'}</ul>`);

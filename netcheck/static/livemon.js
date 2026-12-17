@@ -1,4 +1,4 @@
-// NetCheck live monitor (Internet > Live monitor): a server-sent event stream (/api/livemon/stream) delivers each sample
+// Theta live monitor (Internet > Live monitor): a server-sent event stream (/api/livemon/stream) delivers each sample
 // (4 a second) the moment its pings come back. The stream is open only while this tab is shown and the browser tab is
 // visible; the server stops sampling 30 s after the last reader leaves. Uses $, esc, api, fmtRate from index.html and
 // NC.chart / NC.legend from fill.js.

@@ -19,8 +19,8 @@ def report(c: Ctx) -> Answer:
     d = c.data
     w = next((t for t in c.r.get("times") or [] if not t.future), None) or deflt("week7", c.now)
     prev = Window(w.start - (w.end - w.start), w.start, "the period before")
-    a = Answer(f"NetCheck report: {w.label}", "", kind="report")
-    # compare with the period before only where NetCheck measured all of it
+    a = Answer(f"Theta report: {w.label}", "", kind="report")
+    # compare with the period before only where Theta measured all of it
     q_ok, u_ok = prev.start >= d.first_quality(), prev.start >= d.first_hour()
     st, sp = d.qstats(d.quality(w)), (d.qstats(d.quality(prev)) if q_ok else None)
     lines = []
@@ -68,7 +68,7 @@ def report(c: Ctx) -> Answer:
         recs.append("For the provider: the outage times above are when the mobile network didn't answer while the router itself worked. The CSV export on the Reliability page has the full list.")
     if recs:
         a.section("What to do", recs)
-    a.say(f"Measured by NetCheck on this PC. {d.coverage(w)}")
+    a.say(f"Measured by Theta on this PC. {d.coverage(w)}")
     text = [a.d["title"], "=" * len(a.d["title"])]
     for s in a.d["sections"]:
         text += ["", s["title"]] + [f"- {l}" for l in s["lines"] if l]

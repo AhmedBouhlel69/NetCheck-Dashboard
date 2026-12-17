@@ -121,7 +121,7 @@ def report(hist, hours: int = 24) -> dict:
         out["stats"] = {"paired_pct": round(100 * day["endc"].mean(), 1), "readings": int(len(day)),
                         "lte_sinr": _med(day["lte_sinr"]), "nr_sinr": _med(day["nr_sinr"]),
                         "lte_rsrp": _med(day["lte_rsrp"]), "nr_rsrp": _med(day["nr_rsrp"])}
-    # events: 5G leg lost/regained, 4G anchor cell changes (only gaps < 2 min count: NetCheck not running isn't an event)
+    # events: 5G leg lost/regained, 4G anchor cell changes (only gaps < 2 min count: Theta not running isn't an event)
     ev, prev = [], None
     for r in day.itertuples() if not day.empty else []:
         if prev is not None and r.ts - prev.ts < 120:

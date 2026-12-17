@@ -1,4 +1,4 @@
-// NetCheck Insights: stats tiles + charts + ML model output. Plain SVG, no libraries.
+// Theta Insights: stats tiles + charts + ML model output. Plain SVG, no libraries.
 // Uses helpers from index.html: $, esc, api, fmtB, fmtRate, fmtDur, ago.
 (() => {
 const NS = "http://www.w3.org/2000/svg";
@@ -154,11 +154,11 @@ function renderFcWhy() {
   if (!fx) { el.innerHTML = `<p class="sub empty">${fut.length ? "No explanation for this forecast yet." : "No forecast yet."}</p>`; return; }
   if (fx.method === "formula") {
     const src = fx.prior_src === "router" ? "the router's average since it started" : "the measured average";
-    el.innerHTML = `<p style="margin:0">There's no trained model to explain yet: the gradient-boosting forecaster needs 48 hours of history and NetCheck has ${fx.measured_hours}.
+    el.innerHTML = `<p style="margin:0">There's no trained model to explain yet: the gradient-boosting forecaster needs 48 hours of history and Theta has ${fx.measured_hours}.
         Until then the forecast is a formula:</p>
       <div class="formula">per hour = ${fx.weight ? `${Math.round(100 * fx.weight)}% × measured average ${fmtB(fx.measured)} + ${Math.round(100 * (1 - fx.weight))}% × ${src} ${fmtB(fx.prior)}`
         : `${src}, ${fmtB(fx.prior)}`} = <b>${fmtB(fx.per_hour)}</b></div>
-      <p class="sub" style="margin:0">The measured share grows by about 2% for every hour NetCheck records. The range shown is 0.4× to 1.8× that value.
+      <p class="sub" style="margin:0">The measured share grows by about 2% for every hour Theta records. The range shown is 0.4× to 1.8× that value.
         Once the model trains, this panel shows SHAP values: how much each input raised or lowered each hour's forecast.</p>`;
     return;
   }
@@ -191,9 +191,9 @@ function render() {
   // each tile says how it's computed (fourth item, shown on the "i" marker)
   const tiles = [
     ["Today so far", fmtB(fc.today_so_far), fc.today_predicted ? `forecast for the day: ${fmtB(fc.today_predicted)}` : "",
-      "Whole-network data since midnight, from the router's internet counters as NetCheck recorded them.<br>Forecast for the day = today so far + the forecast for the rest of today's hours."],
+      "Whole-network data since midnight, from the router's internet counters as Theta recorded them.<br>Forecast for the day = today so far + the forecast for the rest of today's hours."],
     ["This billing period", mo ? fmtB(mo.used) : "–", mo ? `projected by ${mo.period_end}: ${fmtB(mo.projected)}` : "",
-      mo ? `Data NetCheck measured since ${esc(mo.period_start)}.<br>Projected = ${fmtB(mo.used)} used + ${fmtB(mo.daily_rate)}/day (the forecast's daily rate) × ${mo.days_left} days left.` : "Data NetCheck measured since the billing day."],
+      mo ? `Data Theta measured since ${esc(mo.period_start)}.<br>Projected = ${fmtB(mo.used)} used + ${fmtB(mo.daily_rate)}/day (the forecast's daily rate) × ${mo.days_left} days left.` : "Data Theta measured since the billing day."],
     ["Latency (24 h)", fmtMs(st.median), st.p95 != null ? `95% of the time under ${fmtMs(st.p95)}` : "collecting samples",
       "Median of the last 24 h's 30-s samples; each sample is the median of 4 pings to 1.1.1.1. “95% of the time under” is the 95th percentile."],
     ["Online", st.availability != null ? `${st.availability.toFixed(1)}%` : "–", st.loss != null ? `avg packet loss ${st.loss.toFixed(1)}%` : "",
@@ -267,7 +267,7 @@ function render() {
     hm.grid.forEach((row, di) => { h += `<div class="hm-d">${esc(hm.days[di])}</div>` + row.map((v, hi) => {
       const pct = v == null ? 0 : Math.round(8 + 92 * Math.sqrt(v / mx));
       return `<div class="hm-c ${v == null ? "na" : ""}" style="${v == null ? "" : `background:color-mix(in srgb, var(--down) ${pct}%, var(--surface))`}" data-tip="<b>${esc(hm.days[di])} ${hourLbl(hi)}</b><br>${v == null ? "not recorded" : fmtB(v)}"></div>`; }).join(""); });
-    $("#heatmap").innerHTML = h + `</div><div class="hm-scale sub"><span>less</span><i></i><span>more</span> · hatched = NetCheck wasn't running</div>`;
+    $("#heatmap").innerHTML = h + `</div><div class="hm-scale sub"><span>less</span><i></i><span>more</span> · hatched = Theta wasn't running</div>`;
   }
 
   // latency by hour of day
@@ -391,7 +391,7 @@ function render() {
         <span class="sub nowrap">${m.data_points ?? 0} / ${m.needed} ${esc(m.unit || (m.name.includes("forecast") ? "hours" : "samples"))}</span></div>${m.note ? `<div class="sub">${esc(m.note)}</div>` : ""}</td>
         <td class="num">${m.accuracy != null ? m.accuracy + "%" : "–"}</td>
         <td class="sub">${m.explain ? (m.explain.startsWith("SHAP") ? XAI.tag() + " TreeExplainer" : esc(m.explain)) : "–"}</td></tr>`; }).join("") + "</tbody></table>" +
-    (D.xai && !D.xai.shap ? `<p class="note warn">SHAP explanations are off: install the <code>shap</code> Python package and restart NetCheck.</p>` : "");
+    (D.xai && !D.xai.shap ? `<p class="note warn">SHAP explanations are off: install the <code>shap</code> Python package and restart Theta.</p>` : "");
 }
 
 async function load(force) {

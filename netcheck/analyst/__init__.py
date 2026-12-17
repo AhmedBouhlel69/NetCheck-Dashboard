@@ -1,4 +1,4 @@
-"""NetCheck Analyst: explains NetCheck's own figures in plain English. It is not a chatbot.
+"""Theta Analyst: explains Theta's own figures in plain English. It is not a chatbot.
 
 It only talks about this network's measurements, runs entirely on this PC, and never invents a number: every figure
 in an answer is read from the same data the dashboard shows, and can show how it was computed.
@@ -64,7 +64,7 @@ class Analyst:
     @staticmethod
     def _failed(e: Exception) -> dict:
         traceback.print_exc()
-        return Answer("Something went wrong reading the data", "warning").say(f"({type(e).__name__}: {e}) The rest of NetCheck is unaffected; try again in a moment.").out()
+        return Answer("Something went wrong reading the data", "warning").say(f"({type(e).__name__}: {e}) The rest of Theta is unaffected; try again in a moment.").out()
 
     # ---------------------------------------------------------------- the API
     def read(self, q: str, context: dict | None = None) -> dict:

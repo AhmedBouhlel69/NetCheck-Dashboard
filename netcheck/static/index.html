@@ -6,8 +6,13 @@
 <meta name="color-scheme" content="light dark">
 <script>try{const s=localStorage.getItem("color-scheme");if(s==="light"||s==="dark"){document.documentElement.dataset.theme=s;document.querySelector('meta[name="color-scheme"]').content=s;}}catch{}</script>
 <script>/* motion.js: hold the height Home's sections had last time, so they fill in without moving what is below (released by motion.js) */try{const k=sessionStorage;for(let i=0;i<k.length;i++){const n=k.key(i);if(n.startsWith("nc_mo_h:")){const id=n.slice(8),h=+k.getItem(n);if(h>24&&/^\w+$/.test(id)){const s=document.createElement("style");s.setAttribute("data-mo-reserve",id);s.textContent="#"+id+"{min-height:"+h+"px}#"+id+":empty{display:grid}";document.head.append(s)}}}}catch{}</script>
-<title>NetCheck</title>
-<link rel="icon" id="favicon" href="data:,">
+<title>Theta</title>
+<link rel="icon" href="/static/brand/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="/static/brand/favicon.svg" type="image/svg+xml" id="favicon">
+<link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png" sizes="180x180">
+<link rel="manifest" href="/static/manifest.webmanifest">
+<meta name="theme-color" content="#F6F5F1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101218" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="/static/design-tokens.css">
 <style>
 /* Scrollbar styling + legacy WebKit fallback */
@@ -29,35 +34,17 @@
   box-shadow: var(--shadow-popover); }
 * { box-sizing: border-box; }
 html { overflow-x: clip; scrollbar-gutter: stable; } /* Wide content scrolls in its own table or tab strip. */
-/* Ambient light, Home only: two large, faint pools of the brand blue and violet on the canvas, behind every surface.
-   Static on purpose: nothing here animates but the fade between pages. The grain is a dither so the soft gradients don't band on
-   8-bit screens; it lives on this layer only, never on cards, charts or figures. Off with less transparency or more contrast. */
-.nc-ambient { position: fixed; inset: 0; z-index: -1; pointer-events: none; contain: strict; opacity: 0;
-  transition: opacity var(--mo-d5) var(--mo-ease); --amb-1: 5%; --amb-2: 4%;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='.14 0 0 0 .43 .14 0 0 0 .43 .14 0 0 0 .43 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
-    radial-gradient(70% 60% at 92% -10%, color-mix(in oklch, var(--accent) var(--amb-1), transparent), transparent 72%),
-    radial-gradient(55% 65% at 4% 110%, color-mix(in oklch, var(--accent-edge) var(--amb-2), transparent), transparent 70%);
-  background-size: 160px 160px, auto, auto;
-  /* the grain is grey noise centred on 50%: in overlay mode 50% grey changes nothing, so it dithers without shifting the canvas */
-  background-color: var(--bg); background-blend-mode: overlay, normal, normal; }
-:root[data-page="home"] .nc-ambient { opacity: 1; }
-:root[data-theme="dark"] .nc-ambient { --amb-1: 9%; --amb-2: 7%; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .nc-ambient { --amb-1: 9%; --amb-2: 7%; } }
 body { margin: 0; min-block-size: var(--viewport-block); background: var(--bg); color: var(--text); font: 14px/1.48 system-ui, "Segoe UI", -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; text-wrap: pretty; }
 h1, h2, h3, .hm-title { text-wrap: balance; }
 /* ---- the top bar: brand over the sidebar's column, the state of the internet, the line rate, the router's reset. One row, one height. ---- */
 header { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: var(--safe-top) max(24px, var(--safe-right)) 0 var(--safe-left);
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  -webkit-backdrop-filter: blur(12px) saturate(1.15); backdrop-filter: blur(12px) saturate(1.15);
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
   border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 10; }
 .hdr-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); flex: 0 0 236px; padding-left: 22px; }  /* 236px = the sidebar: the mark sits over the nav icons and the next item over the page's left edge */
 @media (min-width: 901px) and (max-width: 1200px) { .hdr-brand { flex-basis: 64px; padding: 0; justify-content: center; margin-right: -4px; }
   .hdr-brand h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
-.brand-mark { width: 28px; height: 28px; border-radius: var(--radius-md); display: grid; place-items: center; color: var(--on-accent);
-  background: var(--brand-gradient);
-  box-shadow: 0 2px 8px -2px color-mix(in srgb, var(--accent) 55%, transparent); flex: none; }
-.brand-mark svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: var(--icon-stroke-strong); stroke-linecap: round; stroke-linejoin: round; }
 header h1 { font-size: 16px; margin: 0; font-weight: 700; letter-spacing: -.018em; }
 /* every item in the bar is 36px tall with the same corner */
 /* the verdict: the Home status in one pill, tinted by how things are (topbar.js sets data-level) */
@@ -1012,13 +999,13 @@ details.why > summary:focus-visible { outline: 2px solid var(--focus-ring); outl
 .xfac-x { display: flex; gap: 2px; font-size: 11px; font-weight: 500; color: var(--muted); margin-top: 2px; } .xfac-x span { flex: 1; overflow: visible; white-space: nowrap; }
 .xadvice { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 12px; }
 .xadvice li::before { content: "→ "; color: var(--muted); }
-/* ---- NetCheck Assistant: the button (analyst.js), the answer cards it draws, the Explain buttons ---- */
+/* ---- Theta Assistant: the button (analyst.js), the answer cards it draws, the Explain buttons ---- */
 .an-fab { position: fixed; right: 20px; bottom: 20px; z-index: 29; display: flex; align-items: center; gap: 7px; justify-content: center; padding: 0;
   inline-size: 46px; block-size: 46px; min-block-size: 46px; border-radius: 50%; background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 600;
-  box-shadow: 0 10px 28px -6px color-mix(in srgb, var(--accent) 55%, transparent), 0 4px 12px color-mix(in srgb, color-mix(in srgb, var(--accent) 40%, var(--ink)) 26%, transparent);
+  box-shadow: 0 10px 28px -6px color-mix(in srgb, var(--ai) 60%, transparent), 0 4px 12px color-mix(in srgb, color-mix(in srgb, var(--ai) 40%, var(--ink)) 26%, transparent);
   transition: transform .32s cubic-bezier(.25,1,.5,1), opacity .2s ease, box-shadow .2s ease; }
 .an-fab:hover { transform: translateY(-2px); background: var(--accent); border-color: transparent;
-  box-shadow: 0 14px 34px -6px color-mix(in srgb, var(--accent) 68%, transparent), 0 6px 16px color-mix(in srgb, color-mix(in srgb, var(--accent) 40%, var(--ink)) 28%, transparent); }
+  box-shadow: 0 14px 34px -6px color-mix(in srgb, var(--ai) 72%, transparent), 0 6px 16px color-mix(in srgb, color-mix(in srgb, var(--ai) 40%, var(--ink)) 28%, transparent); }
 .an-fab:active { transform: scale(.97); }
 .an-fab[hidden] { display: none; }
 .an-fab.is-away { opacity: 0; transform: scale(.5) translateY(10px); pointer-events: none; }
@@ -1057,7 +1044,11 @@ details.why > summary:focus-visible { outline: 2px solid var(--focus-ring); outl
 :root { --ai: var(--cat-7);
   --ai-tint: color-mix(in srgb, var(--ai) 7%, var(--surface));
   --ai-line: color-mix(in srgb, var(--ai) 34%, var(--line));
-  --ai-glow: 0 8px 24px -16px color-mix(in srgb, var(--ai) 45%, transparent); }
+  --ai-glow: 0 10px 28px -14px color-mix(in srgb, var(--ai) 50%, transparent), 0 0 0 1px color-mix(in srgb, var(--ai) 10%, transparent); }
+/* Every local-AI feature carries the purple light: the Assistant, Qwen's explanations, investigations, the ML models.
+   .ai-surface: a card that is AI from top to bottom (border, wash, glow). .ai-glow: a card whose content is a model's output
+   shown as charts or tables: border and glow only, so the figures sit on the plain surface. */
+.ai-glow { border-color: var(--ai-line) !important; box-shadow: var(--ai-glow), var(--shadow-card); }
 .ai-surface { border-color: var(--ai-line) !important; box-shadow: var(--ai-glow);
   background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--ai) 9%, transparent), transparent 60%), var(--surface); }
 .ai-ico { width: 14px; height: 14px; flex: none; fill: color-mix(in srgb, var(--ai) 22%, transparent); stroke: var(--ai); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
@@ -1074,10 +1065,11 @@ details.why > summary:focus-visible { outline: 2px solid var(--focus-ring); outl
 .ai-by { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 7px; font-size: 11.5px; color: var(--muted); }
 .ai-mark { display: inline-grid; place-items: center; } .ai-mark .ai-ico { width: 15px; height: 15px; }
 /* buttons that hand work to the local model carry the sparkle too */
-:is([data-investigate], [data-investigate-anomaly]):not(:disabled) { border-color: var(--ai-line); }
-:is([data-investigate], [data-investigate-anomaly])::before { content: ""; display: inline-block; width: 13px; height: 13px; margin: 0 6px -2px 0; background: var(--ai);
+:is([data-investigate], [data-investigate-anomaly], [data-hm="analyst"]):not(:disabled) { border-color: var(--ai-line);
+  box-shadow: 0 2px 12px -6px color-mix(in srgb, var(--ai) 55%, transparent); }
+:is([data-investigate], [data-investigate-anomaly], [data-hm="analyst"])::before { content: ""; display: inline-block; width: 13px; height: 13px; margin: 0 6px -2px 0; background: var(--ai);
   -webkit-mask: var(--ai-mask) center / contain no-repeat; mask: var(--ai-mask) center / contain no-repeat; }
-:is([data-investigate], [data-investigate-anomaly]):hover:not(:disabled) { box-shadow: 0 4px 16px -6px color-mix(in srgb, var(--ai) 65%, transparent); }
+:is([data-investigate], [data-investigate-anomaly], [data-hm="analyst"]):hover:not(:disabled) { box-shadow: 0 4px 18px -5px color-mix(in srgb, var(--ai) 70%, transparent); }
 :root { --ai-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5l2.1 6.4 6.4 2.1-6.4 2.1L12 19.5l-2.1-6.4L3.5 11l6.4-2.1zM19 16l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z'/%3E%3C/svg%3E"); }
 /* Settings: grouped rows, name and description on the left, the control on the right (app.js, reliability.js, agent.js) */
 .set-page { grid-column: 1 / -1; display: grid; gap: 26px; width: 100%; align-content: start; }
@@ -1193,7 +1185,9 @@ input[type="checkbox"].sw:disabled { opacity: .55; cursor: progress; }
 .hdr-bell.ai-new { border-color: var(--ai-line); box-shadow: 0 4px 18px -6px color-mix(in srgb, var(--ai) 70%, transparent); }
 .hdr-bell.ai-new .hdr-bell-n { color: var(--on-accent); background: color-mix(in srgb, var(--ai) 60%, var(--accent)); }
 .nc-notif { position: fixed; inset: 58px 16px auto auto; margin: 0; padding: 0; width: min(460px, calc(100% - 32px)); max-block-size: min(calc(var(--visible-block) - 70px - var(--safe-bottom)), 760px);
-  flex-direction: column; color: var(--text); background: var(--overlay); border: 1px solid var(--border-strong); border-radius: var(--radius-xl);
+  flex-direction: column; color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--overlay) 82%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3);
   box-shadow: var(--shadow-overlay);
   opacity: 1; transform: none; transition: opacity .18s ease-out, transform .22s cubic-bezier(.2, .8, .2, 1), display .22s allow-discrete, overlay .22s allow-discrete; }
 .nc-notif:popover-open { display: flex; }
@@ -1201,6 +1195,7 @@ input[type="checkbox"].sw:disabled { opacity: .55; cursor: progress; }
 @media (prefers-reduced-motion: reduce) { .nc-notif { transition: none; } }
 .nc-notif-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px 10px; border-bottom: 1px solid var(--border-subtle); }
 .nc-notif-head h2 { margin: 0; font-size: 15px; font-weight: 600; flex: 1; }
+.nc-notif-close { margin-right: -6px; flex: none; }
 .nc-notif-filters { --outer-radius: var(--radius-md); --surface-inset: 3px; display: inline-flex; padding: 2px; gap: 2px; border-radius: var(--outer-radius); background: var(--surface-2); border: 1px solid var(--border-default); }
 .nc-notif-filters button { height: 26px; padding: 0 10px; border: 0; border-radius: max(0px, calc(var(--outer-radius) - var(--surface-inset))); background: transparent; color: var(--text-2); font-size: 12px; font-weight: 500; cursor: pointer; }
 .nc-notif-filters button[aria-pressed="true"] { background: var(--surface-3); color: var(--text); font-weight: 600; box-shadow: var(--shadow-raised); }
@@ -1271,9 +1266,10 @@ a.nc-item:hover { background: var(--surface-2); border-radius: 10px; }
 .an-explain { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; min-block-size: 24px; font-size: 12px; font-weight: 500; text-transform: none;
   letter-spacing: 0; border-radius: var(--radius-pill); background: transparent; color: var(--muted); border-color: transparent; flex: none;
   transition: background .15s, color .15s, border-color .15s; }
-.an-explain svg { width: 13px; height: 13px; opacity: .8; }
-.an-explain:hover, .an-explain:focus-visible { background: color-mix(in srgb, var(--accent) 12%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 30%, transparent); color: var(--accent); }
+.an-explain svg { width: 13px; height: 13px; color: var(--ai); }
+.an-explain:hover, .an-explain:focus-visible { background: color-mix(in srgb, var(--ai) 12%, transparent);
+  border-color: var(--ai-line); color: color-mix(in srgb, var(--ai) 75%, var(--text));
+  box-shadow: 0 3px 14px -5px color-mix(in srgb, var(--ai) 60%, transparent); }
 .an-focus { animation: an-glow 1.8s ease; border-radius: var(--radius-lg); }
 @keyframes an-glow { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 20%, 60% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent); } }
 @keyframes an-pop { from { opacity: 0; transform: translateY(8px) scale(.96); } to { opacity: 1; transform: none; } }
@@ -1586,18 +1582,13 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
   [data-icon-state="idle"] [data-glyph="idle"], [data-icon-state="active"] [data-glyph="active"],
   .st-go:not([data-mo-state="running"]) [data-glyph="idle"], .st-go[data-mo-state="running"] [data-glyph="active"] { transform: none; filter: none; }
 }
-/* A small decorative layer on the static brand mark. Telemetry uses unblended colors. */
-@supports (background-blend-mode: multiply) {
-  .brand-mark { background-image: linear-gradient(145deg, transparent 45%, rgb(21 18 67 / .16)), var(--brand-gradient);
-    background-blend-mode: var(--brand-blend), normal; }
-}
 /* Translucency and blur are effects, not information. Asking for less transparency or more contrast gets solid surfaces;
    asking for more contrast also gets the stronger borders. (The Assistant window does the same in interpreter.css.) */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   header { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
   @media (max-width: 900px) { .modnav { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; } }
   dialog.rst-dlg[open]:where(:not([data-closing]))::backdrop { backdrop-filter: none; }
-  .nc-ambient { display: none; }
+  .nc-notif { background: var(--overlay); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @media (prefers-contrast: more) {
   :root { --line: var(--line-2); --border-subtle: var(--border-default); --border-default: var(--border-strong); --card-border: var(--border-strong); }
@@ -1609,21 +1600,78 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
   }
   .grp-tabs a[aria-current="page"] { border-bottom-color: Highlight; }
   .dot { border: 1px solid currentColor; }
-  .nc-ambient { display: none; }
 }
 </style>
 <link rel="stylesheet" href="/static/interpreter.css">
 <link rel="stylesheet" href="/static/motion.css">
+<link rel="stylesheet" href="/static/brand/brand.css">
 </head>
 <body>
-<div class="nc-ambient" aria-hidden="true"></div>
 <a href="#mainContent" class="skip-link visually-hidden">Skip to main content</a>
 <header>
-  <a href="#overview" class="hdr-brand">
-    <span class="brand-mark" aria-hidden="true">
-      <svg viewBox="0 0 24 24"><path d="M3 13h4l2.8-7 4.4 12 2.8-5H21"/></svg>
-    </span>
-    <h1>NetCheck</h1>
+  <a href="#overview" class="hdr-brand" aria-label="Theta home">
+    <!-- theta-mark --><svg class="brand-mark" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 13 74 38" role="img" aria-label="Theta" xmlns:c2pa="http://c2pa.org/manifest">
+  <!-- Ring and signal use currentColor: set `color` to #E4E9F2 on dark, #1B2030 on light. -->
+  <defs>
+    <linearGradient id="theta-planet" x1="22" y1="48" x2="50" y2="15" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#648DF5"/>
+      <stop offset="0.52" stop-color="#A18AF5"/>
+      <stop offset="1" stop-color="#58BDD5"/>
+    </linearGradient>
+    <radialGradient id="theta-shade" cx="43" cy="21" r="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0.45" stop-color="#101228" stop-opacity="0"/>
+      <stop offset="1" stop-color="#101228" stop-opacity="0.28"/>
+    </radialGradient>
+    <linearGradient id="theta-rim" x1="49" y1="17" x2="36" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.5"/>
+      <stop offset="0.55" stop-color="#fff" stop-opacity="0.15"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="theta-pclip"><ellipse cx="36" cy="32" rx="15.5" ry="17"/></clipPath>
+    <clipPath id="theta-front"><rect x="-20" y="29.3" width="100" height="20"/></clipPath>
+    <mask id="theta-cut" maskUnits="userSpaceOnUse" x="-20" y="0" width="100" height="64">
+      <rect x="-20" width="100" height="64" fill="#fff"/>
+      <path d="M6.800000000000001 30.5 A29.2 5.6 0 0 0 65.2 30.5" fill="none" stroke="#000" stroke-width="2.2"/>
+    </mask>
+    <mask id="theta-back" maskUnits="userSpaceOnUse" x="-20" y="0" width="100" height="64">
+      <rect x="-20" width="100" height="64" fill="#fff"/>
+      <ellipse cx="36" cy="32" rx="16.8" ry="18.3" fill="#000"/>
+    </mask>
+    <mask id="theta-crescent" maskUnits="userSpaceOnUse" x="-20" y="0" width="100" height="64">
+      <rect x="-20" width="100" height="64" fill="#fff"/>
+      <ellipse cx="35.0" cy="32.9" rx="15.5" ry="17" fill="#000"/>
+    </mask>
+  </defs>
+
+  <!-- signal trail sweeping in along the orbit -->
+  <g fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round">
+    <path d="M2.80 28.06 L2.91 27.96 L3.02 27.86 L3.12 27.77 L3.23 27.68 L3.34 27.60 L3.45 27.52 L3.56 27.45 L3.67 27.38 L3.77 27.31 L3.88 27.24 L3.99 27.18 L4.10 27.12" opacity="0.35"/>
+    <path d="M6.10 26.22 L6.37 26.13 L6.63 26.03 L6.90 25.94 L7.17 25.86 L7.43 25.77 L7.70 25.69 L7.97 25.61 L8.23 25.54 L8.50 25.46 L8.77 25.39 L9.03 25.32 L9.30 25.25" opacity="0.6"/>
+    <path d="M11.00 24.86 L11.62 24.73 L12.23 24.61 L12.85 24.49 L13.47 24.38 L14.08 24.28 L14.70 24.18 L15.32 24.08 L15.93 23.99 L16.55 23.90 L17.17 23.82 L17.78 23.74 L18.40 23.67" opacity="0.92"/>
+  </g>
+
+
+  <!-- back of ring, with a clean gap around the planet -->
+  <path d="M6.800000000000001 29.3 a29.2 5.6 0 1 0 58.4 0 a29.2 5.6 0 1 0 -58.4 0Z M9.2 29.0 a26.8 4.3 0 1 0 53.6 0 a26.8 4.3 0 1 0 -53.6 0Z" fill="currentColor" fill-rule="evenodd" mask="url(#theta-back)"/>
+
+  <!-- planet: gradient, sphere shading, rim light, sliced by the ring's shadow -->
+  <g mask="url(#theta-cut)">
+    <ellipse cx="36" cy="32" rx="15.5" ry="17" fill="url(#theta-planet)"/>
+    <ellipse cx="36" cy="32" rx="15.5" ry="17" fill="url(#theta-shade)"/>
+    <ellipse cx="36" cy="32" rx="15.5" ry="17" fill="url(#theta-rim)" mask="url(#theta-crescent)"/>
+  </g>
+
+  <!-- front of ring over the planet -->
+  <path d="M6.800000000000001 29.3 a29.2 5.6 0 1 0 58.4 0 a29.2 5.6 0 1 0 -58.4 0Z M9.2 29.0 a26.8 4.3 0 1 0 53.6 0 a26.8 4.3 0 1 0 -53.6 0Z" fill="currentColor" fill-rule="evenodd" clip-path="url(#theta-front)"/>
+  <!-- the θ crossbar: teal where the ring crosses the planet -->
+  <g clip-path="url(#theta-pclip)">
+    <path d="M6.800000000000001 29.3 a29.2 5.6 0 1 0 58.4 0 a29.2 5.6 0 1 0 -58.4 0Z M9.2 29.0 a26.8 4.3 0 1 0 53.6 0 a26.8 4.3 0 1 0 -53.6 0Z" fill="#36BFA5" fill-rule="evenodd" clip-path="url(#theta-front)"/>
+  </g>
+
+  <!-- moon / insight -->
+  <circle cx="69.6" cy="29.3" r="2.1" fill="#36BFA5"/>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTo3MDZmMmUyZC02OWUyLTQ0Y2QtYTA2NS02MjA2ZGUwZThiM2EAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaNNDUUz6pA8Gw+rKNivVwj0AAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDphYjFjNjZhZi1iY2RjLTRkZDYtODY3OS1mNjc2YzdhNjY5MzBscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoYlQqYgfEJFfL0B4r5kTbYQAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggdPiUv9KSe5gdNUuAwt07pOmdeKjhWDQLIACKTDU29nGkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaDz4E4jw9tCUQBN4O54nuV0AAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIASFhQexn/13AxOE9lBGk9dRrA4ESuOZJUn2wpQYuIopZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GQ+wZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjcwNmYyZTJkLTY5ZTItNDRjZC1hMDY1LTYyMDZkZTBlOGIzYS9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjYzYTNhY2MzLTc4MjYtNDY1Ny05NDdmLTVhNGRiOTFlYmZiN3JjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCB0+JS/0pJ7mB01S4DC3Tuk6Z14qOFYNAsgAIpMNTb2caJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFgghQ7HKOtF8UvQM//+cO23IoGYYfScSc4hy0WhPksYPj6iY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggLERmGrC9wZ5fkHOPN7G6cq+xGk1sAsHnIcEYi8pw0u50Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQGkgPzZCc6bFnMc54ChX9zH++4btBuvxiluGoDGnC4MZNPrv+SfsxjPTLge5hie5618uq8o9yArRwIR4i2DBYfA=</c2pa:manifest></metadata></svg><!-- /theta-mark -->
+    <h1>Theta</h1>
   </a>
   <a href="#connection" id="hdrStatus" class="hdr-verdict" data-noterm></a>
   <div class="hdr-search" data-noterm>
@@ -1802,7 +1850,7 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
     <p class="bk-out" id="bkLookupOut" role="status" aria-live="polite"></p>
     <div id="bkDomains"><p class="sub">Looking up well-known ad, tracker and telemetry domains…</p></div>
     <div id="bkCanary"></div>
-    <p class="note">The router keeps no log of what it blocked for NetCheck to read, so there is no "blocked today" count. These are live
+    <p class="note">The router keeps no log of what it blocked for Theta to read, so there is no "blocked today" count. These are live
       lookups of well-known domains through the router's DNS, repeated every 30 minutes. A domain that gets through isn't a fault: no
       single list covers everything.</p>
   </section>
@@ -1864,8 +1912,8 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
         <th scope="col" class="num">Signal</th>
         <th scope="col" class="num">Online for <span class="xinfo" tabindex="0" data-tip="How long the device has been on the network without a break: it counts as online while it has internet connections in the router's table or answers a scan, and as offline after 10 quiet minutes. Offline devices show when they were last seen.">i</span></th>
         <th scope="col" class="num" data-sort="live" data-type="number"><div class="th-sort-wrap"><button type="button" class="th-sort-btn" commandfor="devTbl" command="--sort"><span>Live ↓ / ↑</span><svg class="sort-ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></button><span class="xinfo" tabindex="0" data-tip="Speed over the last few seconds, from the router: each device's internet connections in its connection table (or its Wi-Fi byte counters, where the router has them).">i</span></div></th>
-        <th scope="col" data-sort="today" data-type="number" aria-sort="descending"><div class="th-sort-wrap"><button type="button" class="th-sort-btn" commandfor="devTbl" command="--sort"><span>Today</span><svg class="sort-ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></button><span class="xinfo" tabindex="0" data-tip="Data since midnight. The router's connection table gives the bytes of every internet connection; NetCheck sums them per device every 5 s and caps the sum at what the internet link carried. Download/upload is split about 90/10.">i</span></div></th>
-        <th scope="col" class="num" data-sort="total" data-type="number"><div class="th-sort-wrap"><button type="button" class="th-sort-btn" commandfor="devTbl" command="--sort"><span>Tracked total</span><svg class="sort-ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></button><span class="xinfo" tabindex="0" data-tip="Everything NetCheck has counted for the device since it started watching it. Time NetCheck wasn't running isn't counted.">i</span></div></th>
+        <th scope="col" data-sort="today" data-type="number" aria-sort="descending"><div class="th-sort-wrap"><button type="button" class="th-sort-btn" commandfor="devTbl" command="--sort"><span>Today</span><svg class="sort-ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></button><span class="xinfo" tabindex="0" data-tip="Data since midnight. The router's connection table gives the bytes of every internet connection; Theta sums them per device every 5 s and caps the sum at what the internet link carried. Download/upload is split about 90/10.">i</span></div></th>
+        <th scope="col" class="num" data-sort="total" data-type="number"><div class="th-sort-wrap"><button type="button" class="th-sort-btn" commandfor="devTbl" command="--sort"><span>Tracked total</span><svg class="sort-ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></button><span class="xinfo" tabindex="0" data-tip="Everything Theta has counted for the device since it started watching it. Time Theta wasn't running isn't counted.">i</span></div></th>
       </tr></thead>
       <tbody></tbody>
     </table>
@@ -1920,7 +1968,7 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
       <div id="relDays"></div>
     </div>
   </section>
-  <section class="card span-12 rel-ai" id="relAi" data-v="main" aria-label="Local AI">
+  <section class="card span-12 rel-ai ai-surface" id="relAi" data-v="main" aria-label="Local AI">
     <h2>Local AI <span class="sub">Last 7 days</span>
       <span class="right"><span class="rel-status" id="relAiState"></span>
         <button type="button" id="relAll" aria-controls="relLog">All incidents</button></span></h2>
@@ -1983,15 +2031,15 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
 <!-- ================= INSIGHTS ================= -->
 <div class="module" data-mod="insights" hidden>
   <div class="mod-head"><h2 class="mod-title">Insights</h2><span class="sub">Usage forecast, latency patterns and what the models have learned.</span></div>
-  <section class="card span-12" id="insCard" data-v="main">
+  <section class="card span-12 ai-glow" id="insCard" data-v="main">
     <h2>Insights &amp; predictions <span class="sub" id="insMeta" style="text-transform:none;letter-spacing:0"></span>
       <span class="right"><form id="planForm" class="plan"><label class="sub"><span>Data plan <input id="planGb" type="number" min="0" step="1" placeholder="e.g. 200"> GB/month,</span>
         <span>resets on day <input id="planDay" type="number" min="1" max="28" value="1"></span></label><button>Save</button></form>
         <button type="button" id="btnIns">Retrain now</button></span></h2>
     <div class="tiles" id="insTiles"></div>
   </section>
-  <section class="card panel span-12" id="insForecast" data-v="main"><h3>Hourly internet usage: last 48 h and next 24 h <span class="sub" id="fcMeta"></span></h3><div class="chart" id="fcChart"></div></section>
-  <section class="card panel span-12" data-v="main"><h3>Why this forecast? <span id="fcWhyTag"></span></h3><div id="fcWhy"></div></section>
+  <section class="card panel span-12 ai-glow" id="insForecast" data-v="main"><h3>Hourly internet usage: last 48 h and next 24 h <span class="sub" id="fcMeta"></span></h3><div class="chart" id="fcChart"></div></section>
+  <section class="card panel span-12 ai-glow" data-v="main"><h3>Why this forecast? <span id="fcWhyTag"></span></h3><div id="fcWhy"></div></section>
   <section class="card panel span-12" id="insDrivers" data-v="lag"><h3>What's behind your lag <span id="drvTag"></span></h3><div id="drivers"></div></section>
   <section class="card panel span-6" id="insLatency" data-v="lag"><h3>Latency, last 24 h <span id="latLegend"></span></h3><div class="chart" id="latChart"></div></section>
   <section class="card panel span-6" data-v="lag"><h3>Network throughput, last 24 h <span id="tpLegend"></span></h3><div class="chart" id="tpChart"></div></section>
@@ -2000,10 +2048,10 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
   <section class="card panel span-6" data-v="usage"><h3>Best time to game or call <span class="sub" id="hourMeta"></span></h3><div class="chart" id="hourChart"></div></section>
   <section class="card panel span-6" data-v="usage"><h3>Who uses the data <span class="seg"><button type="button" data-share="share24" class="on">24 h</button><button type="button" data-share="share7">7 days</button></span></h3>
         <div id="share"></div></section>
-  <section class="card panel span-6" data-v="models"><h3>Unusual activity (ML)</h3><div id="anoms"></div></section>
-  <section class="card panel span-6" data-v="models"><h3>What makes latency unusual <span id="anDrvTag"></span></h3><div id="anDrivers"></div></section>
-  <section class="card panel span-12" id="insDevices" data-v="models"><h3>Device behavior groups (clustering)</h3><div id="clusters" class="table-wrap" tabindex="0"></div></section>
-  <section class="card panel span-12" data-v="models"><h3>Models</h3><div id="models" class="table-wrap" tabindex="0"></div></section>
+  <section class="card panel span-6 ai-glow" data-v="models"><h3>Unusual activity (ML)</h3><div id="anoms"></div></section>
+  <section class="card panel span-6 ai-glow" data-v="models"><h3>What makes latency unusual <span id="anDrvTag"></span></h3><div id="anDrivers"></div></section>
+  <section class="card panel span-12 ai-glow" id="insDevices" data-v="models"><h3>Device behavior groups (clustering)</h3><div id="clusters" class="table-wrap" tabindex="0"></div></section>
+  <section class="card panel span-12 ai-glow" data-v="models"><h3>Models</h3><div id="models" class="table-wrap" tabindex="0"></div></section>
 </div>
 
 <!-- ================= OPTIMIZE ================= -->
@@ -2020,8 +2068,8 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
 
 <!-- ================= HELP (filled by glossary.js) ================= -->
 <div class="module" data-mod="help" hidden data-noterm>
-  <div class="mod-head"><h2 class="mod-title">Help</h2><span class="sub">What the pages, words, colours and signs in NetCheck mean, in plain language.</span></div>
-  <section class="card span-12" data-v="main"><h2>How to read NetCheck</h2><div id="helpGuide"></div></section>
+  <div class="mod-head"><h2 class="mod-title">Help</h2><span class="sub">What the pages, words, colours and signs in Theta mean, in plain language.</span></div>
+  <section class="card span-12" data-v="main"><h2>How to read Theta</h2><div id="helpGuide"></div></section>
   <section class="card span-12" data-v="signs"><h2>Colours and signs</h2><div id="helpSigns"></div></section>
   <section class="card span-12" data-v="words"><h2>Words and abbreviations
       <span class="right"><label class="sub" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="helpUnderline">Underline explained words</label>
@@ -2031,12 +2079,12 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
 
 <!-- ================= SETTINGS ================= -->
 <div class="module" data-mod="settings" hidden>
-  <div class="mod-head"><h2 class="mod-title">Settings</h2><span class="sub">How NetCheck runs, phone view and notifications.</span></div>
+  <div class="mod-head"><h2 class="mod-title">Settings</h2><span class="sub">How Theta runs, phone view and notifications.</span></div>
   <div class="set-page" data-v="main">
     <div class="set-list">
       <div class="set-row has-ic">
         <span class="set-ic is-app" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 5 12 2.5-6h4"/></svg></span>
-        <div class="set-t"><b class="set-name" id="appMeta">NetCheck</b><p id="appSince">Checking…</p></div>
+        <div class="set-t"><b class="set-name" id="appMeta">Theta</b><p id="appSince">Checking…</p></div>
         <div class="set-ctl">
           <button type="button" id="btnRestart" class="btn-icon"><svg class="ic ic-rot" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span>Restart</span></button>
           <button type="button" id="btnQuit" class="btn-icon danger"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9"/><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/></svg><span>Quit</span></button>
@@ -2053,7 +2101,7 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
       <div class="set-list ai-surface">
         <div class="set-row">
           <div class="set-t"><label class="set-name" for="agentLlmEnabled">Use Qwen on this PC</label>
-            <p>Qwen answers chart questions, chooses investigation checks and explains findings. NetCheck uses its own rules to identify causes. With Qwen off, the rules and measured readings are still available.</p></div>
+            <p>Qwen answers chart questions, chooses investigation checks and explains findings. Theta uses its own rules to identify causes. With Qwen off, the rules and measured readings are still available.</p></div>
           <div class="set-ctl"><input type="checkbox" class="sw" role="switch" id="agentLlmEnabled"></div>
         </div>
         <div class="set-row">
@@ -2088,13 +2136,25 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
       </div>
       <p class="set-foot">System follows your Windows setting. Your choice is saved in this browser.</p>
     </section>
-    <section class="set-group"><h3 class="set-h">Elsewhere in NetCheck</h3>
+    <section class="set-group"><h3 class="set-h">Elsewhere in Theta</h3>
       <div class="set-list">
         <a class="set-row is-link" href="#connection/router"><div class="set-t"><span class="set-name">Router login</span><p>Internet › Router login</p></div><svg class="set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
         <a class="set-row is-link" href="#insights"><div class="set-t"><span class="set-name">Data plan and billing day</span><p>Reports › Forecast, top of the card</p></div><svg class="set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
         <a class="set-row is-link" href="#connection/speed"><div class="set-t"><span class="set-name">Scheduled speed tests</span><p>Internet › Speed test</p></div><svg class="set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
         <a class="set-row is-link" href="#mobile"><div class="set-t"><span class="set-name">Saved router spots</span><p>Internet › Mobile signal, Placement mode</p></div><svg class="set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
         <a class="set-row is-link" href="#devices"><div class="set-t"><span class="set-name">Device names</span><p>Devices › click a device, then Rename</p></div><svg class="set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+      </div>
+    </section>
+    <section class="set-group"><h3 class="set-h">About</h3>
+      <div class="set-list">
+        <div class="set-row theta-about">
+          <img src="/static/brand/1-theta-logo-full.png" width="96" height="96" alt="">
+          <div class="set-t"><b class="set-name">Theta</b>
+            <p>Version based on b91003e</p>
+            <p>From telemetry to intelligence.</p>
+            <a href="https://github.com/AhmedBouhlel69/theta-router-manager" target="_blank" rel="noopener noreferrer">GitHub repository</a>
+          </div>
+        </div>
       </div>
     </section>
   </div>
@@ -2109,7 +2169,7 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
         <svg class="ic-rot" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
       </div>
       <div class="rst-head">
-        <h1 id="rstTitle">Restart NetCheck?</h1>
+        <h1 id="rstTitle">Restart Theta?</h1>
         <span class="sub" id="rstSub">Local server &amp; dashboard</span>
       </div>
       <button type="button" class="rst-close" id="rstCloseX" aria-label="Close">
@@ -2118,7 +2178,7 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
     </div>
 
     <div id="rstConfirm">
-      <p class="rst-copy">Saves all pending measurements, restarts the local NetCheck server, and refreshes this page automatically.</p>
+      <p class="rst-copy">Saves all pending measurements, restarts the local Theta server, and refreshes this page automatically.</p>
       <div class="rst-meta" style="margin-top:10px"><span class="dot good"></span><span>Takes about 3–5 seconds · your router and Wi-Fi stay connected</span></div>
       <form method="dialog" class="rst-foot" style="margin-top:16px">
         <button type="submit" value="cancel" autofocus>Cancel</button>
@@ -2132,7 +2192,7 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
     <div id="rstProgress" hidden aria-live="polite">
       <ol class="rst-steps">
         <li class="rst-step" data-step="1"><span class="rst-ind"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5L6.5 11.5L12.5 4.5"/></svg></span><span>Saving data &amp; stopping server</span></li>
-        <li class="rst-step" data-step="2"><span class="rst-ind"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5L6.5 11.5L12.5 4.5"/></svg></span><span>Starting fresh NetCheck server</span></li>
+        <li class="rst-step" data-step="2"><span class="rst-ind"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5L6.5 11.5L12.5 4.5"/></svg></span><span>Starting fresh Theta server</span></li>
         <li class="rst-step" data-step="3"><span class="rst-ind"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5L6.5 11.5L12.5 4.5"/></svg></span><span>Reconnected — reloading dashboard</span></li>
       </ol>
       <div class="rst-bar" style="margin-top:14px"><i id="rstBarFill"></i></div>
@@ -2144,7 +2204,7 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
         <b id="rstErrTitle">Server didn't come back yet</b>
         <span class="sub" id="rstErrMsg"></span>
       </div>
-      <p class="sub" style="margin:10px 0 0">If NetCheck stopped completely, launch <code>NetCheck.bat</code> and click Check again.</p>
+      <p class="sub" style="margin:10px 0 0">If Theta stopped completely, launch <code>Theta.bat</code> and click Check again.</p>
       <div class="rst-foot" style="margin-top:14px">
         <button type="button" id="rstErrClose">Close</button>
         <button type="button" id="rstRetry" class="primary">Check again</button>
@@ -2282,7 +2342,7 @@ async function refreshLive() {
   catch {
     if (!NC.restarting) {
       NC.hdrDown?.(true);  // the top bar says so (topbar.js)
-      NC.setStatus("server", {level: "muted", text: "NetCheck not responding"});
+      NC.setStatus("server", {level: "muted", text: "Theta not responding"});
     }
     return;
   }
@@ -2361,7 +2421,7 @@ function renderRouter() {
     routerFormShown = true;
     $("#routerBody").innerHTML = `
       <p style="margin:0 0 12px;color:var(--text-2)">Your router (a 5G NSA <b>MIFI</b> on OpenWrt) counts the bytes of every Wi-Fi client.
-      Log in with its admin account and NetCheck reads those counters to show each device's data use.</p>
+      Log in with its admin account and Theta reads those counters to show each device's data use.</p>
       <form class="login" id="loginForm">
         <label>Router address<input name="host" value="${esc(liveState.adapter?.gateway || "192.168.1.1")}"></label>
         <label>Username<input name="username" value="admin" autocomplete="username"></label>
@@ -2385,7 +2445,7 @@ function renderRouter() {
               sub: `Router at ${err.detail.host}`,
               body: "This router doesn't answer on HTTPS, so your password would cross the network unencrypted, and another device " +
                 "on your Wi-Fi could read it. Some older routers simply have no HTTPS; if yours had it before, something on the " +
-                "network may be blocking it, so don't continue. NetCheck keeps checking and switches to HTTPS as soon as the router offers it.",
+                "network may be blocking it, so don't continue. Theta keeps checking and switches to HTTPS as soon as the router offers it.",
               okLabel: "Send over HTTP",
               tone: "danger",
             });
@@ -2393,12 +2453,12 @@ function renderRouter() {
             await login(false, true);
           } else {
             if (err.detail?.code !== "cert_changed") throw err;
-            const d = err.detail;  // the router shows a different HTTPS certificate from the one NetCheck trusted before
+            const d = err.detail;  // the router shows a different HTTPS certificate from the one Theta trusted before
             const ok = await NC.confirm({
               title: "The router's certificate changed",
               sub: `Router at ${d.host}`,
-              body: (d.new ? `NetCheck trusted the certificate ${d.old} the first time. The router now shows ${d.new} instead. `
-                           : `The secure connection to the router failed, so NetCheck can't confirm it's the router it trusted before (${d.old}). `) +
+              body: (d.new ? `Theta trusted the certificate ${d.old} the first time. The router now shows ${d.new} instead. `
+                           : `The secure connection to the router failed, so Theta can't confirm it's the router it trusted before (${d.old}). `) +
                 "That's normal right after a reset, a firmware update or a new router. If none of those happened, another device on " +
                 "your network may be pretending to be the router: don't send it your password.",
               okLabel: "Trust the new certificate",
@@ -2437,9 +2497,9 @@ function renderRouter() {
       <div><b>${sessOk ? "Connected" : "Connection needs attention"}</b> <span class="sub">as ${esc(R.user)}@${esc(R.host)} · session ${esc(sessText)}${R.polled ? ` · updated ${esc(ago(R.polled))}` : ""}</span></div>
       <span class="sub rt-model">${esc(s.model || "")}${s.firmware ? " · " + esc(s.firmware) : ""}</span></div>
     <div class="tiles" style="margin:12px 0 0">
-      <div class="tile"><div class="sub">Today, whole network ${XAI.info("The router's internet byte counters since midnight, as NetCheck recorded them every 5 s. Time NetCheck wasn't running is missing.")}</div>
+      <div class="tile"><div class="sub">Today, whole network ${XAI.info("The router's internet byte counters since midnight, as Theta recorded them every 5 s. Time Theta wasn't running is missing.")}</div>
         <div class="big">${fmtB(tot)}</div>${split(dn, up)}<div class="sub"><span class="rate-d">↓</span> ${fmtB(dn)} · <span class="rate-u">↑</span> ${fmtB(up)}</div></div>
-      <div class="tile"><div class="sub">Since the router started ${XAI.info("The router's own internet counters since it last started. Complete, even while NetCheck wasn't running, but they reset when the router restarts.")}</div>
+      <div class="tile"><div class="sub">Since the router started ${XAI.info("The router's own internet counters since it last started. Complete, even while Theta wasn't running, but they reset when the router restarts.")}</div>
         <div class="big">${fmtB((w.rx_bytes || 0) + (w.tx_bytes || 0))}</div>${split(w.rx_bytes || 0, w.tx_bytes || 0)}<div class="sub"><span class="rate-d">↓</span> ${fmtB(w.rx_bytes)} · <span class="rate-u">↑</span> ${fmtB(w.tx_bytes)}</div></div>
       <div class="tile"><div class="sub">Router up for</div><div class="big">${s.uptime_s != null ? fmtDur(s.uptime_s) : "–"}</div><div class="sub">internet link up ${w.uptime_s != null ? fmtDur(w.uptime_s) : "–"}</div></div>
       ${(() => { const g = memPct != null ? NC.zoneOf(memPct, 75, 90) : null, tn2 = g ? NC.toneOf(g.level) : "";
@@ -2448,11 +2508,11 @@ function renderRouter() {
     </div>
     ${covPct != null ? `<div class="rt-cov"><div class="hd"><span>Traffic attributed to devices</span><b>${covPct}%</b></div>
       <div class="quota" role="img" aria-label="${covPct}% attributed"><i style="width:${covPct}%;background:var(--${covPct >= 80 ? "good" : "warning"})"></i></div>
-      <p class="sub" style="margin:6px 0 0">Per-device numbers cover this share of the internet traffic measured since NetCheck started; the rest is the router itself and traffic it hands to its hardware accelerator.</p></div>` : ""}
+      <p class="sub" style="margin:6px 0 0">Per-device numbers cover this share of the internet traffic measured since Theta started; the rest is the router itself and traffic it hands to its hardware accelerator.</p></div>` : ""}
     <div class="rt-groups">
       <div class="rt-g"><h3>Internet link</h3><div class="kvl">${row("Type", ["5G NSA (shown as 4G)", w.proto].filter(Boolean).join(" · "))}${row("Interface", w.device)}${row("WAN IP (carrier)", w.ip)}${row("Link up for", w.uptime_s != null ? fmtDur(w.uptime_s) : null)}</div></div>
       <div class="rt-g"><h3>Wi-Fi traffic by band <span class="sub">sent to devices</span></h3>${bands.length ? `<div class="rank">${bands.map(([n, v]) => `<div class="rank-row"><span class="nm">${esc(n)}</span><span class="qbar" style="margin:0"><i style="width:${(100 * (v.down || 0) / bmax).toFixed(1)}%;background:var(--down)"></i></span><span class="num">${esc(fmtB(v.down))}</span></div>`).join("")}</div>` : `<p class="sub" style="margin:0">No band counters yet.</p>`}</div>
-      <div class="rt-g"><h3>How NetCheck reads it</h3><div class="kvl">${row("Session", sessText)}${row("Per-device polling", ctText)}${row("Last update", R.polled ? ago(R.polled) : null)}</div></div>
+      <div class="rt-g"><h3>How Theta reads it</h3><div class="kvl">${row("Session", sessText)}${row("Per-device polling", ctText)}${row("Last update", R.polled ? ago(R.polled) : null)}</div></div>
     </div>
     ${R.error ? `<p class="err">${esc(R.error)}</p>` : ""}`;
 }
@@ -2561,9 +2621,9 @@ function renderDevices() {
   if (window.DC) DC.after();
   $("#devMeta").textContent = `${counts.online} online · ${all.length - counts.online} offline · ${D.subnet || ""} · scanned ${ago(D.scan_at)}`;
   $("#devNote").innerHTML = !D.router_logged_in
-    ? "<b>Data consumption needs the router login</b> (<a href=\"#connection\">Connection</a> page, Router card). Without it NetCheck can only find devices and identify them; a PC can't see other devices' traffic on Wi-Fi."
-    : D.byte_counters ? "Usage comes from the router's per-device Wi-Fi byte counters, checked every 5 s. “Tracked total” counts from when NetCheck started watching; keep it running to build history."
-    : "Your router's Wi-Fi driver doesn't report per-device byte counters, so per-device usage comes from the router's <b>connection table</b>: the bytes of every internet connection, summed per device every 5 s. Download/upload is split ~90/10 (the table gives one total). “Tracked total” starts when NetCheck starts, so keep it running to build history.";
+    ? "<b>Data consumption needs the router login</b> (<a href=\"#connection\">Connection</a> page, Router card). Without it Theta can only find devices and identify them; a PC can't see other devices' traffic on Wi-Fi."
+    : D.byte_counters ? "Usage comes from the router's per-device Wi-Fi byte counters, checked every 5 s. “Tracked total” counts from when Theta started watching; keep it running to build history."
+    : "Your router's Wi-Fi driver doesn't report per-device byte counters, so per-device usage comes from the router's <b>connection table</b>: the bytes of every internet connection, summed per device every 5 s. Download/upload is split ~90/10 (the table gives one total). “Tracked total” starts when Theta starts, so keep it running to build history.";
 }
 
 function detailRow(d, name) {
@@ -2657,7 +2717,7 @@ function drawChart(el, rows) {
   const data = hours.map(t => ({t, ...(map[key(t)] || {down: 0, up: 0})}));
   el.ncRows = data;
   const total = data.reduce((s, r) => s + r.down + r.up, 0);
-  if (!total) { el.innerHTML = `<p class="sub" style="margin:30px 0;text-align:center">No usage recorded yet${devData?.router_logged_in ? " — it fills in as NetCheck watches the router." : " — log in to the router to start recording."}</p>`; return; }
+  if (!total) { el.innerHTML = `<p class="sub" style="margin:30px 0;text-align:center">No usage recorded yet${devData?.router_logged_in ? " — it fills in as Theta watches the router." : " — log in to the router to start recording."}</p>`; return; }
   const W = Math.max(el.clientWidth, 300), H = 170, padL = 54, padB = 22, padT = 8, iw = W - padL - 6, ih = H - padB - padT;
   const max = Math.max(...data.map(r => Math.max(r.down, r.up))) * 1.1;
   const nice = niceMax(max), slot = iw / 24, bw = Math.max(2, Math.min(14, (slot - 6) / 2));
@@ -2680,7 +2740,7 @@ function niceMax(v) { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Ma
 // ---------- optimize ----------
 const ST = {good: ["good", "Good"], warning: ["warning", "Can improve"], serious: ["critical", "Problem"], info: ["", "Info"]};
 let optData = null, optMsg = {}, optEffects = {}, effectTries = 0, effectTimer = null;
-// "Did it help?": NetCheck's before/after for each applied fix, explained by the local AI when it is on.
+// "Did it help?": Theta's before/after for each applied fix, explained by the local AI when it is on.
 const EFFECT_ROW = {better: "better", worse: "worse", "no clear change": "about the same"};
 function fmtEffect(v, unit) { return v == null ? "n/a" : (Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(1)) + " " + unit; }
 function effectBlock(e) {

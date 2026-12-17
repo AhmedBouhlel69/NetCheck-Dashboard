@@ -1,5 +1,5 @@
 // Notifications: a bell in the top bar and a list under it. Every incident, with its explanation attached
-// (the model-written ones glow), plus the other alerts NetCheck logged. "New" is anything since you last looked.
+// (the model-written ones glow), plus the other alerts Theta logged. "New" is anything since you last looked.
 (() => {
   const actions = document.querySelector("header .hdr-actions");
   if (!actions) return;
@@ -24,6 +24,10 @@
   const fAll = el("button", "", "All"), fExp = el("button", "", "Explained");
   for (const [b, v] of [[fAll, "all"], [fExp, "explained"]]) { b.type = "button"; b.dataset.filter = v; filters.append(b); }
   head.append(filters);
+  const close = el("button", "rst-close nc-notif-close"); close.type = "button"; close.setAttribute("aria-label", "Close notifications");
+  close.title = "Close";
+  close.append(svg(["M6 6l12 12M18 6L6 18"]));
+  head.append(close);
   const list = el("div", "nc-notif-list");
   const foot = el("div", "nc-notif-foot");
   const all = el("a", "", "All incidents"); all.href = "#reliability";
@@ -114,6 +118,7 @@
   markRead.addEventListener("click", () => { shownSeen = Date.now() / 1000; markSeen(); render(); });
   list.addEventListener("click", e => { if (e.target.closest("a.nc-item")) panel.hidePopover(); });
   all.addEventListener("click", () => panel.hidePopover());
+  close.addEventListener("click", () => { panel.hidePopover(); bell.focus(); });  // back to the bell, which opened it
 
   load();
   setInterval(() => { if (!document.hidden) load(); }, 60000);

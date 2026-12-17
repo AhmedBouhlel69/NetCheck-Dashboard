@@ -650,12 +650,12 @@ _KIND_MEANING = {
 
 def _service_name(service: str) -> str:
     if service.startswith("unnamed servers"):
-        return "servers NetCheck couldn't name"
+        return "servers Theta couldn't name"
     return service
 
 
 def usage_facts(db_path: Path, anomaly: dict) -> tuple[dict, str]:
-    """Where a device's data went in the flagged hour, from NetCheck's per-device destination counts."""
+    """Where a device's data went in the flagged hour, from Theta's per-device destination counts."""
     import re
     from datetime import datetime, timezone
     ts = float(anomaly["ts"])
@@ -704,7 +704,7 @@ def usage_facts(db_path: Path, anomaly: dict) -> tuple[dict, str]:
         headline += f" Most of it ({top['amount']}) went to {top['to']}."
         facts["title"] = f"Data spike: {_mb(down + up)}, mostly to {top['to']}"
     else:
-        headline += " NetCheck has no destination counts for that hour."
+        headline += " Theta has no destination counts for that hour."
         facts["title"] = f"Data spike: {_mb(down + up)}"
     facts["headline"] = headline
     return facts, headline

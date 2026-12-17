@@ -41,7 +41,7 @@ function chart(el, c) {
   if (c.bars) { const bw = Math.max(2, iw / n - 1), bm = Math.max(1e-9, ...c.bars.v) ;
     c.bars.v.forEach((v, i) => { if (v > 0) { const h = Math.max(3, 0.28 * ih * v / bm); s += `<rect x="${(X(c.x[i]) - bw / 2).toFixed(1)}" y="${(pt + ih - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${c.bars.color}" opacity=".8"/>`; } }); }
   for (const l of c.lines) {
-    // a stretch with no samples (the PC was asleep, NetCheck was closed) is a break in the line, not a slope
+    // a stretch with no samples (the PC was asleep, Theta was closed) is a break in the line, not a slope
     let d = "", pen = false, seg = [];
     const flush = () => { if (l.fill && seg.length > 1) s += `<path d="M${seg.map(p => p.join(" ")).join("L")} L${seg.at(-1)[0]} ${Y(0)} L${seg[0][0]} ${Y(0)}Z" fill="${l.color}" opacity=".14"/>`; seg = []; };
     c.x.forEach((t, i) => { const v = l.v[i];
@@ -199,7 +199,7 @@ function optimize() {
 function app() {
   const A = D.app; if (!A) return;
   const up = A.started ? fmtDur(Date.now() / 1000 - A.started) : "–", lan = A.lan || {};
-  put("appStats", tile("NetCheck running for", esc(up), A.mode === "background" ? "in the background" : "in a window") + tile("Starts at login", A.task?.installed ? "Yes" : "No", A.task?.installed ? esc(A.task.state || "") : "off") +
+  put("appStats", tile("Theta running for", esc(up), A.mode === "background" ? "in the background" : "in a window") + tile("Starts at login", A.task?.installed ? "Yes" : "No", A.task?.installed ? esc(A.task.state || "") : "off") +
     tile("Phone view", lan.running ? "On" : "Off", lan.running ? `${lan.phones || 0} phone${lan.phones === 1 ? "" : "s"} signed in` : "") + tile("Platform", esc(A.platform || "–"), `process ${A.pid}`));
 }
 

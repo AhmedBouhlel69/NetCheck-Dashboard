@@ -1,6 +1,6 @@
-"""NetCheck as an app: start at logon (a scheduled task you create with a button), quit, and phone-view firewall rule.
+"""Theta as an app: start at logon (a scheduled task you create with a button), quit, and phone-view firewall rule.
 
-On Linux, "start at logon" is a systemd user service (~/.config/systemd/user/netcheck.service) and NetCheck doesn't
+On Linux, "start at logon" is a systemd user service (~/.config/systemd/user/netcheck.service) and Theta doesn't
 touch the firewall (most desktops don't block the LAN; with ufw you open port 8766 yourself, see the README).
 """
 import os
@@ -87,7 +87,7 @@ def _unit_status() -> dict:
 def _install_unit() -> dict:
     UNIT_FILE.parent.mkdir(parents=True, exist_ok=True)
     UNIT_FILE.write_text(f"""[Unit]
-Description=NetCheck: local dashboard for your internet connection and Wi-Fi devices
+Description=Theta: local dashboard for your internet connection and Wi-Fi devices
 After=network-online.target graphical-session.target
 
 [Service]
@@ -105,7 +105,7 @@ WantedBy=default.target
     if ok:
         ok, out = _systemctl("enable", UNIT)
     invalidate_cache()
-    return {"ok": ok, "output": "Done. NetCheck starts 30 s after you log in." if ok else (out[-300:] or "systemctl failed")}
+    return {"ok": ok, "output": "Done. Theta starts 30 s after you log in." if ok else (out[-300:] or "systemctl failed")}
 
 
 def _remove_unit() -> dict:
@@ -127,7 +127,7 @@ def task_status() -> dict:
 
 
 def install_task() -> dict:
-    """Start NetCheck hidden 30 s after you log in. Runs as you, without admin rights."""
+    """Start Theta hidden 30 s after you log in. Runs as you, without admin rights."""
     if not IS_WIN:
         return _install_unit()
     pyw = Path(sys.executable).with_name("pythonw.exe")
@@ -142,7 +142,7 @@ $t.Delay = 'PT30S'
 $s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
      -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew
 $p = New-ScheduledTaskPrincipal -UserId $me -LogonType Interactive -RunLevel Limited
-Register-ScheduledTask -TaskName {_q(TASK_NAME)} -Description 'Starts NetCheck in the background when you log in (created from the NetCheck page).' `
+Register-ScheduledTask -TaskName {_q(TASK_NAME)} -Description 'Starts Theta in the background when you log in (created from the Theta page).' `
     -Action $a -Trigger $t -Settings $s -Principal $p -Force | Out-Null
 'OK'
 """
@@ -165,7 +165,7 @@ def quit_soon():
 
 
 def restart_soon(port: int = 8765):
-    """Spawn a detached helper that waits for this process to exit and free its port, then starts NetCheck again."""
+    """Spawn a detached helper that waits for this process to exit and free its port, then starts Theta again."""
     port = int(port) if 1 <= int(port) <= 65535 else 8765
     mode = os.environ.get("NETCHECK_MODE", "console")
     flags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | NO_WINDOW
@@ -239,8 +239,8 @@ def firewall_rule_exists() -> bool:
 def add_firewall_rule() -> dict:
     from .optimize import _elevated
     res = _elevated(f"Remove-NetFirewallRule -Name {_q(RULE_NAME)} -ErrorAction SilentlyContinue; "
-                    f"New-NetFirewallRule -Name {_q(RULE_NAME)} -DisplayName 'NetCheck phone view' "
-                    f"-Description 'Lets phones on your home Wi-Fi open NetCheck (PIN protected). Added from the NetCheck page.' "
+                    f"New-NetFirewallRule -Name {_q(RULE_NAME)} -DisplayName 'Theta phone view' "
+                    f"-Description 'Lets phones on your home Wi-Fi open Theta (PIN protected). Added from the Theta page.' "
                     f"-Direction Inbound -Protocol TCP -LocalPort {LAN_PORT} -RemoteAddress LocalSubnet -Action Allow -Profile Any | Out-Null")
     invalidate_cache()
     return res

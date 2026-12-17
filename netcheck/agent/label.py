@@ -1,7 +1,7 @@
 """Labeling recorded incidents with their cause, so the investigation engine can be scored against real events.
 
-For each incident in the history it gathers what NetCheck measured from 5 minutes before the start to the end
-(Wi-Fi hop, router memory and connections, router restarts, 5G cell changes and signal, traffic, NetCheck's own
+For each incident in the history it gathers what Theta measured from 5 minutes before the start to the end
+(Wi-Fi hop, router memory and connections, router restarts, 5G cell changes and signal, traffic, Theta's own
 runs), compares it with this network's usual levels, and suggests a cause from simple fixed thresholds (below).
 
 The suggestion is only a starting point. A label counts once you confirm or correct it (by = "you"), or once someone
@@ -37,20 +37,20 @@ CAUSES = {  # in this order when two are equally strong: a memory collapse that 
     "cell_switching": "The router kept switching between 5G cells",
     "weak_signal": "Weak 5G signal",
     "busy_network": "The connection was saturated by traffic",
-    "pc_side": "This PC (asleep, waking up, or NetCheck restarting)",
+    "pc_side": "This PC (asleep, waking up, or Theta restarting)",
     "not_explained": "Nothing measured locally explains it (likely the mobile network or provider)",
     "unknown": "Not sure",
 }
 # what a suggestion needs; strong = enough on its own, medium = worth a look
 MEM_LOW_MB = 50            # router free memory below this is a collapse (usual is a few hundred MB)
 CONN_SPIKE = 4.0           # connection count over 4x its usual median
-CT_SLOW_MS = 1000          # router took over a second to answer NetCheck's reads
+CT_SLOW_MS = 1000          # router took over a second to answer Theta's reads
 GW_SLOW_MS = 20            # median ping to the router; normally 1-3 ms on this network
 CELL_CHANGES_MED, CELL_CHANGES_STRONG = 3, 6  # 5G cell changes in the 5 minutes before (usual is shown next to it)
 LTE_ONLY_SHARE = 0.3       # share of radio readings without the 5G leg
 SINR_DROP_DB = 5           # 5G SINR this far below its usual median
 BUSY_SHARE = 0.7           # download rate at 70% of the median speed test
-RUN_NEAR_S = 180           # NetCheck started this close to the incident
+RUN_NEAR_S = 180           # Theta started this close to the incident
 
 
 def _db() -> sqlite3.Connection:
@@ -137,7 +137,7 @@ def suggest(inc: dict, ev: dict, u: dict) -> list[tuple[str, str, str]]:
         out.append(("router_restart", "strong", f"router restart logged at {r['restarts'][0]['at']}"))
     mem_low = r["mem_avail_min_mb"] is not None and r["mem_avail_min_mb"] < MEM_LOW_MB
     conn_spike = r["conn_max"] and u["conn_count"] and r["conn_max"] > CONN_SPIKE * u["conn_count"]
-    pc_cut_off = w["gw_noreply"] >= 2  # when this PC can't reach the router, NetCheck's router reads time out too: not a cause
+    pc_cut_off = w["gw_noreply"] >= 2  # when this PC can't reach the router, Theta's router reads time out too: not a cause
     ct_slow = (r["ct_ms_max"] or 0) > CT_SLOW_MS and not pc_cut_off
     if mem_low or conn_spike or ct_slow:
         why = [f"free memory fell to {r['mem_avail_min_mb']:.0f} MB" if mem_low else "",
@@ -161,7 +161,7 @@ def suggest(inc: dict, ev: dict, u: dict) -> list[tuple[str, str, str]]:
         out.append(("busy_network", "medium", f"downloads reached {t['down_mbps_max_before']} Mb/s (speed tests: {u['speedtest_down_mbps']} Mb/s)"))
     if ev["netcheck_started_near"] or ev["samples"] < 2:
         out.append(("pc_side", "medium" if inc["kind"] == "wifi" else "weak",
-                    f"NetCheck started at {', '.join(ev['netcheck_started_near'])}" if ev["netcheck_started_near"] else "almost no samples"))
+                    f"Theta started at {', '.join(ev['netcheck_started_near'])}" if ev["netcheck_started_near"] else "almost no samples"))
     order = list(CAUSES)
     out.sort(key=lambda x: ({"strong": 0, "medium": 1, "weak": 2}[x[1]], order.index(x[0])))
     if not [x for x in out if x[1] != "weak"]:
@@ -231,7 +231,7 @@ def main(argv=None) -> int:
     p.add_argument("--clear", type=int, help="remove the label from one incident")
     a = p.parse_args(argv)
     if not DB.exists():
-        print(f"No NetCheck history at {DB}")
+        print(f"No Theta history at {DB}")
         return 1
     d = refresh()
     incs = d["incidents"]

@@ -265,7 +265,7 @@ def check_hogs(tracker, router, state) -> dict:
     total = sum(d + u for _, d, u, _ in rows)
     if total < 20e6:
         return finding("hogs", "Biggest data users (24 h)", "info",
-                       f"Not enough history yet ({total/1e6:.0f} MB over {hours} h). Keep NetCheck running.")
+                       f"Not enough history yet ({total/1e6:.0f} MB over {hours} h). Keep Theta running.")
     names, seen = tracker.names(), tracker.seen()
     details, flags = [], []
     for mac, d, u, n in rows[:6]:
@@ -367,7 +367,7 @@ def check_downloads(ctx: dict) -> dict:
 
 
 QOS_NAME = "NetCheck upload cap"
-NO_RECORD_UNDO = {"upload_cap"}  # undone by name alone: removing NetCheck's own policy needs no saved previous value
+NO_RECORD_UNDO = {"upload_cap"}  # undone by name alone: removing Theta's own policy needs no saved previous value
 
 
 def check_upload_cap(ctx: dict, loadtest: dict | None) -> dict:
@@ -386,7 +386,7 @@ def check_upload_cap(ctx: dict, loadtest: dict | None) -> dict:
     bloat = (nums["up"] - nums["idle"]) if nums.get("up") is not None and nums.get("idle") is not None else None
     if not up:
         return finding("upload_cap", title, "info",
-                       "Run a speed test first: NetCheck needs your upload speed to choose a safe cap for this PC's uploads.")
+                       "Run a speed test first: Theta needs your upload speed to choose a safe cap for this PC's uploads.")
     cap = round(max(0.5, up * 0.8), 1)
     details = [f"Windows QoS can keep this PC's uploads below {cap} Mb/s (80% of your measured {up:.1f} Mb/s upload), so a big "
                "upload from here (cloud backup, sending a large file, game clips) can't fill the uplink and make everyone's ping jump.",
@@ -541,7 +541,7 @@ def analyze(router, tracker, state) -> dict:
         key = f["id"] if f["id"] in applied else alias.get(f["id"])
         if not f["applied"] and key in applied:
             f["applied"], f["undo_id"] = applied[key], key
-        elif not f["applied"] and f.pop("on_pc", False):  # NetCheck's own change found on the PC, with no record of when
+        elif not f["applied"] and f.pop("on_pc", False):  # Theta's own change found on the PC, with no record of when
             f["applied"], f["undo_id"] = {"at": None}, f["id"]
     order = {"serious": 0, "warning": 1, "info": 2, "good": 3}
     out.sort(key=lambda f: order[f["status"]])
@@ -657,7 +657,7 @@ def _elevated(script: str, timeout: float = 90) -> dict:
         try:
             res = out.read_text("utf-8-sig").strip()
         except OSError as e:
-            return {"ok": False, "output": f"Windows may have made the change, but NetCheck couldn't read the result ({type(e).__name__}). "
+            return {"ok": False, "output": f"Windows may have made the change, but Theta couldn't read the result ({type(e).__name__}). "
                                            "Run Analyze again to see the current state."}
         if not res:
             return {"ok": False, "output": err.strip()[:300] or "Didn't run"}

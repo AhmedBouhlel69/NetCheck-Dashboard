@@ -92,7 +92,7 @@ function describePlot(id, p, specs, check) {
       const rating = typical <= 80 ? "good" : typical <= 200 ? "fair" : "poor";
       const difference = ms(extreme - typical);
       const gap = extreme > typical ? "The peak was " + difference + " above the median." : "";
-      meaning = ("NetCheck rates the median internet ping as " + rating + ". " + (meaning || gap)).trim();
+      meaning = ("Theta rates the median internet ping as " + rating + ". " + (meaning || gap)).trim();
     }
     rows.push({...line(label,format(extreme),detail), sentence, meaning, trace:values, mark:flat ? null : times[i],
       stats:{value:extreme, median:typical, count:valid.length, flat}});
@@ -169,7 +169,7 @@ function flow(r) {
       display:c.category + " was the largest category with " + pct(c.share*100) + " of tracked traffic."},
     {...line(p.service + " → " + (dev?.label || "device"), fmtB(p.bytes), "", "Largest app to device flow", {share:r.total_bytes > 0 ? p.bytes/r.total_bytes : null}),
       display:"The largest app-to-device flow was " + fmtB(p.bytes) + " between " + p.service + " and " + (dev?.label || "one device") + ".",
-      meaning:r.total_bytes > 0 ? "That path represents " + pct(100*p.bytes/r.total_bytes) + " of the traffic NetCheck could follow." : ""}], shareCheck);
+      meaning:r.total_bytes > 0 ? "That path represents " + pct(100*p.bytes/r.total_bytes) + " of the traffic Theta could follow." : ""}], shareCheck);
 }
 function drivers(shares) {
   if (!shares?.length) return;
@@ -224,7 +224,7 @@ const other = {
     const value = u.pct.toFixed(2) + "%";
     const active = el.querySelector?.('[data-period][aria-pressed="true"]')?.dataset.period === k;
     const watched = Math.round(u.observed_s / 60);
-    const coverage = finite(u.observed_s) ? "NetCheck monitored about " + (watched >= 60 ? Math.floor(watched / 60) + "h " : "") +
+    const coverage = finite(u.observed_s) ? "Theta monitored about " + (watched >= 60 ? Math.floor(watched / 60) + "h " : "") +
       watched % 60 + "m of this period. Gaps in monitoring and time off Wi-Fi are excluded." : "";
     return {...line(period, value, outages + " · " + duration + " down"),
       uptime:{period:k, pct:u.pct, outages:u.outages, down_s:down, active}, meaning:coverage,

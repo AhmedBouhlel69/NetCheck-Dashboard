@@ -1,11 +1,11 @@
 """What each device does: when it's online, which internet services it talks to, and behavior worth a look.
 
-Everything comes from what NetCheck already reads from the router:
+Everything comes from what Theta already reads from the router:
 - presence: a device counts as online while it has connections in the router's connection table (phones keep a
   push connection open even while asleep) or answered the last LAN scan. It goes offline after 10 quiet minutes.
 - services: every connection in the table has a remote address. The router's own resolver turns those into
   names (reverse DNS), and the names are grouped into services (Google, Netflix, Meta...).
-  NetCheck never sees what's inside a connection, only who it's with, the port and the bytes.
+  Theta never sees what's inside a connection, only who it's with, the port and the bytes.
 """
 import ipaddress
 import re
@@ -199,7 +199,7 @@ class Behavior:
             CREATE INDEX IF NOT EXISTS idx_presence_last ON presence(last);
             CREATE INDEX IF NOT EXISTS idx_dest_hour ON dest_hourly(hour);
             """)
-            # Sessions still open when NetCheck stopped: a short restart continues them; after a longer stop they
+            # Sessions still open when Theta stopped: a short restart continues them; after a longer stop they
             # end at the last time the device was seen.
             self.open: dict[str, dict] = {}     # mac -> {"start", "last", "saved"}
             now = time.time()
@@ -438,7 +438,7 @@ class Behavior:
                                                                    ("VPN provider", "iCloud Private Relay")})
         if vpn:
             out.append({"id": "vpn", "level": "info", "label": "Uses a VPN or relay",
-                        "why": f"Seen: {', '.join(dict.fromkeys(vpn))}. NetCheck then only sees the VPN server, not the sites behind it."})
+                        "why": f"Seen: {', '.join(dict.fromkeys(vpn))}. Theta then only sees the VPN server, not the sites behind it."})
         remotes = {c["remote"] for c in live}
         iot = dev_type and any(w in dev_type for w in ("IoT", "Camera", "Printer", "TV", "Smart"))
         if len(remotes) > (40 if iot else 150):
@@ -463,6 +463,6 @@ class Behavior:
         new = [s["service"] for s in self.services(mac, time.time() - 86400, 60) if s["new"] and not s["service"].startswith("unnamed")]
         if new:
             out.append({"id": "new_services", "level": "info", "label": f"{len(new)} new service{'s' if len(new) > 1 else ''} today",
-                        "why": "First time NetCheck saw it talk to: " + ", ".join(new[:8]) + ("…" if len(new) > 8 else "") + "."})
+                        "why": "First time Theta saw it talk to: " + ", ".join(new[:8]) + ("…" if len(new) > 8 else "") + "."})
         self.flags_cache[mac] = out
         return out

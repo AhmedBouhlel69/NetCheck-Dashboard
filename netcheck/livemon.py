@@ -74,7 +74,7 @@ LEVEL_RANK = {"good": 0, "warning": 1, "serious": 2, "critical": 3}
 
 class LiveMonitor:
     def __init__(self, wan_rate=None):
-        self._wan_rate = wan_rate or (lambda: {})   # the router's line rate (B/s), when NetCheck is logged in to it
+        self._wan_rate = wan_rate or (lambda: {})   # the router's line rate (B/s), when Theta is logged in to it
         self._lock = threading.Lock()
         self._buf: list[dict] = []                  # ordered by send time (replies can come back out of order)
         self._seq = 0

@@ -66,7 +66,7 @@ class World:
             "Jitter right now is 12 ms.",
         ]
         self.notes = [
-            dict(chart="Live latency", meaning="NetCheck rates the median internet ping as good.", check=c,
+            dict(chart="Live latency", meaning="Theta rates the median internet ping as good.", check=c,
                  metric=dict(id="lmLat", name="Internet", value=182.4, median=38.5, count=288)),
             dict(chart="Live latency", check=c, metric=dict(id="lmLat", name="Router", value=14, median=2, count=288)),
             dict(chart="Live latency", check=c, metric=dict(id="lmLat", name="Peak loss", value=3, count=288)),
@@ -169,7 +169,7 @@ DEV = [
     Conv("fix-optimize", [T("did the router restart I did make it better", src="fixcheck")], "fixcheck"),
     Conv("define-jitter", [T("what is jitter", src="glossary|snapshot", read=("jitter",))], "glossary"),
     Conv("define-loss", [T("what does packet loss mean", src="glossary|snapshot", read=("loss",))], "glossary"),
-    # questions the picked charts can't answer but NetCheck's history can: today's dead ends
+    # questions the picked charts can't answer but Theta's history can: today's dead ends
     Conv("hist-device-data", [T("which device used the most data yesterday", src="history", win="yesterday")], "history"),
     Conv("hist-tv", [T("how much data did the TV use this week", src="history", win="this week", dev=("Living room TV",))], "history"),
     Conv("hist-down-last-night", [T("was the internet down last night", src="history", win="last night")], "history"),
@@ -208,7 +208,7 @@ DEV = [
                             F("which is bigger", read=("download", "upload"))], "follow-up"),
     Conv("not-that-one", [T("how's my internet ping", read=("ping",)), F("not that one", read=("router",))], "follow-up"),
     Conv("correction-after-when", [T("when did the download peak", read=("download",)), F("no I meant upload", read=("upload",))], "follow-up"),
-    # when NetCheck can't know and says so
+    # when Theta can't know and says so
     Conv("honest-cause", [T("why was it slow last tuesday", src="history|none", win="last tuesday")], "honest"),
 ]
 

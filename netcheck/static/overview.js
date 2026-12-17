@@ -1,4 +1,4 @@
-// NetCheck home: one plain status sentence with a health ring, what needs attention, today's numbers, what's busy right
+// Theta home: one plain status sentence with a health ring, what needs attention, today's numbers, what's busy right
 // now, summary cards and quick actions, all from /api/home (server.py). Also keeps the sidebar badges current from what
 // the other pages publish on NC (index.html, insights.js, reliability.js, mobile.js, app.js, router.js).
 (() => {

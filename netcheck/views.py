@@ -1,4 +1,4 @@
-"""Read-only views built from data NetCheck already collects: the router's health score with its reasons, its radios,
+"""Read-only views built from data Theta already collects: the router's health score with its reasons, its radios,
 and what's busiest right now (top devices by speed, top apps by number of devices)."""
 import re
 import statistics
@@ -66,7 +66,7 @@ def health(sysinfo: dict, rows: list[dict], snapshot: dict | None, reboots: list
         p95 = ms[min(len(ms) - 1, int(0.95 * len(ms)))]
         f.append({"key": "response", "label": "Response time (95th percentile, 24 h)", "value": f"{p95:.0f} ms",
                   "rule": "up to 1 s good · up to 3 s fair · slower poor", "level": _lvl(p95, 1000, 3000), "pos": _pos(p95, 1000, 3000),
-                  "why": "How long the router takes to answer NetCheck's biggest request. Slow answers mean it's overloaded."})
+                  "why": "How long the router takes to answer Theta's biggest request. Slow answers mean it's overloaded."})
     if day:
         fails = sum(r["ct_fail"] or 0 for r in day)
         f.append({"key": "failures", "label": "Failed reads (24 h)", "value": str(fails),
@@ -81,7 +81,7 @@ def health(sysinfo: dict, rows: list[dict], snapshot: dict | None, reboots: list
     own = [e for e in reboots if (e.get("data") or {}).get("cause", "").startswith("unexpected") and e["ts"] >= now - 7 * 86400]
     f.append({"key": "restarts", "label": "Restarts on its own (7 days)", "value": str(len(own)),
               "rule": "0 good · 1 fair · 2 or more poor", "level": _lvl(len(own), 0, 1), "pos": _pos(len(own), 0, 1),
-              "why": "Restarts NetCheck didn't ask for. Each one cuts the internet for every device for about 2 minutes."})
+              "why": "Restarts Theta didn't ask for. Each one cuts the internet for every device for about 2 minutes."})
     swap = sysinfo.get("swap_used")
     if swap is not None:
         f.append({"key": "swap", "label": "Swap in use", "value": _mb(swap), "rule": "under 16 MB good · under 64 MB fair · more poor",
@@ -167,7 +167,7 @@ def home_status(q: dict | None, incident: dict | None, radio: dict | None, route
     away: this PC is on another network (homenet.py), so there is nothing to say about the home internet."""
     if away:
         st = {"level": "", "tag": "On another network", "title": "This PC isn't on your home network",
-              "text": "NetCheck watches your home router. While this PC is on another network it records no outages and "
+              "text": "Theta watches your home router. While this PC is on another network it records no outages and "
                       "no new devices, and these readings stay out of your history. It picks up again when you're home.",
               "ping": None, "jitter": None, "loss": None, "wifi_ms": None, "at": away.get("at"), "gateway": away.get("gw_ip")}
         return {"status": st, "parts": [{"key": k, "label": lab, "level": None} for k, lab in
@@ -180,13 +180,13 @@ def home_status(q: dict | None, incident: dict | None, radio: dict | None, route
     if incident and incident.get("kind") == "down":
         since = time.strftime("%H:%M", time.localtime(incident["start"]))
         st = {"level": "critical", "tag": "Internet down", "title": f"No internet since {since}",
-              "text": "The router answers, but the mobile network doesn't. NetCheck checks every 10 seconds and tells you when it's back."}
+              "text": "The router answers, but the mobile network doesn't. Theta checks every 10 seconds and tells you when it's back."}
     elif incident and incident.get("kind") == "wifi":
         st = {"level": "critical", "tag": "Not connected", "title": "This PC can't reach the router",
               "text": "Neither the router nor the internet answers this PC, so the Wi-Fi link or the router itself is the problem."}
     elif q is None:
         st = {"level": "", "tag": "Starting", "title": "Waiting for the first measurement",
-              "text": "NetCheck pings the internet every 30 seconds; the first result appears in a moment."}
+              "text": "Theta pings the internet every 30 seconds; the first result appears in a moment."}
     elif (incident and incident.get("kind") == "degraded") or (loss or 0) >= 10 or (rtt or 0) >= 300:
         st = {"level": "serious", "tag": "Very slow", "title": "The internet is very slow right now",
               "text": f"{rtt:.0f} ms replies with {loss:.0f}% of pings lost, so pages stall and calls drop. {where}".strip() if rtt is not None

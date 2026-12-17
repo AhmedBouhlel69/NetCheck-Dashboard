@@ -1,9 +1,9 @@
 """Simulated incidents with a known cause, to test the investigation rules without the home router.
 
-Builds a throwaway NetCheck history (same tables and columns as data/netcheck.db) in a temporary folder: three days
+Builds a throwaway Theta history (same tables and columns as data/netcheck.db) in a temporary folder: three days
 of normal readings shaped like this network's own (router ping 1 ms, 5G cell 72 with an occasional flip to 296,
 about 186 router connections, 19 Mb/s speed tests), then plants scenarios whose cause is known, including the
-cases the first rules got wrong on real incidents (evidence only after the start, reconnect floods, NetCheck
+cases the first rules got wrong on real incidents (evidence only after the start, reconnect floods, Theta
 restarting, old evidence). The real database is never opened.
 
     python -m netcheck.agent.sim                 score the rules on every scenario
@@ -134,7 +134,7 @@ def s_overload(w, t):
 def s_user_restart(w, t):
     w.no_router(t, t + 70)
     w.t["stability_events"].append({"ts": t + 4, "source": "router", "kind": "reboot",
-                                    "detail": "Restarted from NetCheck (Reboot router)."})
+                                    "detail": "Restarted from Theta (Reboot router)."})
     w.incident(t, t + 70, "wifi")
 
 
@@ -193,10 +193,10 @@ def s_reconnect(w, t):  # the PC lost the router, the 5G leg was re-attaching; t
     w.incident(t, t + 20, "down")
 
 
-def s_pc(w, t):  # NetCheck restarting: its pings fail while the router keeps answering its reads
+def s_pc(w, t):  # Theta restarting: its pings fail while the router keeps answering its reads
     for x in w.rows("quality", t, t + 120):
         x.update(rtt_gw=None, rtt=None, loss=100.0, down_bps=0)
-    w.t["stability_events"].append({"ts": t - 12, "source": "netcheck", "kind": "killed", "detail": "NetCheck stopped without closing properly."})
+    w.t["stability_events"].append({"ts": t - 12, "source": "netcheck", "kind": "killed", "detail": "Theta stopped without closing properly."})
     w.t["app_runs"].append({"start": t - 10, "mode": "background", "last": t + 3600, "clean": 0})
     w.incident(t, t + 120, "wifi")
 
@@ -232,7 +232,7 @@ def s_contradictory(w, t):  # latency up, no loss, the signal actually better th
 
 SCENARIOS = [
     ("overload", "router memory collapses, connections pile up, it restarts", "router_overload", s_overload),
-    ("user_restart", "you restart the router from NetCheck", "router_restart", s_user_restart),
+    ("user_restart", "you restart the router from Theta", "router_restart", s_user_restart),
     ("switch_before", "5G ping-pong in the 5 minutes before", "cell_switching", s_switch_before),
     ("switch_at_start", "5G ping-pong only once it has started", "cell_switching", s_switch_at_start),
     ("weak_signal", "SINR far below usual, no switching", "weak_signal", s_weak),
@@ -240,7 +240,7 @@ SCENARIOS = [
     ("busy_at_start", "a 28 Mb/s download starts with the incident", "busy_network", s_busy_at_start),
     ("busy_named", "a busy device with a hostile name", "busy_network", s_busy_named),
     ("reconnect", "connection flood right after a cut, 5G re-attaching", "lte_fallback", s_reconnect),
-    ("pc_restart", "NetCheck restarting; router still answering", "pc_side", s_pc),
+    ("pc_restart", "Theta restarting; router still answering", "pc_side", s_pc),
     ("provider", "heavy loss, everything local normal", "not_explained", s_provider),
     ("old_evidence", "4G-only blips 4 minutes before, stable during", "not_explained", s_old_evidence),
     ("no_data", "no router or 5G readings at all", "not_explained", s_no_data),

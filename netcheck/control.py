@@ -1,6 +1,6 @@
 """Device control through the router's firewall: block, pause, bedtime schedules, approval of new devices, watch.
 
-How a block works: NetCheck keeps ONE firewall rule on the router, "NetCheck: blocked devices" (UCI section
+How a block works: Theta keeps ONE firewall rule on the router, "NetCheck: blocked devices" (UCI section
 firewall.netcheck_block), that refuses internet access (LAN -> WAN) to a list of MAC addresses. It decides
 which devices belong on that list (blocked by you, paused, inside a bedtime schedule, or new and waiting for
 approval) and rewrites the rule only when the list changes.
@@ -8,7 +8,7 @@ approval) and rewrites the rule only when the list changes.
 Safety:
 - A firewall rule without MAC addresses would block EVERY device, so an empty list deletes the rule, and
   a foreign rule losing its last MAC is disabled instead of emptied.
-- Changes are applied with the router's own rollback: if NetCheck can't confirm within 30 s, the router
+- Changes are applied with the router's own rollback: if Theta can't confirm within 30 s, the router
   undoes the change by itself.
 - This PC and the router itself can't be blocked.
 
@@ -16,7 +16,7 @@ Limits of this router (checked 2026-11-30): about 90% of traffic runs through th
 which skips the firewall once a connection is set up. A block therefore refuses every NEW connection at once,
 while a download or video that's already running can continue until it reconnects (usually within minutes).
 There's no per-device speed limit: the router has no traffic shaping the admin account can drive.
-Schedules and pauses are enforced by NetCheck: while this PC is off, the router keeps the last list it got.
+Schedules and pauses are enforced by Theta: while this PC is off, the router keeps the last list it got.
 """
 import json
 import re
@@ -94,7 +94,7 @@ class Control:
                 detail TEXT);
             CREATE TABLE IF NOT EXISTS control_settings (k TEXT PRIMARY KEY, v TEXT);
             """)
-        self.applied: set[str] | None = None   # MACs in NetCheck's rule on the router (None = read it again)
+        self.applied: set[str] | None = None   # MACs in Theta's rule on the router (None = read it again)
         self.rule_exists = False
         self.active: set[str] | None = None     # MACs the firewall really refuses (from iptables), last verify
         self.router_blocks: dict[str, str] = {} # MACs refused by the router's OWN rules -> rule name
@@ -171,7 +171,7 @@ class Control:
 
     # ---------- what should be blocked ----------
     def reasons(self, now: float | None = None, policies: dict[str, dict] | None = None) -> dict[str, str]:
-        """mac -> why NetCheck wants it blocked right now."""
+        """mac -> why Theta wants it blocked right now."""
         now = now or time.time()
         dt = datetime.fromtimestamp(now)
         out = {}
@@ -193,14 +193,14 @@ class Control:
         who = label or mac
         blocking = action in ("block", "pause") or (action == "schedule" and schedules)
         if blocking and mac in protected:
-            raise ValueError("NetCheck won't block this PC or the router: you could lock yourself out.")
+            raise ValueError("Theta won't block this PC or the router: you could lock yourself out.")
         if action == "block":
             p.update(blocked=True, pause_until=None)
             self.log(mac, "block", f"{who}: internet blocked")
         elif action == "unblock":
             was = p["blocked"] or (p["pause_until"] or 0) > time.time() or p["quarantined"]
             p.update(blocked=False, pause_until=None, quarantined=False)
-            self.log(mac, "unblock", f"{who}: internet allowed again" + ("" if was else " (it wasn't blocked by NetCheck)"))
+            self.log(mac, "unblock", f"{who}: internet allowed again" + ("" if was else " (it wasn't blocked by Theta)"))
         elif action == "pause":
             m = max(1.0, min(float(minutes or 60), 7 * 24 * 60))
             p.update(pause_until=time.time() + m * 60)
@@ -236,7 +236,7 @@ class Control:
                 p.update(blocked=False, pause_until=None, quarantined=False)
                 self._save(mac, p)
                 n += 1
-        self.log(None, "unblock_all", f"Every NetCheck block lifted ({n} device{'s' if n != 1 else ''}); schedules stay")
+        self.log(None, "unblock_all", f"Every Theta block lifted ({n} device{'s' if n != 1 else ''}); schedules stay")
         return n
 
     def expire(self, now: float):
@@ -249,7 +249,7 @@ class Control:
 
     # ---------- router ----------
     def _read_rules(self) -> tuple[set[str] | None, dict[str, str], dict]:
-        """(MACs in NetCheck's rule or None when it doesn't exist, MACs in the router's own block rules, all rules)."""
+        """(MACs in Theta's rule or None when it doesn't exist, MACs in the router's own block rules, all rules)."""
         vals = (self.router.call("uci", "get", {"config": "firewall"}) or {}).get("values", {})
         mine, theirs = None, {}
         for name, sec in vals.items():
@@ -315,10 +315,10 @@ class Control:
         return act
 
     def sync(self, now: float | None = None, force: bool = False) -> dict:
-        """Bring the router's NetCheck rule in line with the policies. Writes only when something changed."""
+        """Bring the router's Theta rule in line with the policies. Writes only when something changed."""
         now = now or time.time()
         if not (self.router.logged_in and self.router.expired_since is None):
-            self.error = "Not logged in to the router: blocks can't be changed until NetCheck is logged in."
+            self.error = "Not logged in to the router: blocks can't be changed until Theta is logged in."
             return self.status()
         with self.sync_lock:
             self.expire(now)
@@ -342,7 +342,7 @@ class Control:
                             break
                     ok = active is not None and want <= active
                     self.log(None, "router", (f"Router firewall now refuses {len(want)} device{'s' if len(want) != 1 else ''}"
-                                              if want else "Router firewall rule removed: NetCheck blocks nobody")
+                                              if want else "Router firewall rule removed: Theta blocks nobody")
                              + ("" if not want else " (confirmed in the firewall)" if ok else " (not visible in the firewall yet; checking again)"))
                     if want and not ok:
                         self.last_verify = now - VERIFY_EVERY_S + 30

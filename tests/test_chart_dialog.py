@@ -17,7 +17,7 @@ FACTS = [
 ]
 CHECK = "Compare the internet and router lines at the same time."
 NOTES = [
-    dict(chart="Live latency", meaning="NetCheck rates the median internet ping as good.", check=CHECK,
+    dict(chart="Live latency", meaning="Theta rates the median internet ping as good.", check=CHECK,
          metric=dict(id="lmLat", name="Internet", value=182.4, median=38.5, count=288)),
     dict(chart="Live latency", check=CHECK, metric=dict(id="lmLat", name="Router", value=14, median=2, count=288)),
     dict(chart="Live latency", check=CHECK, metric=dict(id="lmLat", name="Peak loss", value=3, count=288)),
@@ -228,7 +228,7 @@ UPTIME_WEEK = [dict(chart="Internet uptime", check="Check the incident log.",
                     uptime=dict(period="7d", pct=99.2, outages=3, down_s=125, active=True))]
 UPTIME_WEEK_FACTS = ["Uptime over one week (7 days) was 99.20%, with 3 outages lasting 2m 5s in total."]
 RATED = [
-    dict(chart="Live latency", meaning="NetCheck rates the median internet ping as good.",
+    dict(chart="Live latency", meaning="Theta rates the median internet ping as good.",
          metric=dict(id="lmLat", name="Internet", value=45, median=30, count=288)),
     dict(chart="Live latency", metric=dict(id="lmLat", name="Router", value=9, median=70, count=288)),
     dict(chart="Live latency", metric=dict(id="lmLat", name="Peak loss", value=0, count=288)),
@@ -271,7 +271,7 @@ AUDIT = [
      "Your internet ping spiked to 240 ms at 21 Dec 14:40, against a typical 22 ms.", "time_moved"),
     ("outage count and period swapped",
      ["Your internet uptime over the last 7 days was fair.",
-      "NetCheck recorded 3 internet outages in the last 7 days, 2m 5s in total."],
+      "Theta recorded 3 internet outages in the last 7 days, 2m 5s in total."],
      "Your internet uptime over the last 7 days was fair, with 7 outages in the last 3 days, 2m 5s in total.", "number_moved"),
     ("activity verdict inverted",
      ["Probably not great for gaming right now.",
@@ -337,8 +337,8 @@ PLANNERS = {
         ("For video calls, packet loss matters more: your typical ping of 182.4 ms is quick enough for video calls.", "number_moved"),
     ]),
     "_use (streaming)": (dict(question="will netflix buffer tonight?"), [
-        ("These charts can't tell whether streaming will buffer. NetCheck recorded 190 internet outages in the last 24 hours, 2 in total.", "number_moved"),
-        ("These charts can't tell whether streaming will buffer. NetCheck recorded 2 internet outages in the last 3m 10s, 24 hours in total.", "role_moved"),
+        ("These charts can't tell whether streaming will buffer. Theta recorded 190 internet outages in the last 24 hours, 2 in total.", "number_moved"),
+        ("These charts can't tell whether streaming will buffer. Theta recorded 2 internet outages in the last 3m 10s, 24 hours in total.", "role_moved"),
     ]),
     "_more": (dict(question="tell me more", history=PING_TURN), [
         ("Your internet ping spiked to 38.5 ms at 14 Dec 21:40, against a typical 182.4 ms.", "role_moved"),
@@ -407,14 +407,14 @@ PARAPHRASES = {
     "_overview (problems)": [
         "Your connection looks mostly fine, but a few things stand out: your internet ping spiked to 182.4 ms at 14 Dec 21:40, against a typical 38.5 ms, and packet loss reached 3% at its worst.",
         "Mostly fine overall, but a few things stand out. Your internet ping spiked to 182.4 ms at 14 Dec 21:40 against a typical 38.5 ms. Packet loss reached 3% at its worst.",
-        "Your connection looks mostly fine, but a few things stand out. NetCheck recorded 2 internet outages in the last 24 hours, 3m 10s in total.",
-        "Your connection looks mostly fine, though a few things stand out: packet loss reached 3% at its worst, and NetCheck recorded 2 internet outages in the last 24 hours.",
+        "Your connection looks mostly fine, but a few things stand out. Theta recorded 2 internet outages in the last 24 hours, 3m 10s in total.",
+        "Your connection looks mostly fine, though a few things stand out: packet loss reached 3% at its worst, and Theta recorded 2 internet outages in the last 24 hours.",
         "It looks mostly fine, but a few things stand out. At 14 Dec 21:40 your internet ping spiked to 182.4 ms, against a typical 38.5 ms.",
     ],
     "_overview (worried)": [
         "Not seriously, but a few things are worth knowing: your internet ping spiked to 182.4 ms at 14 Dec 21:40, against a typical 38.5 ms.",
         "Not seriously, but a few things are worth knowing. Some pings went unanswered: packet loss reached 3% at its worst.",
-        "Not seriously, but a few things are worth knowing. NetCheck recorded 2 internet outages in the last 24 hours, 3m 10s in total.",
+        "Not seriously, but a few things are worth knowing. Theta recorded 2 internet outages in the last 24 hours, 3m 10s in total.",
     ],
     "_overview (good readings)": [
         "Nothing stands out as a problem in these readings. Your median internet ping was good, and no packet loss was recorded.",
@@ -429,7 +429,7 @@ PARAPHRASES = {
     ],
     "_use (streaming)": [
         "These charts can't tell whether streaming will buffer, because usage shows what you used, not what your line can carry. Run a speed test to check that.",
-        "These charts can't tell whether streaming will buffer: usage shows what you used, not what your line can carry. NetCheck recorded 2 internet outages in the last 24 hours, 3m 10s in total.",
+        "These charts can't tell whether streaming will buffer: usage shows what you used, not what your line can carry. Theta recorded 2 internet outages in the last 24 hours, 3m 10s in total.",
     ],
     "_more": [
         "Your internet ping spiked to 182.4 ms at 14 Dec 21:40, against a typical 38.5 ms. The good range for ping is at most 80 ms.",
@@ -452,8 +452,8 @@ PARAPHRASES = {
     ],
     "period_plan (uptime)": [
         "Your internet uptime over the last 7 days was fair, with 3 internet outages and 2m 5s in total.",
-        "Your internet uptime over the last 7 days was fair. NetCheck recorded 3 internet outages in the last 7 days, 2m 5s in total.",
-        "Over the last 7 days your internet uptime was fair: NetCheck recorded 3 internet outages, 2m 5s in total.",
+        "Your internet uptime over the last 7 days was fair. Theta recorded 3 internet outages in the last 7 days, 2m 5s in total.",
+        "Over the last 7 days your internet uptime was fair: Theta recorded 3 internet outages, 2m 5s in total.",
     ],
 }
 
@@ -464,11 +464,11 @@ for _planner, _answers in {
         "Overall your connection looks mostly fine, though one thing or two stand out: packet loss reached 3% at its worst, and your internet ping spiked to 182.4 ms at 14 Dec 21:40 against a typical 38.5 ms.",
         "Your connection looks mostly fine, but a few things stand out. Your internet ping spiked to 182.4 ms at 14 Dec 21:40, while it's typically 38.5 ms. Some pings went unanswered: packet loss reached 3% at its worst.",
         "Mostly fine, but a few things stand out: 2 internet outages were recorded in the last 24 hours, 3m 10s in total, and packet loss reached 3% at its worst.",
-        "Your connection looks mostly fine, but a few things stand out. Packet loss reached 3% at its worst, your internet ping spiked to 182.4 ms at 14 Dec 21:40, against a typical 38.5 ms, and NetCheck recorded 2 internet outages in the last 24 hours, 3m 10s in total.",
+        "Your connection looks mostly fine, but a few things stand out. Packet loss reached 3% at its worst, your internet ping spiked to 182.4 ms at 14 Dec 21:40, against a typical 38.5 ms, and Theta recorded 2 internet outages in the last 24 hours, 3m 10s in total.",
     ],
     "_overview (worried)": [
         "Not seriously, but a few things are worth knowing. Your internet ping spiked to 182.4 ms at 14 Dec 21:40, against a typical 38.5 ms, and packet loss reached 3% at its worst.",
-        "Not seriously, but a few things are worth knowing: NetCheck recorded 2 internet outages in the last 24 hours, 3m 10s in total.",
+        "Not seriously, but a few things are worth knowing: Theta recorded 2 internet outages in the last 24 hours, 3m 10s in total.",
     ],
     "_overview (good readings)": [
         "Nothing stands out as a problem in these readings: your median internet ping was good, and no packet loss was recorded.",
@@ -480,7 +480,7 @@ for _planner, _answers in {
         "Mostly yes for gaming, with a catch. Your typical ping of 38.5 ms is quick enough for gaming. The spike to 182.4 ms at 14 Dec 21:40 would have felt like lag.",
     ],
     "_use (streaming)": [
-        "These charts can't tell whether streaming will buffer: usage shows what you used, not what your line can carry. Run a speed test to check that, and NetCheck recorded 2 internet outages in the last 24 hours, 3m 10s in total.",
+        "These charts can't tell whether streaming will buffer: usage shows what you used, not what your line can carry. Run a speed test to check that, and Theta recorded 2 internet outages in the last 24 hours, 3m 10s in total.",
     ],
     "_more": [
         "Your internet ping spiked to 182.4 ms at 14 Dec 21:40, against a typical 38.5 ms, and the good range for ping is at most 80 ms.",
@@ -494,7 +494,7 @@ for _planner, _answers in {
         "Start with the internet ping, which spiked to 182.4 ms at 14 Dec 21:40, against a typical 38.5 ms.",
     ],
     "period_plan (uptime)": [
-        "Your internet uptime over the last 7 days was fair, and NetCheck recorded 3 internet outages in the last 7 days, 2m 5s in total.",
+        "Your internet uptime over the last 7 days was fair, and Theta recorded 3 internet outages in the last 7 days, 2m 5s in total.",
         "For the last 7 days, your internet uptime was fair. There were 3 internet outages, 2m 5s in total.",
     ],
 }.items():

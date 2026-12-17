@@ -231,7 +231,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m netcheck.agent.narrate_eval", description=__doc__.split("\n\n")[0])
     parser.add_argument("--model", default=llm.MODEL, help="Ollama model tag to evaluate (may be experimental)")
     parser.add_argument("--report", action="store_true", help="write data/narrator_report.md with side-by-side text")
-    parser.add_argument("--db", type=Path, default=DB, help="read-only NetCheck history database")
+    parser.add_argument("--db", type=Path, default=DB, help="read-only Theta history database")
     args = parser.parse_args(argv)
     try:
         result, code = evaluate(args.db, args.model, args.report)

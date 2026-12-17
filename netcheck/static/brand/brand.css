@@ -1,0 +1,30 @@
+/* The ring and trail inherit the active theme. */
+.brand-mark {
+  height: 30px;
+  width: auto;
+  flex: none;
+  color: #1B2030;
+  overflow: visible;
+}
+.hdr-brand h1 { font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
+:root[data-theme="dark"] .brand-mark {
+  color: #E4E9F2;
+  filter: drop-shadow(0 0 10px rgb(161 138 245 / .35));
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .brand-mark {
+    color: #E4E9F2;
+    filter: drop-shadow(0 0 10px rgb(161 138 245 / .35));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hdr-brand .brand-mark > circle:last-of-type {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: transform .4s ease;
+  }
+  .hdr-brand:hover .brand-mark > circle:last-of-type { transform: scale(1.35); }
+}
+
+.set-row.theta-about { grid-template-columns: 96px minmax(0, 1fr); gap: 14px; }
+.theta-about .set-t { overflow-wrap: anywhere; }

@@ -1,7 +1,7 @@
 """DNS blocking of ad, tracker and malware domains, done by the router itself (OpenWrt adblock 4.1 + dnsmasq).
 
 The router already has the adblock package installed and enabled, but no block-list sources were set, so its list
-was empty. NetCheck sets the sources through UCI (with the router's rollback safety net), restarts adblock through
+was empty. Theta sets the sources through UCI (with the router's rollback safety net), restarts adblock through
 LuCI, and then checks the result itself: the list file's size on the router and real DNS lookups from this PC.
 
 What `admin` can't do on this router: read adblock's runtime status or source catalogue, or edit its allowlist file
@@ -118,7 +118,7 @@ def rollback_target(prev, prev_extras, target: str, target_extras, strain: bool)
 
 
 # Well-known ad, tracker, telemetry and analytics domains, probed through the router's DNS to show what its lists catch.
-# The router can't tell NetCheck what it blocked for whom (no query log for this account), so this is what we can see:
+# The router can't tell Theta what it blocked for whom (no query log for this account), so this is what we can see:
 # live lookups. A domain that gets through isn't a fault: no single list covers everything.
 CATALOGUE = {
     "ads": ("Advertising", ["doubleclick.net", "googleadservices.com", "pagead2.googlesyndication.com", "adservice.google.com",
@@ -351,7 +351,7 @@ class DnsBlock:
 
     # ---------------- changing ----------------
     def _apply(self):
-        """Commit the staged change with the router's rollback safety net (as for NetCheck's firewall rule)."""
+        """Commit the staged change with the router's rollback safety net (as for Theta's firewall rule)."""
         self.router.call("uci", "apply", {"rollback": True, "timeout": 30}, _timeout=20)
         time.sleep(1.5)
         self.router.call("uci", "confirm", {}, _timeout=15)
@@ -418,7 +418,7 @@ class DnsBlock:
                     self.h.put("dnsblock_guard", "")
                 mb = p.get("download_mb")
                 note = ("The router is downloading the lists" + (f" (about {mb} MB)" if mb else "") +
-                        "; blocking starts in a minute or three. NetCheck checks the result and goes back to the previous "
+                        "; blocking starts in a minute or three. Theta checks the result and goes back to the previous "
                         "setting by itself if DNS stops working or the router runs short of memory.")
             else:
                 self._write_config(False, forcedns=forcedns)
@@ -479,7 +479,7 @@ class DnsBlock:
         return {**res, "paused_until": time.time() + minutes * 60}
 
     def resume_if_due(self) -> bool:
-        """Called every minute: switch blocking back on when a pause ends (also after NetCheck was off meanwhile)."""
+        """Called every minute: switch blocking back on when a pause ends (also after Theta was off meanwhile)."""
         until = float(self.h.get("dnsblock_pause_until", 0) or 0)
         if not until or time.time() < until:
             return False
@@ -499,7 +499,7 @@ class DnsBlock:
             raise
 
     def refresh_mode(self) -> str | None:
-        """"daily", "weekly", or None when NetCheck's line isn't in the router's crontab."""
+        """"daily", "weekly", or None when Theta's line isn't in the router's crontab."""
         try:
             for line in self._crontab().splitlines():
                 if CRON_TAG in line:
@@ -512,7 +512,7 @@ class DnsBlock:
         return self.refresh_mode() is not None
 
     def set_refresh(self, mode: str | None) -> str | None:
-        """Add, change or remove NetCheck's one tagged line in the router's crontab; every other line stays as it was."""
+        """Add, change or remove Theta's one tagged line in the router's crontab; every other line stays as it was."""
         if mode not in (None, "off", "daily", "weekly"):
             raise ValueError("Unknown update schedule")
         cur = self._crontab()

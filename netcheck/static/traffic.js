@@ -1,4 +1,4 @@
-// NetCheck traffic page: what's busiest right now, and where the data went over a period (categories -> apps -> devices),
+// Theta traffic page: what's busiest right now, and where the data went over a period (categories -> apps -> devices),
 // day by day, with tables. Data: /api/traffic/live (views.live_tops) and /api/traffic (traffic.py).
 // Category colours are the validated categorical palette (--cat-1..7 in index.html); the slot follows the category,
 // never its rank, and everything outside the seven named categories folds into a grey "Other".
@@ -39,7 +39,7 @@ function renderTiles() {
   const top = R.by_category[0];
   const up = R.prev_total_bytes ? R.total_bytes / R.prev_total_bytes - 1 : null;
   $("#tfTiles").innerHTML = `
-    <div class="tile"><div class="sub">Traffic NetCheck could follow</div><div class="big">${esc(fmtB(R.total_bytes))}</div>
+    <div class="tile"><div class="sub">Traffic Theta could follow</div><div class="big">${esc(fmtB(R.total_bytes))}</div>
       <div class="sub">${up == null ? "no full previous period to compare" : `${up >= 0 ? "▲" : "▼"} ${Math.abs(up * 100).toFixed(0)}% vs the period before`}</div></div>
     <div class="tile"><div class="sub">Whole internet link</div><div class="big">${R.wan_bytes ? esc(fmtB(R.wan_bytes)) : "–"}</div>
       <div class="sub">the router's own counters</div></div>

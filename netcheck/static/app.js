@@ -1,4 +1,4 @@
-// NetCheck app card: start at logon (scheduled task), phone view (LAN + PIN), appearance, restart, quit.
+// Theta app card: start at logon (scheduled task), phone view (LAN + PIN), appearance, restart, quit.
 // Uses helpers from index.html ($, esc, api, ago) and nav.js (NC).
 (() => {
 let A = null, msg = {start: "", lan: ""}, restarting = false, pinVisible = false;
@@ -48,13 +48,13 @@ function render() {
   // ---- start at logon: Windows scheduled task, or a systemd user service on Linux ----
   $("#appStart").innerHTML = `<div class="set-row"><div class="set-t">
       <label class="set-name" for="swStart">${win ? "Start with Windows" : "Start at login"}</label>
-      <p>${T.installed ? `Starts hidden 30 s after you log in, so NetCheck keeps watching with this page closed.${T.ours === false ? " The task points to another copy of NetCheck." : ""}`
-        : "Off. NetCheck only runs while you keep it open, so history has gaps and alerts can't reach you."}</p>
+      <p>${T.installed ? `Starts hidden 30 s after you log in, so Theta keeps watching with this page closed.${T.ours === false ? " The task points to another copy of Theta." : ""}`
+        : "Off. Theta only runs while you keep it open, so history has gaps and alerts can't reach you."}</p>
       <p class="set-msg is-err" aria-live="polite">${esc(msg.start)}</p>
-      <details class="set-more"><summary>How it works</summary><p>${win ? `A Windows scheduled task named “NetCheck” runs it as you, without admin rights. There's no window:
-        open this page from <code>NetCheck.bat</code> (it finds the running copy) and use Quit to stop it.`
-        : `A systemd user service (<code>netcheck.service</code>) runs it as you, without root. Open this page with <code>./netcheck.sh</code>
-        (it finds the running copy) and use Quit or <code>./netcheck.sh stop</code> to stop it.`}${A.log ? ` Log: <code>${esc(A.log)}</code>.` : ""}</p></details>
+      <details class="set-more"><summary>How it works</summary><p>${win ? `A Windows scheduled task runs it as you, without admin rights. There's no window:
+        open this page from <code>Theta.bat</code> (it finds the running copy) and use Quit to stop it.`
+        : `A systemd user service runs it as you, without root. Open this page with <code>bash theta.sh</code>
+        (it finds the running copy) and use Quit or <code>bash theta.sh stop</code> to stop it.`}${A.log ? ` Log: <code>${esc(A.log)}</code>.` : ""}</p></details>
     </div><div class="set-ctl"><input type="checkbox" class="sw" role="switch" id="swStart" ${T.installed ? "checked" : ""}></div></div>`;
   $("#swStart").onchange = async e => {
     busy(e.target, true); NC.motion.toggle.pending(e.target);
@@ -62,7 +62,7 @@ function render() {
     try {
       A = await api("/api/app/autostart", {method: "POST", body: JSON.stringify({on: !T.installed})});
       msg.start = "";
-      NC.toast(T.installed ? "Disabled startup at logon" : "NetCheck will start when you log in");
+      NC.toast(T.installed ? "Disabled startup at logon" : "Theta will start when you log in");
     } catch (err) {
       saved = false;
       msg.start = err.message;
@@ -77,7 +77,7 @@ function render() {
       <label class="set-name" for="swLan">Phone view</label><p>${text}</p>
       <p class="set-msg${/couldn|fail|error/i.test(msg.lan) ? " is-err" : ""}" aria-live="polite">${esc(msg.lan)}</p>
       ${on ? "" : `<details class="set-more"><summary>How it works</summary><p>${win ? `Windows asks for admin permission once, to let devices on your Wi-Fi reach port ${L.port}.`
-        : `NetCheck opens port ${L.port} for devices on your Wi-Fi (with a firewall such as ufw, allow that port from your local network).`}
+        : `Theta opens port ${L.port} for devices on your Wi-Fi (with a firewall such as ufw, allow that port from your local network).`}
         Phones need a 6-digit PIN and can only look and run the connection check; changes stay on this PC. It closes by itself whenever this PC is on another network.
         ${L.network_category === "Public" ? "Your Wi-Fi is set as a Public network in Windows. That's fine: the rule only allows devices on the same subnet." : ""}</p></details>`}
       ${on && !L.firewall ? `<p class="note warn">The Windows firewall rule is missing, so phones can't connect. Turn phone view off and on again.</p>` : ""}
@@ -100,7 +100,7 @@ function render() {
     };
   };
   if (!L.enabled) {
-    $("#appLan").innerHTML = lanRow(false, "See NetCheck on your phone over the home Wi-Fi, including Placement mode while you move the router.");
+    $("#appLan").innerHTML = lanRow(false, "See Theta on your phone over the home Wi-Fi, including Placement mode while you move the router.");
     wire();
     return;
   }
@@ -114,7 +114,7 @@ function render() {
         <div class="set-field"><span>PIN</span><div><b class="pin" ${pinVisible ? 'style="user-select:all"' : ""}>${pinDisplay}</b>
           ${L.pin ? `<button type="button" class="btn-xs" id="btnPinVis" aria-pressed="${pinVisible}">${pinVisible ? "Hide" : "Show"}</button><button type="button" class="btn-xs" id="btnCopyPin">Copy</button>` : ""}</div></div>
         <div class="set-field"><span>Phones signed in</span><div><b>${L.phones}</b></div></div>
-        ${L.fingerprint ? `<details class="set-more"><summary>Make sure it's this PC</summary><p>The connection is encrypted with a certificate NetCheck made for itself, so the phone warns once that it doesn't know it.
+        ${L.fingerprint ? `<details class="set-more"><summary>Make sure it's this PC</summary><p>The connection is encrypted with a certificate Theta made for itself, so the phone warns once that it doesn't know it.
           Check that the certificate's SHA-256 fingerprint starts with <code>${esc(L.fingerprint.slice(0, 16).match(/.{4}/g).join(" "))}</code>, then continue.</p></details>` : ""}
       </div></div>` : "")
     + `<div class="set-row"><div class="set-t"><b class="set-name">New PIN</b><p>Signs out every phone. Use it if someone you don't know has the PIN.</p>
@@ -157,10 +157,10 @@ function setView(view) {
   dlg.setAttribute("closedby", dismissible ? "any" : "none");
   $("#rstCloseX").hidden = !dismissible;
   if (view === "confirm") {
-    $("#rstTitle").textContent = "Restart NetCheck?";
+    $("#rstTitle").textContent = "Restart Theta?";
     $("#rstSub").textContent = A?.mode === "background" ? "Background service · reloads this page" : "Local server · reloads this page";
   } else if (view === "progress") {
-    $("#rstTitle").textContent = "Restarting NetCheck";
+    $("#rstTitle").textContent = "Restarting Theta";
     $("#rstSub").textContent = "Please wait — this page reloads automatically";
   } else {
     $("#rstTitle").textContent = "Restart timed out";
@@ -228,7 +228,7 @@ async function runRestart() {
     const j = await r.json().catch(() => ({}));
     if (r.status === 404) {
       showRestartError("Running server needs one manual restart",
-        "This background copy of NetCheck started before the Restart button was added. Quit NetCheck once and open NetCheck.bat, then one-click restart will work.", false);
+        "This background copy of Theta started before the Restart button was added. Quit Theta once and open Theta.bat, then one-click restart will work.", false);
       return;
     }
     if (!r.ok) {
@@ -238,7 +238,7 @@ async function runRestart() {
     info = j;
   } catch (err) {
     if (prevPid == null) {
-      showRestartError("Couldn't reach NetCheck", err.message, true);
+      showRestartError("Couldn't reach Theta", err.message, true);
       return;
     }
   }
@@ -268,7 +268,7 @@ async function waitForServer(oldPid, oldStarted, t0) {
           const badge = $("#rstBadge");
           badge.className = "rst-badge is-done";
           badge.innerHTML = SVG_CHECK;
-          $("#rstTitle").textContent = "NetCheck is back";
+          $("#rstTitle").textContent = "Theta is back";
           $("#rstSub").textContent = "Loading fresh dashboard…";
           setStep(4, "Connected — refreshing page…", 100);
           try { sessionStorage.setItem("nc_restarted", String(Date.now())); } catch {}
@@ -299,30 +299,30 @@ function showRestartError(title, detail, canRetry = true) {
 
 if ($("#btnRestart")) $("#btnRestart").onclick = openRestartDialog;
 
-// Post-reload confirmation toast ("NetCheck restarted")
+// Post-reload confirmation toast ("Theta restarted")
 (() => {
   try {
     const ts = Number(sessionStorage.getItem("nc_restarted") || 0);
     if (!ts || Date.now() - ts > 15000) return;
     sessionStorage.removeItem("nc_restarted");
-    NC.toast("NetCheck restarted");
+    NC.toast("Theta restarted");
   } catch {}
 })();
 
 $("#btnQuit").onclick = async () => {
   const ok = await NC.confirm({
-    title: "Quit NetCheck?",
+    title: "Quit Theta?",
     sub: "Local server & background monitor",
-    body: `Recording, alerts, device schedules, and phone view will stop until you launch ${(A?.platform || "windows") === "windows" ? "NetCheck.bat" : "./netcheck.sh"} again.`,
-    okLabel: "Quit NetCheck",
+    body: `Recording, alerts, device schedules, and phone view will stop until you launch ${(A?.platform || "windows") === "windows" ? "Theta.bat" : "bash theta.sh"} again.`,
+    okLabel: "Quit Theta",
     tone: "danger",
     hold: true,
   });
   if (!ok) return;
   await api("/api/app/quit", {method: "POST"}).catch(() => {});
   document.body.innerHTML = `<div style="margin:80px auto;max-width:420px;padding:24px;border-radius:14px;background:var(--surface);border:1px solid var(--line);text-align:center">
-    <h2 style="margin:0 0 8px;font-size:18px">NetCheck has stopped</h2>
-    <p class="sub" style="margin:0;font-size:13.5px">Start it again whenever you want using <code>NetCheck.bat</code>.</p></div>`;
+    <h2 style="margin:0 0 8px;font-size:18px">Theta has stopped</h2>
+    <p class="sub" style="margin:0;font-size:13.5px">Start it again whenever you want using <code>Theta.bat</code>.</p></div>`;
 };
 
 async function load() { try { A = await api("/api/app/status"); render(); } catch {} }

@@ -1,4 +1,4 @@
-"""Understanding a question about NetCheck's figures: topic (intent), times, devices, terms and other details.
+"""Understanding a question about Theta's figures: topic (intent), times, devices, terms and other details.
 
 - Intent: TF-IDF on words and letter fragments (typo-tolerant) + logistic regression, trained on intents.TRAIN and on
   corrections saved on this PC. Rules on top handle what a bag of words can't (a glossary question vs. a reading,
@@ -409,12 +409,12 @@ def classify(model: IntentModel, text: str, *, devices: list[dict], terms: list[
     elif devs and dev_strength == "kind" and intent in ("data_used", "status", "devices_online") and len(devs) <= 3:
         intent, rule = "device", "names a kind of device"
     elif words and not any(w[:5] in model.vocab for w in words) and not devs and not term:
-        intent, prob, rule = "out_of_scope", max(prob, 0.9), "no NetCheck words"
+        intent, prob, rule = "out_of_scope", max(prob, 0.9), "no Theta words"
     elif prob < 0.30 and not DOMAIN.search(low) and not devs and not term:
         intent, prob, rule = "out_of_scope", 0.9, "unsure, and nothing about the network"
-    elif intent == "define" and not term:  # asks what a word means, but not one of NetCheck's words
-        intent, prob, rule = "out_of_scope", 0.9, "not a NetCheck word"
-    elif intent == "define":  # names a NetCheck word but asks for its reading ("what is the RSRP?"): next best topic
+    elif intent == "define" and not term:  # asks what a word means, but not one of Theta's words
+        intent, prob, rule = "out_of_scope", 0.9, "not a Theta word"
+    elif intent == "define":  # names a Theta word but asks for its reading ("what is the RSRP?"): next best topic
         intent, prob = next(((i, p) for i, p in ranked if i not in ("define", "out_of_scope")), (intent, prob))
         rule = "asks for a reading, not a definition"
     return {"intent": intent, "prob": prob, "rule": rule, "alternatives": [(i, p) for i, p in ranked if i != intent][:3],

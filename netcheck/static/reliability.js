@@ -1,4 +1,4 @@
-// NetCheck reliability: uptime, outage log, speed-test history, notifications, router responsiveness.
+// Theta reliability: uptime, outage log, speed-test history, notifications, router responsiveness.
 // Uses helpers from index.html ($, esc, api, fmtB, fmtDur, ago) and timeChart from insights.js.
 (() => {
 const pad2 = n => String(n).padStart(2, "0");
@@ -264,7 +264,7 @@ function render() {
     return rows.length ? `<section class="set-group"><h3 class="set-h">${title}</h3><div class="set-list">${rows.map(row).join("")}</div></section>` : "";
   };
   $("#relNotify").innerHTML = `<section class="set-group"><h3 class="set-h">Windows notifications</h3><div class="set-list"><div class="set-row">
-      <div class="set-t"><b class="set-name">Notifications show in Windows</b><p>They come while NetCheck runs, even with this page closed. Choose which events send one below.</p>
+      <div class="set-t"><b class="set-name">Notifications show in Windows</b><p>They come while Theta runs, even with this page closed. Choose which events send one below.</p>
         <p class="set-msg" id="notifyMsg" aria-live="polite">${esc(notifyMsg)}</p></div>
       <div class="set-ctl"><button type="button" id="btnNotifyTest">Send a test</button></div></div></div></section>
     ${GROUPS.map(([title, ids]) => group(title, ids)).join("")}${group("Other", rest)}
@@ -544,30 +544,30 @@ function renderHealth() {
     markers, yFmt: v => v >= 1000 ? `${(v / 1000).toFixed(1)} s` : `${Math.round(v)} ms`, xFmt: t => `${pad2(t.getHours())}:${pad2(t.getMinutes())}`,
     tip: i => { const r = rows[i], t = xs[i]; return `<b>${pad2(t.getHours())}:${pad2(t.getMinutes())}</b>` + (r ? `<br>Slowest read: ${r.ms == null ? "–" : Math.round(r.ms) + " ms"}<br>Reads ok / failed: ${r.ok} / ${r.fail}<br>Polling every ${Math.round(r.interval || 5)} s` +
       (r.load != null ? `<br>Router load: ${r.load}` : "") + (r.conns != null ? `<br>Connections: ${r.conns}${r.conn_max ? ` / ${r.conn_max}` : ""}` : "") : "<br>no data"); },
-    empty: "Fills in while NetCheck is logged in to the router.",
+    empty: "Fills in while Theta is logged in to the router.",
   });
   const recent = (H.series || []).slice(-12), fails = recent.reduce((a, b) => a + b.fail, 0);
   $("#rhMeta").textContent = (H.series || []).length ? `Last hour: ${fails ? `${fails} failed reads` : "no failed reads"}. ` +
-    `NetCheck slows its per-device polling (up to every 60 s) when the router answers slowly, and speeds back up when it recovers.` +
-    (H.relogins ? ` Router session renewed automatically ${H.relogins}× since NetCheck started.` : "") : "";
+    `Theta slows its per-device polling (up to every 60 s) when the router answers slowly, and speeds back up when it recovers.` +
+    (H.relogins ? ` Router session renewed automatically ${H.relogins}× since Theta started.` : "") : "";
 }
 
-// ---------- stability: router restarts and NetCheck crashes (PC crash, sleep and gap tracking is not shown: this app watches the router) ----------
+// ---------- stability: router restarts and Theta crashes (PC crash, sleep and gap tracking is not shown: this app watches the router) ----------
 function renderStab(S) {
   const el = $("#relStab"); if (!el) return;
   const C = S.counts;
   const chip = (label, val, sub, tone = "") => `<div class="tile"${tone ? ` data-tone="${tone}"` : ""}><div class="sub">${label}</div><div class="big">${val}</div><div class="sub">${sub}</div></div>`;
   const items = [
     ...(S.events || []).filter(e => e.source === "router" && e.kind === "reboot").map(e => ({ts: e.ts, dot: (e.data.cause || "").startsWith("unexpected") ? "serious" : "", text: `<b>Router restarted.</b> ${esc(e.detail)}`})),
-    ...(S.events || []).filter(e => e.source === "netcheck").map(e => ({ts: e.ts, dot: "critical", text: `<b>NetCheck stopped unexpectedly.</b> ${esc(e.detail)}`})),
+    ...(S.events || []).filter(e => e.source === "netcheck").map(e => ({ts: e.ts, dot: "critical", text: `<b>Theta stopped unexpectedly.</b> ${esc(e.detail)}`})),
   ].sort((a, b) => b.ts - a.ts);
   el.innerHTML = `<div class="tiles">
       ${chip("Router restarts", C.router_reboots, `${C.router_requested} requested · ${C.router_unexpected} on its own`, C.router_unexpected ? "serious" : "")}
-      ${chip("NetCheck crashes", C.netcheck_crashes, "tracked from now on", C.netcheck_crashes ? "critical" : "")}
+      ${chip("Theta crashes", C.netcheck_crashes, "tracked from now on", C.netcheck_crashes ? "critical" : "")}
     </div>
     ${items.length ? `<ul class="stab-list">${items.slice(0, 10).map(i => `<li><span class="dot ${i.dot}"></span><div>${i.text} <span class="sub">${esc(when(i.ts))}</span></div></li>`).join("")}</ul>`
       : `<p class="sub">No router restarts in the last 30 days.</p>`}
-    <p class="note">Router restarts come from its uptime, read every minute; NetCheck crashes are written to <code>data/crash.log</code>.</p>`;
+    <p class="note">Router restarts come from its uptime, read every minute; Theta crashes are written to <code>data/crash.log</code>.</p>`;
 }
 async function loadStab() {
   try { renderStab(await api("/api/stability?days=30")); } catch (e) { $("#relStab").innerHTML = `<p class="sub">Couldn't read stability: ${esc(e.message)}</p>`; }
