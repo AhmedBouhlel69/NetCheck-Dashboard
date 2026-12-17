@@ -12,7 +12,8 @@ const icons = {
   report:"M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6",
   down:"m6 9 6 6 6-6"
 };
-const icon = k => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + icons[k] + '"/></svg>';
+const icon = (k, state) => '<svg viewBox="0 0 24 24" aria-hidden="true"' +
+  (state ? ` data-glyph="${state}"` : "") + '><path d="' + icons[k] + '"/></svg>';
 const tool = (id,label,k=id) => '<button type="button" data-ip="' + id + '" aria-label="' + label + '" title="' + label + '">' + icon(k) + '</button>';
 const win = document.createElement("aside");
 win.id = "ipWindow"; win.hidden = true;
@@ -20,7 +21,9 @@ win.setAttribute("aria-label","NetCheck Assistant");
 win.innerHTML = `
   <div class="ip-head">
     <i>${icon("spark")}</i><div class="ip-title"><strong tabindex="-1">Assistant</strong></div>
-    <div class="ip-tools">${tool("report","Report for the past 7 days")}${tool("mode","Float panel","float")}${tool("expand","Full screen")}${tool("min","Minimize: keep this conversation going","down")}${tool("close","Close and end this conversation")}</div>
+    <div class="ip-tools">${tool("report","Report for the past 7 days")}${tool("mode","Float panel","float")}<button type="button" data-ip="expand" data-icon-state="idle" aria-label="Full screen" title="Full screen">
+        <span class="icon-swap" aria-hidden="true">${icon("expand", "idle")}${icon("restore", "active")}</span>
+      </button>${tool("min","Minimize: keep this conversation going","down")}${tool("close","Close and end this conversation")}</div>
   </div>
   <button type="button" class="ip-resume" data-ip="resume">${icon("chart")} Back to the Assistant</button>
   <div class="ip-body"></div>
@@ -60,7 +63,7 @@ function layout() {
   switcher.title = toFloat ? "Float panel" : "Dock panel";
   switcher.setAttribute("aria-label", switcher.title);
   const expand = find('[data-ip="expand"]');
-  expand.innerHTML = icon(full ? "restore" : "expand");
+  expand.dataset.iconState = full ? "active" : "idle";
   expand.title = full ? "Restore panel" : "Full screen";
   expand.setAttribute("aria-label",expand.title);
   if (active === "float") {
@@ -907,7 +910,7 @@ win.addEventListener("click",e => {
     }
     el?.scrollIntoView({block:"center",behavior:"instant"});
     if (el && !matchMedia("(prefers-reduced-motion:reduce)").matches)
-      el.animate([{boxShadow:"0 0 0 5px var(--ai)"},{boxShadow:"0 0 0 10px transparent"}],{duration:950});
+      el.animate([{outline:"2px solid var(--accent)",outlineOffset:"2px"},{outline:"2px solid transparent",outlineOffset:"2px"}],{duration:950});
     return;
   }
   switch (b.dataset.ip) {

@@ -60,24 +60,18 @@ function renderUptime() {
     const tip = `<b>${label} · ${NC.LV_WORD[level] || "No rating"}</b><br>Watched for ${esc(fmtDur(u.observed_s))}, down for ${esc(durTxt(u.down_s))}` +
       (u.degraded_s ? `<br>Poor quality for ${esc(durTxt(u.degraded_s))} (counts as up)` : "") +
       "<br>Uptime excludes gaps in monitoring and time off Wi-Fi.";
-    return `<button type="button" class="rel-period" data-period="${k}" style="--tone:var(--${level})"
+    return `<button type="button" class="tile rel-period" data-period="${k}" style="--tone:var(--${level})"
       aria-pressed="${period === k}" data-tip="${esc(tip)}"><span>${label}</span><b>${value(p)}</b><small>${esc(sub)}</small></button>`;
   });
   const p = U[period]?.pct, level = tone(p);
-  $("#relCard").style.setProperty("--uptime", `var(--${level})`);
   const tiles = $("#relTiles");
   const active = tiles.contains(document.activeElement) && document.activeElement.dataset.period;
-  const html = `<div class="rel-dial" role="img" aria-label="${periods[period]} uptime, ${value(p)}, ${NC.LV_WORD[level] || "no rating"}">
-    <svg viewBox="0 0 172 172" aria-hidden="true">
-      <defs><mask id="relTicks"><circle cx="86" cy="86" r="74" pathLength="100" stroke="white" stroke-width="14" stroke-dasharray=".68 .32" fill="none"/></mask></defs>
-      <circle cx="86" cy="86" r="62" stroke="var(--uptime)" stroke-opacity=".18"/>
-      <g mask="url(#relTicks)" transform="rotate(-90 86 86)" stroke-width="11">
-        <circle cx="86" cy="86" r="74" stroke="var(--line-2)"/>
-        <circle cx="86" cy="86" r="74" stroke="var(--uptime)" pathLength="100" stroke-dasharray="${p ?? 0} 100"/>
-      </g>
-      <path d="M68 55h9l5-10 7 18 5-8h10" stroke="var(--uptime)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-      <text x="86" y="97" class="rel-pct">${value(p)}</text><text x="86" y="117">${periods[period]}</text>
-    </svg></div><div class="rel-periods" role="group" aria-label="Uptime period">${buttons.join("")}</div>`;
+  const label = periods[period];
+  const ring = NC.ring(p, level, {
+    size: 144, label, valueText: value(p),
+    ariaLabel: `${label} uptime, ${p == null ? "waiting for readings" : `${value(p)}, ${NC.LV_WORD[level]}`}`
+  });
+  const html = `${ring}<div class="rel-periods" role="group" aria-label="Uptime period">${buttons.join("")}</div>`;
   if (lastUptime === html) return;
   lastUptime = html;
   tiles.innerHTML = html;
@@ -94,7 +88,7 @@ $("#relTiles").onclick = e => {
 const dayKey = ts => new Date(ts * 1000).setHours(0, 0, 0, 0);
 const dateLabel = day => new Date(day).toLocaleDateString(undefined, {month: "short", day: "numeric"});
 const kinds = Object.keys(KIND);
-const barColor = k => k === "wifi" ? "accent" : KIND[k][0];
+const barColor = k => KIND[k][0];
 let lastChart = "";
 function renderDays() {
   const now = new Date(), incidents = R.incidents || [];
@@ -562,12 +556,12 @@ function renderHealth() {
 function renderStab(S) {
   const el = $("#relStab"); if (!el) return;
   const C = S.counts;
-  const chip = (label, val, sub, tone = "") => `<div class="tile"><div class="sub">${label}</div><div class="big" style="font-size:19px;${tone ? `color:var(--${tone})` : ""}">${val}</div><div class="sub">${sub}</div></div>`;
+  const chip = (label, val, sub, tone = "") => `<div class="tile"${tone ? ` data-tone="${tone}"` : ""}><div class="sub">${label}</div><div class="big">${val}</div><div class="sub">${sub}</div></div>`;
   const items = [
     ...(S.events || []).filter(e => e.source === "router" && e.kind === "reboot").map(e => ({ts: e.ts, dot: (e.data.cause || "").startsWith("unexpected") ? "serious" : "", text: `<b>Router restarted.</b> ${esc(e.detail)}`})),
     ...(S.events || []).filter(e => e.source === "netcheck").map(e => ({ts: e.ts, dot: "critical", text: `<b>NetCheck stopped unexpectedly.</b> ${esc(e.detail)}`})),
   ].sort((a, b) => b.ts - a.ts);
-  el.innerHTML = `<div class="stab-chips">
+  el.innerHTML = `<div class="tiles">
       ${chip("Router restarts", C.router_reboots, `${C.router_requested} requested · ${C.router_unexpected} on its own`, C.router_unexpected ? "serious" : "")}
       ${chip("NetCheck crashes", C.netcheck_crashes, "tracked from now on", C.netcheck_crashes ? "critical" : "")}
     </div>

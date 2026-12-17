@@ -235,6 +235,8 @@ function getTheme() {
 }
 function setTheme(mode, persist = true) {
   const val = mode === "light" || mode === "dark" ? mode : "system";
+  if (val === "system") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = val;
   if (metaCS) metaCS.content = val === "system" ? "light dark" : val;
   if (persist) {
     try {
@@ -296,11 +298,13 @@ function gauge(g, ends = true) {
     (ends ? `<div class="gz-ends" aria-hidden="true"><span>good</span><span>poor</span></div>` : "");
 }
 // a ring with the score in the middle; size in px
-function ring(score, level, {size = 132, label = "out of 100", stroke = 9} = {}) {
+function ring(score, level, {size = 132, label = "out of 100", stroke = 9,
+  valueText = score ?? "–", ariaLabel} = {}) {
   const C = 2 * Math.PI * 52, sc = Math.max(0, Math.min(100, score ?? 0)), tn = toneOf(level) || "";
-  return `<div class="ring" data-tone="${tn}" style="--rs:${size}px;--rw:${stroke}" role="img" aria-label="${score ?? "No"} out of 100${level ? ", " + (LV_WORD[tn] || level) : ""}">
+  const description = ariaLabel ?? `${score ?? "No"} out of 100${level ? ", " + (LV_WORD[tn] || level) : ""}`;
+  return `<div class="ring" data-tone="${tn}" style="--rs:${size}px;--rw:${stroke}" role="img" aria-label="${escH(description)}">
     <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="trk" cx="60" cy="60" r="52"/><circle class="arc" cx="60" cy="60" r="52" stroke-dasharray="${(C * sc / 100).toFixed(1)} ${C.toFixed(1)}"/></svg>
-    <div class="num"><b>${score ?? "–"}</b>${label ? `<span>${label}</span>` : ""}</div></div>`;
+    <div class="num"><b>${escH(valueText)}</b>${label ? `<span>${label}</span>` : ""}</div></div>`;
 }
 
 window.NC = {

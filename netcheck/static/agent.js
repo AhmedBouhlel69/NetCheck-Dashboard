@@ -99,12 +99,12 @@
     }
 
     const rejected = Object.values(data.rejected || {}).reduce((a, b) => a + b, 0);
-    const figs = el("div", "rel-ai-figs");
+    const figs = el("div", "tiles rel-ai-figs");
     for (const [v, k] of [[data.written, "AI explanations"],
                           [data.median_ms != null ? `${(data.median_ms / 1000).toFixed(1)} s` : "–", "Median time"],
                           [rejected, "Rejected by checks"]]) {
-      const f = el("div", "rel-ai-fig");
-      f.append(el("span", "v", String(v)), el("span", "k", k));
+      const f = el("div", "tile");
+      f.append(el("span", "big", String(v)), el("span", "sub", k));
       figs.append(f);
     }
     stats.append(figs, el("p", "rel-ai-note", "NetCheck identifies possible causes. Qwen explains them locally, and NetCheck checks the text against your measurements."));

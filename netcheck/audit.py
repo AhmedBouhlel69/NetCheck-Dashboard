@@ -790,14 +790,14 @@ def to_html(rep: dict, pdf: bool = False) -> str:
                               '<button onclick="print()">Print</button></div>')
     return f"""<!doctype html><html lang=en{" class=print" if pdf else ""}><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>Router audit {e(rep["week"])}</title><style>
-:root{{--bg:#fff;--fg:#1b1d21;--mut:#5d6470;--line:#dfe2e7;--soft:#f4f5f7;--good:#158f34;--warn:#b7791f;--bad:#cc3131;--acc:#2f6fe4}}
-@media (prefers-color-scheme:dark){{:root:not(.print){{--bg:#16181c;--fg:#e8eaee;--mut:#9aa1ad;--line:#2c3038;--soft:#1f2227;--good:#2fc45a;--warn:#e0a643;--bad:#ee5555;--acc:#6c9cf5}}}}
+:root{{--bg:#fff;--fg:#121211;--mut:#66655f;--line:rgb(45 42 32 / .14);--soft:#f0efe9;--good:#0b6b23;--warn:#815400;--bad:#b02020;--acc:#1f66c4;--on-acc:#fff;--control:#77766e;--radius-card:12px;--radius-control:8px}}
+@media screen and (prefers-color-scheme:dark){{:root:not(.print){{color-scheme:dark;--bg:#191917;--fg:#f2f1ed;--mut:#a6a59c;--line:rgb(241 240 231 / .145);--soft:#232321;--good:#2fc45a;--warn:#f4b732;--bad:#ff7676;--acc:#4c96f2;--on-acc:#08182b;--control:#797a70}}}}
 *{{box-sizing:border-box}}body{{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 "Segoe UI",system-ui,sans-serif}}
 main{{max-width:1000px;margin:0 auto;padding:28px 16px 60px}}h1{{font-size:24px;margin:0}}h2{{font-size:16px;margin:28px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}}
 .muted,.what{{color:var(--mut)}}.what{{font-size:12px;margin-top:2px}}
 .head{{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start}}
 .cards{{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:18px}}
-.card{{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:12px 14px}}.card .v{{font-size:24px;font-weight:600}}.card .l{{font-size:12px;color:var(--mut)}}
+.card{{background:var(--soft);border:1px solid var(--line);border-radius:var(--radius-card);padding:12px 14px}}.card .v{{font-size:24px;font-weight:600}}.card .l{{font-size:12px;color:var(--mut)}}
 .grade{{font-size:40px;font-weight:700;line-height:1}}.A,.B{{color:var(--good)}}.C,.D{{color:var(--warn)}}.F{{color:var(--bad)}}
 table{{width:100%;border-collapse:collapse;font-size:13px}}th,td{{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}}
 th{{font-size:12px;color:var(--mut);font-weight:600}}.num{{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}}
@@ -811,8 +811,9 @@ ul.f{{padding:0;list-style:none}}ul.f li{{padding:8px 12px;margin:6px 0;border-r
 ul.f li.critical{{border-color:var(--bad)}}ul.f li.warning{{border-color:var(--warn)}}ul.f li.good{{border-color:var(--good)}}ul.f li.info{{border-color:var(--acc)}}
 .hours{{display:flex;gap:3px;align-items:flex-end;height:110px;padding-top:6px}}.hb{{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end}}
 .hb i{{display:block;width:100%;background:var(--acc);border-radius:3px 3px 0 0;opacity:.8}}.hb span{{font-size:9px;color:var(--mut)}}
-button,.btn{{font:inherit;padding:7px 14px;border-radius:8px;border:1px solid var(--line);background:var(--soft);color:var(--fg);cursor:pointer;text-decoration:none;display:inline-block}}
-.btn{{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}}.btns{{display:flex;gap:8px;flex-wrap:wrap}}
+button,.btn{{font:inherit;padding:7px 14px;border-radius:var(--radius-control);border:1px solid var(--control);background:var(--soft);color:var(--fg);cursor:pointer;text-decoration:none;display:inline-block}}
+button:focus-visible,.btn:focus-visible{{outline:2px solid var(--acc);outline-offset:2px}}
+.btn{{background:var(--acc);border-color:var(--acc);color:var(--on-acc);font-weight:600}}.btns{{display:flex;gap:8px;flex-wrap:wrap}}
 @page{{size:A4;margin:14mm 12mm}}
 html{{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 @media print{{.btns{{display:none}}main{{padding:0;max-width:none}}h2{{break-after:avoid}}tr,.card,ul.f li{{break-inside:avoid}}body{{font-size:12px}}.wrap{{overflow:visible}}}}
