@@ -235,6 +235,8 @@ function getTheme() {
 }
 function setTheme(mode, persist = true) {
   const val = mode === "light" || mode === "dark" ? mode : "system";
+  if (val === "system") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = val;
   if (metaCS) metaCS.content = val === "system" ? "light dark" : val;
   if (persist) {
     try {
