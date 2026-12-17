@@ -1,6 +1,7 @@
 # NetCheck motion system
 
-Two files, no dependencies: `netcheck/static/motion.css` (tokens, reduced-motion policy, styles) and `netcheck/static/motion.js` (`NC.motion`).
+Three files, no dependencies: the tokens and the reduced-motion policy live in `netcheck/static/design-tokens.css` with the rest of
+the theme; `netcheck/static/motion.css` holds the primitives' styles and `netcheck/static/motion.js` is `NC.motion`.
 `motion.js` loads right after `nav.js`. Everything uses CSS, the Web Animations API, Pointer Events, `requestAnimationFrame` and
 `ResizeObserver`/`MutationObserver`. Colours come only from the existing semantic tokens (`--accent`, `--good`, `--critical`, `--surface`…),
 so System, Light and Dark all work without extra palettes.
@@ -22,8 +23,14 @@ motion.js   scope() ─ once() registry ─ announce() ─ the ten primitives �
 * **Lifecycle**: `NC.motion.scope()` gives one `AbortController` plus tracked frames and timeouts and cleanup callbacks;
   `dispose()` removes all of it. Each primitive attaches at most once per element (`once()` registry), so calling it twice never doubles a
   listener. The only document-level listeners are the shared ones (toggle pop, tilt, a hold's `visibilitychange`, a menu's outside press).
-* **Performance rules**: transform and opacity; telemetry and live charts are never animated; polling intervals are untouched.
-  The pill glide animates `width`/`height` of one absolutely positioned decoration, nothing else depends on it.
+* **Performance rules**: transform and opacity; polling intervals are untouched. The pill glide animates `width`/`height` of one
+  absolutely positioned decoration, nothing else depends on it.
+* **Telemetry**: live numbers are never tweened or counted up, and live charts are never animated. A new reading replaces the old one
+  at once; `changed()` may colour it for 400 ms to say it changed. New chart points are appended without redrawing the chart's entrance.
+* **Idle cost**: a page nobody touches should do almost no work. Loops that only decorate run on the compositor (transform, opacity),
+  never on `box-shadow`, filters or gradient positions. Code that observes the DOM ignores its own writes, and writes nothing when the
+  value is unchanged (`classList` and attribute writes queue mutation records even then). A `:has()` on `body` or `:root` uses child
+  combinators (`body:has(> #ipWindow…) > header`): a descendant `:has()` there restyles the whole page on every DOM change.
 
 ## The ten primitives
 
@@ -39,6 +46,7 @@ motion.js   scope() ─ once() registry ─ announce() ─ the ten primitives �
 | 8 | `searchExpand(box, {onQuery})` | Icon that opens into the input, focuses it, stays open while there is a query, Escape clears then closes. `onQuery(q, {signal})` is debounced and each new query aborts the previous signal. |
 | 9 | `tilt.attach(el, {max})` | Velocity (not position) driven, smoothed, 1–3°, one shared `pointermove` listener, mouse only, off under reduced motion. **Not enabled anywhere.** |
 | 10 | `liquid.mount(el).set(p)` | SVG wave level driven by `--mo-p`. **Not enabled anywhere.** |
+| 11 | `changed(container, {item, key, value, skip})` | Call after re-rendering a strip of figures. Compares each item's value text (keyed by its label) with the last render and sets `data-mo-changed` on the ones that differ: the figure starts in `--down-text` and settles to the text colour in 400 ms. Colour only, so it stays under reduced motion. Never on the first render, for a missing value (`–`), for keys matching `skip`, or while the container is out of sight. Key it on an element that survives re-renders. |
 
 ## Where each is used
 
@@ -52,6 +60,19 @@ motion.js   scope() ─ once() registry ─ announce() ─ the ten primitives �
 | Progress | Run check, Run speed test, Analyze (Optimize), Cancel/stage button of an Interpreter investigation |
 | Menu | Phone "More" sheet (adopt), search results list (origin), notification popover (origin via CSS) |
 | Search expand | Devices search, phone widths only |
+| Changed reading | Home (the verdict's four figures, the day's four tiles), Internet strips (Connection, Mobile signal, Optimize), Traffic › Right now except the streaming "… now" rates |
+
+## Ambient and AI surfaces
+
+* **Header dot.** While the verdict is good, the dot's ring (a `::after`) grows and fades every 2.8 s: transform and opacity only,
+  off under reduced motion. It used to animate `box-shadow`, which repainted the bar on every frame of every page.
+* **Home's ambient light** (`.nc-ambient` in index.html) is static: two faint radial pools of `--accent` and `--accent-edge` on the
+  canvas, shown when `:root[data-page="home"]` (set by nav.js) and faded in or out between pages. The grain on it is grey noise centred
+  on 50% and blended with `overlay`, so it dithers the gradients without shifting the canvas colour. No drift was added: the header
+  dot is the one idle movement. It is hidden under `prefers-reduced-transparency`, `prefers-contrast: more` and forced colours.
+* **Investigations** (interpreter.js `paintJob`): checks are listed only once the backend reports them, joined by a violet rail. A
+  newly reported check draws the rail down to it, then its dot and row, once (`ip-link`, `ip-new`); re-renders do not replay it.
+  Evidence cards enter with `--mo-d3` and `--mo-dist-1`.
 
 ## Why some are not used everywhere
 

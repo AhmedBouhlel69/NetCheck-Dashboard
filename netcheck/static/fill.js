@@ -11,7 +11,14 @@ const tile = (label, val, sub = "", tone = "", unit = "", g = null) => {
   return `<div class="tile"${tn ? ` data-tone="${tn}"` : ""}>${tn ? `<div class="st"><span class="sub">${label}</span><b>${g.word || NC.LV_WORD[tn]}</b></div>` : `<div class="sub">${label}</div>`}<div class="big"${tone && !tn ? ` style="color:var(--${tone})"` : ""}>${val}${unit ? `<small>${unit}</small>` : ""}</div><div class="sub">${sub || "&nbsp;"}</div>${tn ? NC.gauge(g, false) : ""}</div>`;
 };
 const Z = NC.zoneOf;
-const put = (id, html) => { const el = $("#" + id); if (el) el.innerHTML = html; };
+// Internet and Traffic strips mark the figures that changed since the last update (NC.motion.changed). Rates that stream
+// ("… now") change on every update, so a mark there would say nothing: they are left out.
+const MARK_CHANGES = new Set(["cnStats", "mbStats", "opStats", "trNow"]);
+const put = (id, html) => {
+  const el = $("#" + id); if (!el) return;
+  el.innerHTML = html;
+  if (MARK_CHANGES.has(id)) NC.motion?.changed(el, {item: ".tile", key: ".sub", value: ".big", skip: / now$/i});
+};
 const med = a => { const s = a.filter(v => v != null).sort((x, y) => x - y); return s.length ? s[s.length >> 1] : null; };
 const parseT = s => { const [d, t] = s.split(" "); const [y, m, dd] = d.split("-").map(Number); const [hh, mi] = t.split(":").map(Number); return new Date(y, m - 1, dd, hh, mi).getTime(); };
 const pad2 = n => String(n).padStart(2, "0");

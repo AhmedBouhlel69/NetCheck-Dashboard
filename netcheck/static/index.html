@@ -26,9 +26,23 @@
 }
 .skip-link { position: fixed; top: 8px; left: 8px; z-index: 60; padding: 8px 14px; border-radius: var(--radius-md);
   background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none;
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--ink) 30%, transparent); }
+  box-shadow: var(--shadow-popover); }
 * { box-sizing: border-box; }
 html { overflow-x: clip; scrollbar-gutter: stable; } /* Wide content scrolls in its own table or tab strip. */
+/* Ambient light, Home only: two large, faint pools of the brand blue and violet on the canvas, behind every surface.
+   Static on purpose: nothing here animates but the fade between pages. The grain is a dither so the soft gradients don't band on
+   8-bit screens; it lives on this layer only, never on cards, charts or figures. Off with less transparency or more contrast. */
+.nc-ambient { position: fixed; inset: 0; z-index: -1; pointer-events: none; contain: strict; opacity: 0;
+  transition: opacity var(--mo-d5) var(--mo-ease); --amb-1: 5%; --amb-2: 4%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='.14 0 0 0 .43 .14 0 0 0 .43 .14 0 0 0 .43 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(70% 60% at 92% -10%, color-mix(in oklch, var(--accent) var(--amb-1), transparent), transparent 72%),
+    radial-gradient(55% 65% at 4% 110%, color-mix(in oklch, var(--accent-edge) var(--amb-2), transparent), transparent 70%);
+  background-size: 160px 160px, auto, auto;
+  /* the grain is grey noise centred on 50%: in overlay mode 50% grey changes nothing, so it dithers without shifting the canvas */
+  background-color: var(--bg); background-blend-mode: overlay, normal, normal; }
+:root[data-page="home"] .nc-ambient { opacity: 1; }
+:root[data-theme="dark"] .nc-ambient { --amb-1: 9%; --amb-2: 7%; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .nc-ambient { --amb-1: 9%; --amb-2: 7%; } }
 body { margin: 0; min-block-size: var(--viewport-block); background: var(--bg); color: var(--text); font: 14px/1.48 system-ui, "Segoe UI", -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; text-wrap: pretty; }
 h1, h2, h3, .hm-title { text-wrap: balance; }
@@ -57,15 +71,18 @@ header h1 { font-size: 16px; margin: 0; font-weight: 700; letter-spacing: -.018e
 .hdr-verdict[data-level="serious"] { --c: var(--serious); } .hdr-verdict[data-level="critical"] { --c: var(--critical); }
 .hdr-verdict b { font-size: 13px; font-weight: 600; }
 .hdr-verdict .m { color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
-.hdr-verdict .dot { width: 9px; height: 9px; flex: none; }
-@media (prefers-reduced-motion: no-preference) {  /* the one moving thing in the bar: the dot breathes while things are fine */
-  .hdr-verdict[data-level="good"] .dot { animation: hdr-breathe 2.8s ease-in-out infinite; }
+.hdr-verdict .dot { width: 9px; height: 9px; flex: none; position: relative; }
+/* the one moving thing in the bar: the dot breathes while things are fine. The ring is a ::after that grows and fades
+   (transform and opacity only): the compositor runs it, so the bar is not repainted on every frame of an idle page. */
+@media (prefers-reduced-motion: no-preference) {
+  .hdr-verdict[data-level="good"] .dot::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; opacity: 0;
+    background: color-mix(in srgb, var(--good) 12%, transparent); animation: hdr-breathe 2.8s ease-in-out infinite; }
 }
-@keyframes hdr-breathe { 0%, 100% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 20%, transparent); } 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--good) 6%, transparent); } }
+@keyframes hdr-breathe { 0%, 100% { transform: scale(1); opacity: 0; } 50% { transform: scale(1.27); opacity: 1; } }
 /* search: the middle of the bar. Jump to a page or a device (search.js, Ctrl K) */
 .hdr-search { position: relative; flex: 0 1 440px; min-width: 220px; margin: 0 auto; }
 .hdr-search input { width: 100%; height: 36px; min-block-size: 36px; padding: 0 70px 0 38px; border-radius: var(--radius-lg); font-size: 13px;
-  background: var(--surface-2); border: 1px solid var(--input-border); color: var(--text); transition: border-color var(--motion-fast) var(--motion-ease), background var(--motion-fast) var(--motion-ease); }
+  background: var(--surface-2); border: 1px solid var(--input-border); color: var(--text); transition: border-color var(--mo-d2) var(--mo-ease), background var(--mo-d2) var(--mo-ease); }
 .hdr-search input::placeholder { color: var(--muted); }
 .hdr-search input:hover { border-color: var(--muted); }
 .hdr-search input:focus { background: var(--surface); border-color: var(--accent); outline: 2px solid var(--focus-ring); outline-offset: 2px; }
@@ -471,7 +488,7 @@ form.login .full { grid-column: span 2; }
 .chart { position: relative; }
 .chart svg { display: block; width: 100%; height: 170px; overflow: visible; }
 .tip { position: fixed; pointer-events: none; background: var(--chart-tooltip); border: 1px solid var(--border-strong); border-radius: var(--radius-md);
-  padding: 7px 10px; font-size: 12px; box-shadow: 0 8px 24px color-mix(in srgb, var(--ink) 24%, transparent); display: none; z-index: 40; white-space: nowrap; }  /* above the analyst window */
+  padding: 7px 10px; font-size: 12px; box-shadow: var(--shadow-popover); display: none; z-index: 40; white-space: nowrap; }  /* above the analyst window */
 .big { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; line-height: 1.15; }
 .stat { display: grid; gap: 2px; }
 .stats { display: flex; gap: 24px; flex-wrap: wrap; margin-bottom: 12px; }
@@ -637,6 +654,10 @@ form.login .full { grid-column: span 2; }
 .hm-today { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 760px) { .hm-today { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .hm-stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-xl); padding: 14px 20px; display: grid; gap: 3px; box-shadow: var(--shadow-card); }
+/* the verdict and the day's four figures sit one step above the other cards: a faint light along the top edge */
+.hm-hero, .hm-stat { box-shadow: var(--edge-light), var(--shadow-card); }
+/* the weekly report's KPI strip: the same top-edge light, without lifting the inset tiles into cards */
+#audBody > .tiles > .tile { box-shadow: var(--edge-light); }
 .hm-stat .k { font-size: 12px; color: var(--muted); } .hm-stat .v { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; } .hm-stat .s { font-size: 12px; color: var(--muted); }
 .hm-devrow { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
 .hm-devrow .nm { flex: 1; min-width: 0; display: grid; } .hm-devrow .nm b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
@@ -761,7 +782,7 @@ form.login .full { grid-column: span 2; }
 .seg { --outer-radius: var(--radius-lg); --surface-inset: 4px; display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--border-default); border-radius: var(--outer-radius); background: var(--bg); margin-left: auto; }
 .seg button { border: 1px solid transparent; border-radius: max(0px, calc(var(--outer-radius) - var(--surface-inset))); padding: 4px 11px; min-block-size: 28px; font-size: 12px; background: transparent; color: var(--text-2); font-weight: 500; }
 .seg button:hover:not(.on) { color: var(--text); background: color-mix(in srgb, var(--surface) 60%, transparent); border-color: transparent; }
-.seg button.on { background: var(--nav-selection); border-color: var(--border-default); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 10%, transparent); }
+.seg button.on { background: var(--nav-selection); border-color: var(--border-default); color: var(--text); font-weight: 600; box-shadow: var(--shadow-raised); }
 .seg.dtabs { margin-left: 0; }
 .mc-grid { display: grid; gap: 10px; } .mc .lb { font-weight: 600; }
 .mc-time { display: grid; gap: 3px; } .mc-time .du { margin: 0; }
@@ -1101,7 +1122,7 @@ input[type="checkbox"].sw { appearance: none; -webkit-appearance: none; position
   width: 40px; height: 24px; min-block-size: 0; border-radius: 99px; border: 1px solid var(--line-2); background: var(--surface-3); cursor: pointer;
   transition: background-color .18s ease, border-color .18s ease; }
 input[type="checkbox"].sw::before { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%;
-  background: var(--text-2); box-shadow: 0 1px 3px rgb(0 0 0 / .3); transition: transform .2s cubic-bezier(.2, .8, .2, 1), background-color .18s ease; }
+  background: var(--text-2); box-shadow: var(--shadow-raised); transition: transform .2s cubic-bezier(.2, .8, .2, 1), background-color .18s ease; }
 input[type="checkbox"].sw:checked { background: var(--accent); border-color: var(--accent); }
 input[type="checkbox"].sw:checked::before { transform: translateX(16px); background: #fff; }
 input[type="checkbox"].sw:checked::after { content: none; }
@@ -1182,7 +1203,7 @@ input[type="checkbox"].sw:disabled { opacity: .55; cursor: progress; }
 .nc-notif-head h2 { margin: 0; font-size: 15px; font-weight: 600; flex: 1; }
 .nc-notif-filters { --outer-radius: var(--radius-md); --surface-inset: 3px; display: inline-flex; padding: 2px; gap: 2px; border-radius: var(--outer-radius); background: var(--surface-2); border: 1px solid var(--border-default); }
 .nc-notif-filters button { height: 26px; padding: 0 10px; border: 0; border-radius: max(0px, calc(var(--outer-radius) - var(--surface-inset))); background: transparent; color: var(--text-2); font-size: 12px; font-weight: 500; cursor: pointer; }
-.nc-notif-filters button[aria-pressed="true"] { background: var(--surface-3); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgb(0 0 0 / .25); }
+.nc-notif-filters button[aria-pressed="true"] { background: var(--surface-3); color: var(--text); font-weight: 600; box-shadow: var(--shadow-raised); }
 .nc-notif-filters button:hover { color: var(--text); }
 .nc-notif-list { overflow-y: auto; overscroll-behavior: contain; padding: 4px 8px; flex: 1; }
 .nc-item { display: grid; grid-template-columns: 9px minmax(0, 1fr); gap: 12px; padding: 12px 8px; border-radius: 10px; color: var(--text); text-decoration: none; }
@@ -1404,7 +1425,7 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
   max-width: min(440px, calc(100% - 24px)); }
 .nc-toast { pointer-events: auto; display: inline-flex; align-items: center; gap: 9px; padding: 9px 10px 9px 14px; border-radius: var(--radius-lg);
   background: var(--surface); color: var(--text); border: 1px solid var(--line-2); font-size: 13px; font-weight: 500; line-height: 1.35;
-  box-shadow: 0 12px 32px -8px color-mix(in srgb, var(--ink) 35%, transparent), 0 4px 12px -4px color-mix(in srgb, var(--ink) 18%, transparent); max-width: 100%;
+  box-shadow: var(--shadow-popover); max-width: 100%;
   opacity: 0; transition: opacity .2s ease, transform .24s cubic-bezier(.25,1,.5,1), display .2s ease, overlay .2s ease;
   transition-behavior: allow-discrete; }
 .nc-toast[popover] { position: fixed; inset: auto; left: 50%; bottom: calc(20px + var(--toast-y, 0px)); margin: 0;
@@ -1561,7 +1582,7 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
 .st-go:not([data-mo-state="running"]) [data-glyph="idle"], .st-go[data-mo-state="running"] [data-glyph="active"] { opacity: 1; }
 @media (prefers-reduced-motion: no-preference) {
   .icon-swap svg { transform: scale(.92); filter: blur(1.5px);
-    transition: opacity var(--motion-fast) var(--motion-ease), transform var(--mo-d2, var(--motion-fast)) var(--mo-ease, var(--motion-state)), filter var(--motion-fast) var(--motion-ease); }
+    transition: opacity var(--mo-d2) var(--mo-ease), transform var(--mo-d2) var(--mo-ease), filter var(--mo-d2) var(--mo-ease); }
   [data-icon-state="idle"] [data-glyph="idle"], [data-icon-state="active"] [data-glyph="active"],
   .st-go:not([data-mo-state="running"]) [data-glyph="idle"], .st-go[data-mo-state="running"] [data-glyph="active"] { transform: none; filter: none; }
 }
@@ -1570,6 +1591,17 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
   .brand-mark { background-image: linear-gradient(145deg, transparent 45%, rgb(21 18 67 / .16)), var(--brand-gradient);
     background-blend-mode: var(--brand-blend), normal; }
 }
+/* Translucency and blur are effects, not information. Asking for less transparency or more contrast gets solid surfaces;
+   asking for more contrast also gets the stronger borders. (The Assistant window does the same in interpreter.css.) */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  header { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  @media (max-width: 900px) { .modnav { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+  dialog.rst-dlg[open]:where(:not([data-closing]))::backdrop { backdrop-filter: none; }
+  .nc-ambient { display: none; }
+}
+@media (prefers-contrast: more) {
+  :root { --line: var(--line-2); --border-subtle: var(--border-default); --border-default: var(--border-strong); --card-border: var(--border-strong); }
+}
 @media (forced-colors: active) {
   :is(.card, .hs-list, .nc-notif, #ipWindow) { border-color: CanvasText; box-shadow: none; }
   :is(.fpill[aria-pressed="true"], .seg button.on, .theme-pick [aria-pressed="true"], .modnav a[aria-current="page"]) {
@@ -1577,12 +1609,14 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
   }
   .grp-tabs a[aria-current="page"] { border-bottom-color: Highlight; }
   .dot { border: 1px solid currentColor; }
+  .nc-ambient { display: none; }
 }
 </style>
 <link rel="stylesheet" href="/static/interpreter.css">
 <link rel="stylesheet" href="/static/motion.css">
 </head>
 <body>
+<div class="nc-ambient" aria-hidden="true"></div>
 <a href="#mainContent" class="skip-link visually-hidden">Skip to main content</a>
 <header>
   <a href="#overview" class="hdr-brand">

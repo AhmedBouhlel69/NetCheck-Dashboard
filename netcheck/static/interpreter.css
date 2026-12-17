@@ -64,7 +64,7 @@ body.ip-expanded { overflow:hidden; }
 .ip-body p { margin:5px 0 0; color:var(--text-2); font-size:14px; line-height:1.55; }
 .ip-scope { background:color-mix(in srgb,var(--surface-2) 80%,transparent); border-radius:var(--radius-pill); padding:4px; display:flex; }
 #ipWindow .ip-scope button { justify-content:center; flex:1; font-weight:550; color:var(--muted); font-size:13px; border-radius:var(--radius-pill); transition:background .15s,color .15s,box-shadow .15s; }
-#ipWindow .ip-scope [aria-pressed=true] { color:var(--ip-ink); background:var(--surface); box-shadow:0 1px 5px #0002; }
+#ipWindow .ip-scope [aria-pressed=true] { color:var(--ip-ink); background:var(--surface); box-shadow:var(--shadow-raised); }
 .ip-row { display:flex; align-items:center; gap:6px; min-height:34px; margin:15px 0 5px; font-size:13px; color:var(--text-2); }
 #ipWindow .ip-row button,#ipWindow [data-ip=retry] { padding-inline:6px; color:var(--ip-ink); font-size:13px; font-weight:600; }
 #ipWindow [data-ip=clear],.ip-snap small { margin-left:auto; }
@@ -124,7 +124,19 @@ body.ip-expanded { overflow:hidden; }
 .ip-repeated { margin-top:9px; }
 .ip-repeated summary:hover { color:var(--ip-ink); }
 .ip-plan { list-style:none; margin:10px 0; padding:0; }
-.ip-plan li { display:flex; justify-content:space-between; align-items:start; gap:10px; font-size:13px; padding:8px 0; border-bottom:1px solid var(--line); }
+.ip-plan li { display:flex; justify-content:space-between; align-items:start; gap:10px; font-size:13px; padding:8px 0 8px 20px; border-bottom:1px solid var(--line); position:relative; }
+/* Finished checks, joined by a rail. A check is listed only once the backend reports it, so every dot is filled; nothing here
+   shows progress the job has not made. A newly reported check draws the rail down to it, then its dot, once. */
+.ip-plan li::before { content:""; position:absolute; left:3px; top:14px; width:7px; height:7px; border-radius:50%; background:var(--ai); }
+.ip-plan li:not(:last-child)::after { content:""; position:absolute; left:6px; top:23px; bottom:-12px; width:1px; background:var(--ai-line); transform-origin:top; }
+@media (prefers-reduced-motion:no-preference) {
+  .ip-plan li.ip-link::after { animation:ip-rail var(--mo-d3) var(--mo-ease) both; }
+  .ip-plan li.ip-new::before { animation:ip-dot-in var(--mo-d3) var(--mo-ease-enter) var(--mo-d2) both; }
+  .ip-plan li.ip-new > * { animation:ip-step-in var(--mo-d3) var(--mo-ease-enter) var(--mo-d2) both; }
+}
+@keyframes ip-rail { from { transform:scaleY(0); } }
+@keyframes ip-dot-in { from { transform:scale(0); } }
+@keyframes ip-step-in { from { opacity:0; transform:translateY(var(--mo-dist-2)); } }
 .ip-plan em { font-size:12px; font-style:normal; color:var(--ip-ink); }
 #ipWindow .ip-plan small { margin:0; }
 .ip-card { border-radius:var(--radius-xl); border:1px solid var(--border-default);
@@ -152,7 +164,7 @@ body.ip-expanded { overflow:hidden; }
 #ipWindow.ip-peek > :not(.ip-resume) { display:none; }
 #ipWindow.ip-peek .ip-resume { display:flex; padding:12px 16px; color:var(--ip-ink); font-weight:600; }
 @media(prefers-reduced-motion:no-preference) {
-  .ip-card { animation:ip-open .19s ease-out; }
+  .ip-card { animation:ip-open var(--mo-d3) var(--mo-ease-enter); }
   .ip-reading { animation:ip-read 1s infinite alternate; }
   .ip-typing i { animation:ip-dot 1.1s infinite both; }
   .ip-typing i:nth-child(2) { animation-delay:.18s; }
@@ -165,7 +177,7 @@ body.ip-expanded { overflow:hidden; }
 .ip-text { cursor:default; }
 #ipWindow form button.ip-stop { background:var(--ip-ink); }
 @keyframes ip-dot { 0%,80%,100% { opacity:.25; transform:translateY(0); } 40% { opacity:1; transform:translateY(-3px); } }
-@keyframes ip-open { from { transform:translateY(7px); opacity:.2; } }
+@keyframes ip-open { from { transform:translateY(var(--mo-dist-1)); opacity:0; } }
 @keyframes ip-read { to { opacity:.45; } }
 
 /* One chat for charts and history: what was said before the charts were picked, where each answer came from, the Analyst's cards. */
@@ -183,10 +195,20 @@ body.ip-expanded { overflow:hidden; }
 #ipWindow .ip-answer .acard h4 { margin:12px 0 4px; font-size:12px; color:var(--muted); font-weight:600; }
 .ip-foot form { position:relative; }
 .ip-complete { position:absolute; left:0; right:0; bottom:calc(100% + 6px); z-index:3; max-height:190px; overflow:auto; padding:4px;
-  border:1px solid var(--ai-line); border-radius:12px; background:var(--surface); box-shadow:0 14px 30px -12px #000a; }
+  border:1px solid var(--ai-line); border-radius:12px; background:var(--surface); box-shadow:var(--shadow-popover); }
 .ip-complete [role=option] { padding:7px 10px; border-radius:8px; font-size:13px; cursor:pointer; }
 .ip-complete [role=option]:hover, .ip-complete [role=option][aria-selected=true] { background:var(--ai-tint); color:var(--ip-ink); }
 
 #ipWindow .ip-tools [data-ip=close]:hover { color:var(--critical,#e5534b); background:color-mix(in srgb,var(--critical,#e5534b) 14%,transparent); }
 
 #ipWindow .icon-swap svg { width:100%; height:100%; }
+/* solid surface when less transparency or more contrast is asked for: the purple wash stays, the see-through and the blur go */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  #ipWindow { background:radial-gradient(130% 160% at 100% 0%,color-mix(in srgb,var(--ai) 10%,transparent),transparent 55%),var(--surface);
+    -webkit-backdrop-filter:none; backdrop-filter:none; }
+}
+/* The floating window can sit over the header, and two blurred layers would stack (each samples the other's blur).
+   While it floats, the header is drawn solid instead: at 92% it was nearly solid already, so the look does not change.
+   The child combinators matter: a descendant :has() on body makes every DOM change anywhere restyle the whole page. */
+body:has(> #ipWindow[data-layout=float]:not([hidden])) > header { background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none; }
+

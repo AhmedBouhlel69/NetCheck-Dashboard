@@ -246,6 +246,15 @@
   --shadow-hover-d: 0 1px 0 inset rgb(242 241 237 / .05), 0 12px 28px -10px rgb(3 2 1 / .6);
   --shadow-overlay-l: 0 18px 52px -14px rgb(33 31 23 / .29), 0 3px 12px rgb(33 31 23 / .10);
   --shadow-overlay-d: inset 0 1px rgb(255 255 255 / .055), 0 22px 56px -14px rgb(0 0 0 / .74), 0 5px 16px rgb(0 0 0 / .28);
+  /* edge light: a faint highlight along the top edge of the surfaces that lead a page (Home's verdict and figures) */
+  --edge-light-l: inset 0 1px rgb(255 255 255 / .9);
+  --edge-light-d: inset 0 1px rgb(242 241 237 / .075);
+  /* raised: the selected segment of a segmented control or filter strip, a switch thumb */
+  --shadow-raised-l: 0 1px 2px rgb(33 31 23 / .10);
+  --shadow-raised-d: inset 0 1px rgb(255 255 255 / .04), 0 1px 3px rgb(0 0 0 / .32);
+  /* popover: tooltips, toasts, autocomplete lists, the skip link: small things that float just above the page */
+  --shadow-popover-l: 0 10px 28px -8px rgb(33 31 23 / .22), 0 2px 6px -2px rgb(33 31 23 / .08);
+  --shadow-popover-d: inset 0 1px rgb(255 255 255 / .05), 0 12px 32px -8px rgb(0 0 0 / .62), 0 3px 8px -2px rgb(0 0 0 / .3);
   --border-subtle-l: rgb(45 42 32 / .085); --border-subtle-d: rgb(241 240 231 / .085);
   --border-default-l: rgb(45 42 32 / .14); --border-default-d: rgb(241 240 231 / .145);
   --border-strong-l: rgb(45 42 32 / .25); --border-strong-d: rgb(241 240 231 / .24);
@@ -291,6 +300,9 @@
   --shadow-card: var(--shadow-card-l);
   --shadow-hover: var(--shadow-hover-l);
   --shadow-overlay: var(--shadow-overlay-l);
+  --shadow-raised: var(--shadow-raised-l);
+  --edge-light: var(--edge-light-l);
+  --shadow-popover: var(--shadow-popover-l);
   --border-subtle: var(--border-subtle-l);
   --border-default: var(--border-default-l);
   --border-strong: var(--border-strong-l);
@@ -302,7 +314,15 @@
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
   --icon-sm: 16px; --icon-nav: 18px; --icon-md: 20px;
   --icon-stroke: 1.8; --icon-stroke-strong: 2.15;
-  --motion-fast: 150ms; --motion-ease: ease; --motion-state: cubic-bezier(.2,.8,.25,1);
+  /* motion: durations, easings and travel distances; read back by motion.js (NC.motion.dur/ease/dist). See docs/MOTION.md. */
+  --mo-d1: 80ms; --mo-d2: 140ms; --mo-d3: 220ms; --mo-d4: 320ms; --mo-d5: 450ms;
+  --mo-ease: cubic-bezier(.2, .8, .2, 1);          /* standard: state changes, things that move between two resting places */
+  --mo-ease-enter: cubic-bezier(.25, 1, .5, 1);    /* decelerate: things that arrive */
+  --mo-ease-exit: cubic-bezier(.4, 0, 1, 1);       /* accelerate: things that leave */
+  --mo-ease-elastic: cubic-bezier(.34, 1.56, .64, 1); /* a small overshoot: switches and press releases only */
+  --mo-dist-1: 2px; --mo-dist-2: 4px; --mo-dist-3: 8px; --mo-dist-4: 12px;  /* how far anything is allowed to travel */
+  --mo-press: .97;                                  /* scale of a pressed control */
+  --mo-fade: var(--mo-d3);                          /* opacity changes keep their time under reduced motion */
   --focus-ring: var(--accent); --border-selected: var(--accent);
   --card-surface: var(--surface); --card-border: var(--border-default);
   --input-surface: var(--surface); --input-border: var(--border-control);
@@ -375,9 +395,11 @@
   }
 }
 /* Shadows are lists, so they cannot be passed through light-dark(). */
-:root[data-theme="dark"] { --shadow-card: var(--shadow-card-d); --shadow-hover: var(--shadow-hover-d); --shadow-overlay: var(--shadow-overlay-d); }
+:root[data-theme="dark"] { --shadow-card: var(--shadow-card-d); --shadow-hover: var(--shadow-hover-d); --shadow-overlay: var(--shadow-overlay-d);
+  --shadow-raised: var(--shadow-raised-d); --shadow-popover: var(--shadow-popover-d); --edge-light: var(--edge-light-d); }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --shadow-card: var(--shadow-card-d); --shadow-hover: var(--shadow-hover-d); --shadow-overlay: var(--shadow-overlay-d); --brand-blend: normal; }
+  :root:not([data-theme="light"]) { --shadow-card: var(--shadow-card-d); --shadow-hover: var(--shadow-hover-d); --shadow-overlay: var(--shadow-overlay-d);
+    --shadow-raised: var(--shadow-raised-d); --shadow-popover: var(--shadow-popover-d); --edge-light: var(--edge-light-d); --brand-blend: normal; }
 }
 @supports not (color: light-dark(white, black)) {
   :root[data-theme="dark"] {
@@ -472,4 +494,13 @@
   }
 }
 @media (forced-colors: active) { :root { --focus-ring: Highlight; --border-control: ButtonText; --border-selected: Highlight; } }
-@media (prefers-reduced-motion: reduce) { :root { --motion-fast: 0ms; } }
+/* Reduced motion keeps what carries information (colour, fill, a check mark, a progress bar) and drops what only decorates:
+   nothing travels, nothing overshoots, nothing is scaled, loops stop. The fades stay, so a change is still seen. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --mo-d3: 120ms; --mo-d4: 120ms; --mo-d5: 120ms;
+    --mo-dist-1: 0px; --mo-dist-2: 0px; --mo-dist-3: 0px; --mo-dist-4: 0px;
+    --mo-press: 1;
+    --mo-ease-elastic: var(--mo-ease);
+  }
+}

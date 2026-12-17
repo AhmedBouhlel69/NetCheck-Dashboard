@@ -43,6 +43,7 @@ function hero() {
       <ul class="hm-parts">${H.parts.map(p => `<li><span class="dot ${p.level ? LVL[p.level] : ""}"></span><span class="n">${esc(p.label)}</span><span class="w">${p.level ? WORD[p.level] : "–"}</span></li>`).join("")}</ul>
     </div>`;
   $("#ovMeta").textContent = S.at ? `measured ${ago(S.at)}` : "";
+  NC.motion?.changed(el, {item: ".hm-nums > div"});  // keyed on #hmHero: its inner markup is rebuilt on every render
 }
 
 function attention() {
@@ -60,6 +61,7 @@ function today() {
     tile("Uptime, 24 h", pct(U.pct), U.pct == null ? "not enough data yet" : `${plural(U.outages || 0, "outage")}${U.down_s ? ` · ${U.down_s < 90 ? Math.round(U.down_s) + " s" : fmtDur(U.down_s)}` : ""}`, "#reliability", U.pct == null ? null : NC.zoneOf(U.pct, 99.9, 99, true, 100)) +
     tile("Ad &amp; malware blocking", !dns ? "–" : dns.paused_until ? "Paused" : dns.enabled ? "On" : "Off",
       !dns ? "log in to the router" : dns.enabled && dns.domains_est ? `about ${Math.round(dns.domains_est / 1000).toLocaleString()},000 domains` : dns.enabled ? "lists loading" : "turn on in Router", "#router");
+  NC.motion?.changed($("#hmToday"));
 }
 
 function tops() {

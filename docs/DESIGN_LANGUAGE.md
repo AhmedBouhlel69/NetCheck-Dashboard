@@ -64,7 +64,21 @@ The separate [phone view](../netcheck/static/phone.html) at `/m` has a shorter r
 
 The page background and secondary surfaces have a slight warm tint. A card is one step brighter than its surroundings in the [dark theme](screenshots/home-dark.png) as well as the light theme. Borders separate adjacent regions. Shadows stay subtle until a window, menu, or dialog floats above the page.
 
-The dashboard supports System, Light, and Dark. The saved preference applies before first paint. Reuse the semantic properties in [index.html](../netcheck/static/index.html) so a component follows the active theme.
+Depth comes from lightness steps, borders and shadows together, never from shadow alone. Every surface uses one of these levels:
+
+| Level | Used for | Surface | Border | Shadow |
+| --- | --- | --- | --- | --- |
+| 0 | Page canvas | `--bg` | none | none |
+| 1 | Cards | `--surface` | `--border-default` | `--shadow-card` |
+| 1i | Inset tiles inside a card | `--surface-2` | `--border-subtle` | none |
+| 2 | Hovered card | `--surface` | `--border-default` | `--shadow-hover` |
+| 3 | Menus, dialogs, the Assistant | `--overlay` | `--border-strong` | `--shadow-overlay` |
+
+Two smaller shadows complete the set. `--shadow-raised` lifts the selected segment of a segmented control or filter strip, and a switch thumb. `--shadow-popover` is for tooltips, toasts and autocomplete lists. The surfaces that lead a page get `--edge-light`, a faint highlight along the top edge: Home's verdict card and its four figures, and the weekly report's KPI tiles. It is not a general card style.
+
+Home also has a faint ambient light: two large, static pools of the accent blue and violet on the canvas, behind every card, with a fine grain that only dithers them. No other page has it. Asking for less transparency or more contrast turns it off. It also makes the translucent header and Assistant solid, and more contrast strengthens the borders.
+
+The dashboard supports System, Light, and Dark. The saved preference applies before first paint. Reuse the semantic properties in [design-tokens.css](../netcheck/static/design-tokens.css) so a component follows the active theme. The phone view keeps its own small set at the top of [phone.html](../netcheck/static/phone.html).
 
 | CSS property | Light | Dark | Role |
 | --- | --- | --- | --- |
@@ -135,7 +149,7 @@ Pressing `/` outside a text field opens the Analyst. Its first response briefs t
 
 ### Motion and access
 
-Hover and border changes usually take 140–150 ms. A page transition takes 160 ms. The shared score ring takes 900 ms to settle. The speed dial updates in 350 ms. Reduced-motion rules suppress page transitions, shimmering placeholders, and the Analyst’s entrance effects, and let the dial update immediately.
+Hover and border changes usually take 140–150 ms. A page transition takes 160 ms. A figure that changed since the last update starts in the measured-data blue and settles to the text colour in 400 ms. Its value is never counted up. The shared score ring takes 900 ms to settle. The speed dial updates in 350 ms. Reduced-motion rules suppress page transitions, shimmering placeholders, and the Analyst’s entrance effects, and let the dial update immediately.
 
 The dashboard includes a skip link, a 2 px focus outline with 2 px offset, keyboard navigation, and live announcements. On coarse pointers the base control height increases to 38 px and checkboxes to 24 px. Keep the result readable through words, values, and shapes as well as colour.
 
@@ -164,7 +178,8 @@ Choose short action labels such as **Run check**, **Scan now**, and **Download P
 
 | Source | What to reuse |
 | --- | --- |
-| [Dashboard HTML and CSS](../netcheck/static/index.html) | Theme properties, shell, page grid, controls, tables, dialogs, responsive rules, number formatting |
+| [Design tokens](../netcheck/static/design-tokens.css) | Theme properties, elevation, radii, spacing, motion durations and easings |
+| [Dashboard HTML and CSS](../netcheck/static/index.html) | Shell, page grid, controls, tables, dialogs, responsive rules, number formatting |
 | [Navigation](../netcheck/static/nav.js) | Route groups, badges, theme preference, dialogs, toasts, device icons, `NC.ring`, `NC.zoneOf`, `NC.gauge` |
 | [Home](../netcheck/static/overview.js) and [verdict wording](../netcheck/views.py) | Reading order, status language, health breakdown, alerts, summary links |
 | [Top bar](../netcheck/static/topbar.js) and [search](../netcheck/static/search.js) | Connection state, sparkline, result ranking and keyboard interaction |

@@ -753,10 +753,14 @@ function paintJob(target, job) {
     budget_exhausted:"Check limit reached",cancelling:"Cancelling…"})[job.status] || "Checking network history…";
   const cause = key => window.NCAI?.causeName(key) || key.replaceAll("_"," ");
   const ordered = steps.some(s => s.by === "model");
+  // the list is rebuilt on every poll: only checks the backend reported since the last paint are marked new (they draw in once),
+  // and the check before them gets the rail that now links it to the next one
+  const shown = +target.dataset.stepsShown || 0, grew = steps.length > shown;
   let html = `<b>${icon("locate")}${title}</b><small>${ordered ? "Qwen 2.5 1.5B + NetCheck" : steps.length ? "NetCheck rules" : "Read-only investigation"} · ${steps.length} checks</small>`;
-  const plan = steps.map(s => {
+  const plan = steps.map((s, i) => {
     const detail = job.matched_incident && s.supported?.length ? s.supported.map(cause).join(", ") : s.evidence_ids.length ? "Reviewed" : "No readings";
-    return `<li><span>${esc(checkNames[s.check] || s.check)}<small>${esc(detail)}</small></span><em>${s.by === "model" ? "Qwen" : "Rules"}</em></li>`;
+    const mark = i >= shown ? ' class="ip-new"' : grew && i === shown - 1 ? ' class="ip-link"' : "";
+    return `<li${mark}><span>${esc(checkNames[s.check] || s.check)}<small>${esc(detail)}</small></span><em>${s.by === "model" ? "Qwen" : "Rules"}</em></li>`;
   }).join("");
   if (plan) html += '<ol class="ip-plan">' + plan + '</ol>';
   if (steps.some(s => s.by === "fallback")) html += '<small>NetCheck used its rules where Qwen couldn’t choose a check.</small>';
@@ -770,6 +774,7 @@ function paintJob(target, job) {
        <small>${r.count === 1 ? "One reading" : "Median of " + r.count + " · range " + esc(fmt(r.min)) + " – " + esc(fmt(r.max))}</small></div>`).join("");
   }
   target.querySelector(".ip-progress").innerHTML = html;
+  target.dataset.stepsShown = steps.length;
   const stop = target.querySelector("[data-stop]");
   stop.hidden = done && !NC.motion;  // with motion.js the button stays a moment to show how it ended; investigate() hides it
   if (done) target.querySelector("details").open = false;

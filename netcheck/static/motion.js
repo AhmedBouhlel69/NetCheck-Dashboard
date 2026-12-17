@@ -261,7 +261,7 @@ function glide(container, opts = {}) {
       queued = 0;
       if (!s.alive) return;
       const target = [...container.children].find(c => c !== ind && c.matches(active));
-      if (!target || !target.offsetWidth) { container.classList.remove("mo-ready"); last = null; return; }
+      if (!target || !target.offsetWidth) { ready(false); last = null; return; }
       const i = ensure(), g = geometry(target);
       let from = last;
       if (anim) {  // retarget: start from where the indicator is right now
@@ -281,11 +281,18 @@ function glide(container, opts = {}) {
         mine.onfinish = mine.oncancel = () => { if (anim === mine) anim = null; };
       }
       last = g;
-      container.classList.add("mo-ready");
+      ready(true);
     }
+    // classList writes queue a mutation record even when nothing changes, and the observer below watches "class":
+    // touch the container's class only when it really changes, and ignore the container's own class records,
+    // or every placement schedules the next one (a frame loop on every idle page).
+    const ready = on => { if (container.classList.contains("mo-ready") !== on) container.classList.toggle("mo-ready", on); };
     const schedule = animate => { if (!queued) queued = s.frame(() => place(animate)); };
     const mo = new MutationObserver(records => {
-      const ours = records.every(r => r.type === "childList" && [...r.addedNodes, ...r.removedNodes].every(n => n === ind));
+      const ours = records.every(r =>
+        (r.type === "childList" && [...r.addedNodes, ...r.removedNodes].every(n => n === ind)) ||
+        (r.type === "attributes" && r.target === container && r.attributeName === "class") ||
+        (r.target === ind));
       if (!ours) schedule(true);
     });
     mo.observe(container, {attributes: true, attributeFilter: ["aria-pressed", "aria-current", "aria-selected", "class", "hidden"], subtree: true, childList: true, characterData: true});
@@ -631,6 +638,29 @@ const attachStatic = () => {
   }
 };
 
-NC.motion = {reduced, dur, ease, dist, scope, announce, toggle, hold, magnetic, glide, skeleton, progress, menu, searchExpand, tilt, liquid, PLACEMENTS};
+// ---------------------------------------------------------------- 11. changed reading
+// Pages re-render their figures from scratch on every update. After a render, changed(container) compares each item's value
+// with the one shown last time and marks the ones that differ, so the eye catches what moved. The new value is shown at once
+// (nothing is counted up or tweened); only its colour starts in the measured-data blue and settles. Never on the first render,
+// never for a missing value, and not while the container is out of sight (it would flash later, out of context).
+const shownValues = new WeakMap();
+function changed(container, {item = ":scope > *", key = ".k", value = ".v", skip = null} = {}) {
+  if (!container) return;
+  const prev = shownValues.get(container), next = new Map();
+  const visible = !document.hidden && (container.checkVisibility ? container.checkVisibility() : container.offsetWidth > 0);
+  container.querySelectorAll(item).forEach((it, i) => {
+    const v = it.querySelector(value); if (!v) return;
+    const k = it.querySelector(key)?.textContent.trim() || String(i), t = v.textContent.trim();
+    if (skip?.test(k)) return;
+    next.set(k, t);
+    if (visible && prev?.has(k) && prev.get(k) !== t && t !== "–") {
+      v.setAttribute("data-mo-changed", "");
+      v.addEventListener("animationend", () => v.removeAttribute("data-mo-changed"), {once: true});
+    }
+  });
+  shownValues.set(container, next);
+}
+
+NC.motion = {reduced, dur, ease, dist, scope, announce, toggle, hold, magnetic, glide, skeleton, progress, menu, searchExpand, tilt, liquid, changed, PLACEMENTS};
 attachStatic();
 })();

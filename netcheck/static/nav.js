@@ -317,7 +317,8 @@ window.NC = {
   // badges are kept per page (module); the sidebar shows each group's most urgent one, the tabs show each page's
   badge(mod, text, level, tip) {
     badgeState[mod] = {text: text || "", level: level || "", tip: tip || ""};
-    paintBadges();
+    // a page sets several badges in a row: paint them once
+    if (!badgeQueued) { badgeQueued = true; queueMicrotask(() => { badgeQueued = false; paintBadges(); }); }
   },
   toast: showToast,
   confirm: opts => openModal("confirm", opts),
@@ -394,6 +395,7 @@ const groupOf = m => GROUPS.find(g => g.mods.includes(m)) || GROUPS[0];
 // every page, for the search in the top bar: its address, its name and the group it is in
 window.NC.pages = () => GROUPS.flatMap(g => g.tabs.map(id => ({id, label: TAB[id] || g.label, group: g.label, first: id === g.tabs[0]})));
 const badgeState = {};
+let badgeQueued = false;
 const RANK = {critical: 4, serious: 3, warning: 2, accent: 1, good: 0, "": 0};
 const lastTab = {};
 try { Object.assign(lastTab, JSON.parse(sessionStorage.getItem("nc_last_tab") || "{}")); } catch {}
@@ -403,6 +405,10 @@ const BADGE_SHORT = {critical: "Problem", serious: "Issue", warning: "Check"};
 function paintOne(el, st) {
   if (!el) return;
   st = st || {text: "", level: "", tip: ""};
+  // pages re-send their badges on every poll: leave the element alone when nothing changed (no style work on an idle page)
+  const sig = st.text + "\u0001" + st.level + "\u0001" + st.tip;
+  if (el._nbSig === sig) return;
+  el._nbSig = sig;
   const word = !st.text && BADGE_SHORT[st.level];
   if (word) el.innerHTML = `<span class="nbw">${word}</span>`; else el.textContent = st.text;
   el.title = st.tip;
@@ -507,6 +513,7 @@ function show() {
     mods.forEach(m => m.hidden = m.dataset.mod !== name);
     document.querySelectorAll(`.module[data-mod="${name}"] > [data-v]`).forEach(sec => { sec.hidden = !sec.dataset.v.split(" ").includes(view); });
     const g = groupOf(name), grouped = g.tabs.length > 1;
+    document.documentElement.dataset.page = g.id;  // page-level styling, e.g. Home's ambient light
     lastTab[g.id] = id;
     try { sessionStorage.setItem("nc_last_tab", JSON.stringify(lastTab)); } catch {}
     document.querySelectorAll("#modnav a[data-group], #navMoreSheet a[data-group]").forEach(a => {
