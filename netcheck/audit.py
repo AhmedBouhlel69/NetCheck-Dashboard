@@ -10,7 +10,9 @@ that had data: pass = full weight, warning = half, fail = none. "SLA met" needs 
 Finished weeks are frozen into `audit_reports` the first time they're generated, so a report stays the same later on
 even after the raw radio and router-health rows (kept 30 days) are gone, and even if the targets change afterwards.
 """
+import base64
 import html
+from pathlib import Path
 import json
 import re
 import statistics
@@ -788,6 +790,9 @@ def to_html(rep: dict, pdf: bool = False) -> str:
     wk = e(rep["week"])
     buttons = "" if pdf else (f'<div class=btns><a class=btn href="/api/audit/report.pdf?week={wk}" download>Download PDF</a>'
                               '<button onclick="print()">Print</button></div>')
+    # Edge prints a temporary file without access to the dashboard's /static route.
+    logo = Path(__file__).with_name("static") / "brand" / "5-theta-lockup-light.png"
+    lockup = base64.b64encode(logo.read_bytes()).decode("ascii")
     return f"""<!doctype html><html lang=en{" class=print" if pdf else ""}><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>Router audit {e(rep["week"])}</title><style>
 :root{{--bg:#fff;--fg:#1b1d21;--mut:#5d6470;--line:#dfe2e7;--soft:#f4f5f7;--good:#158f34;--warn:#b7791f;--bad:#cc3131;--acc:#2f6fe4}}
@@ -816,7 +821,9 @@ button,.btn{{font:inherit;padding:7px 14px;border-radius:8px;border:1px solid va
 @page{{size:A4;margin:14mm 12mm}}
 html{{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 @media print{{.btns{{display:none}}main{{padding:0;max-width:none}}h2{{break-after:avoid}}tr,.card,ul.f li{{break-inside:avoid}}body{{font-size:12px}}.wrap{{overflow:visible}}}}
+.audit-logo{{display:block;width:40mm;height:auto;margin:0 0 4mm;break-after:avoid}}
 </style></head><body><main>
+<img class="audit-logo" alt="Theta" src="data:image/png;base64,{lockup}">
 <div class=head><div><div class=muted>NetCheck · weekly router performance audit</div><h1>Week {e(rep["week"])}: {e(rep["label"])}</h1>
 <div class=muted>Generated {ts(rep["generated"])}{"" if rep["complete"] else " · week in progress, figures so far"}{" · frozen snapshot" if rep.get("frozen") else ""}</div></div>
 {buttons}</div>
@@ -917,7 +924,6 @@ def to_pdf(rep: dict) -> bytes:
     import shutil
     import subprocess
     import tempfile
-    from pathlib import Path
 
     from .scanner import NO_WINDOW
     exe = _browser()
