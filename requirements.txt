@@ -1,4 +1,4 @@
-# NetCheck needs Python 3.10 or newer.
+# Theta needs Python 3.10 or newer.
 fastapi>=0.110
 uvicorn>=0.29
 h11>=0.16           # uvicorn's HTTP parser: older versions accept smuggled requests (CVE-2025-43859)
@@ -9,5 +9,5 @@ pandas>=2.1
 psutil>=5.9
 cryptography>=42    # phone view's own HTTPS certificate
 scikit-learn>=1.4
-# optional: SHAP explanations on the Insights page ("why" behind the predictions); NetCheck runs without it
+# optional: SHAP explanations on the Insights page ("why" behind the predictions); Theta runs without it
 # shap>=0.45
