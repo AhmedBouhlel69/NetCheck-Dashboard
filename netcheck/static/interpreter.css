@@ -2,7 +2,7 @@
 #ipWindow {
   color:var(--text);
   background:var(--overlay);
-  border:1px solid var(--border-strong);
+  border:1px solid var(--ai-line);
   box-shadow:var(--shadow-overlay);
 }
 #ipWindow { --ip-ink:color-mix(in srgb,var(--ai) 70%,var(--text)); }
@@ -11,9 +11,11 @@
 #ipWindow button { margin:0; font:inherit; background:none; border:0; padding:0; color:inherit; box-shadow:none; display:flex; align-items:center; gap:8px; cursor:pointer; min-height:32px; border-radius:9px; }
 #ipWindow small { display:block; }
 #ipWindow small { color:var(--muted); line-height:1.4; font-weight:400; font-size:12px; }
-.ip-head i { flex:none; display:grid; place-items:center; width:34px; height:34px; border-radius:10px; color:var(--on-accent);
-  background:var(--accent); }
+.ip-head i { flex:none; display:grid; place-items:center; width:34px; height:34px; border-radius:10px; color:#fff;
+  background:linear-gradient(135deg in oklab,var(--ai),color-mix(in oklab,var(--ai) 55%,var(--accent))); }
 #ipWindow .ip-head i svg { width:19px; height:19px; }
+.an-fab.an-fab { background:linear-gradient(115deg,#1764d8,#6940c5);color:#fff; }
+.an-fab[aria-expanded="true"] { box-shadow:var(--ai-glow); }
 .an-fab[aria-expanded="true"] svg { transform:rotate(18deg); }
 
 /* The dock changes actual chart widths. NC.onWidth redraws the SVG scales. */
@@ -27,7 +29,7 @@ body.ip-expanded { overflow:hidden; }
   .ip-docked .hm-today { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 #ipWindow { position:fixed; z-index:36; display:flex; flex-direction:column; font-size:14px; line-height:1.45; isolation:isolate; overflow:hidden; }
-#ipWindow[data-layout=dock] { top:var(--hdr-h,58px); right:0; bottom:0; width:var(--ip-width); border-width:0 0 0 1px; box-shadow:none; }
+#ipWindow[data-layout=dock] { top:var(--hdr-h,58px); right:0; bottom:0; width:var(--ip-width); border-width:0 0 0 1px; box-shadow:-6px 0 24px -18px var(--ai); }
 #ipWindow[data-layout=float] { border-radius:var(--radius-2xl); }
 #ipWindow[data-layout=sheet] { left:0; bottom:var(--keyboard-inset); right:0; max-block-size:min(calc(var(--viewport-block) * .78), calc(var(--visible-block) - var(--safe-top))); border-bottom:0; border-radius:var(--radius-2xl) var(--radius-2xl) 0 0; }
 #ipWindow[data-layout=full] { inset:0 0 var(--keyboard-inset); border:0; z-index:60; padding:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); }
@@ -71,25 +73,26 @@ body.ip-expanded { overflow:hidden; }
 #ipWindow .ip-options button[aria-pressed=true] { background:var(--ai-tint); border-color:var(--ai-line); }
 .ip-options small { margin-left:auto; }
 .ip-options i,.ip-card i { display:grid; place-items:center; border-radius:50%; width:22px; height:22px; border:1.5px solid color-mix(in srgb,var(--muted) 65%,transparent);
-  font-size:12px; font-weight:600; font-style:normal; flex:none; color:var(--on-accent); transition:background .15s,border-color .15s; }
-.ip-options [aria-pressed=true] i,.ip-card i { background:var(--accent); border-color:transparent; }
+  font-size:12px; font-weight:600; font-style:normal; flex:none; color:#fff; transition:background .15s,border-color .15s; }
+.ip-options [aria-pressed=true] i,.ip-card i { background:linear-gradient(135deg in oklab,var(--ai),color-mix(in oklab,var(--ai) 60%,black)); border-color:transparent; }
 .ip-blank { margin:28px auto; text-align:center; }
 .ip-blank a,#ipWindow .ip-blank button { display:block; margin:12px auto; color:var(--ip-ink); }
 .ip-foot { border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent); padding:16px 18px max(16px,env(safe-area-inset-bottom)); }
 .ip-foot small { text-align:center; margin-top:9px; }
-#ipWindow .ip-go { justify-content:center; color:var(--on-accent); width:100%; font-weight:600; min-height:46px; border-radius:var(--radius-pill);
-  background:var(--accent);
-  box-shadow:var(--shadow-card);
+#ipWindow .ip-go { justify-content:center; color:#fff; width:100%; font-weight:600; min-height:46px; border-radius:var(--radius-pill);
+  background:linear-gradient(115deg in oklab,var(--ai),color-mix(in oklab,var(--ai) 60%,var(--accent)));
+  box-shadow:0 10px 24px -8px color-mix(in srgb,var(--ai) 55%,transparent),0 3px 10px -2px #0007;
   transition:transform .15s ease,filter .15s ease; }
-#ipWindow .ip-go:is(:hover,:focus-visible):not(:disabled) { color:var(--on-accent); transform:translateY(-1px); filter:brightness(1.06); }
+#ipWindow .ip-go:is(:hover,:focus-visible):not(:disabled) { color:#fff; transform:translateY(-1px); filter:brightness(1.06); }
 #ipWindow .ip-go:active:not(:disabled) { transform:scale(.97); }
-#ipWindow form { display:flex; align-items:center; gap:6px; padding:4px 4px 4px 15px; border-radius:var(--radius-pill); border:1px solid var(--input-border); }
+#ipWindow form { display:flex; align-items:center; gap:6px; padding:4px 4px 4px 15px; border-radius:var(--radius-pill); border:1px solid var(--ai-line); }
+#ipWindow form:focus-within { outline:2px solid var(--ai); outline-offset:2px; }
 #ipWindow form:focus-within { outline:2px solid var(--focus-ring); outline-offset:2px; }
 #ipWindow form input { min-width:0; width:100%; font:inherit; border:none; outline:none; background:none; color:var(--text); padding:7px 0; }
-#ipWindow form button { width:36px; height:36px; flex:none; min-height:36px; justify-content:center; border-radius:50%; color:var(--on-accent);
-  background:var(--accent);
+#ipWindow form button { width:36px; height:36px; flex:none; min-height:36px; justify-content:center; border-radius:50%; color:#fff;
+  background:linear-gradient(135deg in oklab,var(--ai),color-mix(in oklab,var(--ai) 60%,var(--accent)));
   transition:transform .15s ease,filter .15s ease; }
-#ipWindow form button:is(:hover,:focus-visible):not(:disabled) { color:var(--on-accent); transform:scale(1.08); filter:brightness(1.06); }
+#ipWindow form button:is(:hover,:focus-visible):not(:disabled) { color:#fff; transform:scale(1.08); filter:brightness(1.06); }
 #ipWindow form button:active:not(:disabled) { transform:scale(.94); }
 /* Keep the input and snapshot controls in reach as the conversation grows. */
 #ipWindow[data-layout=sheet]:has(.ip-thread) { block-size:min(calc(var(--viewport-block) * .78), calc(var(--visible-block) - var(--safe-top))); }
@@ -100,20 +103,20 @@ body.ip-expanded { overflow:hidden; }
 .ip-results:not(.ip-show-sources) .ip-evidence,.ip-show-sources .ip-thread { display:none; }
 .ip-evidence h3 { margin-top:2px; }
 .ip-turn { overflow-wrap:anywhere; padding-bottom:16px; }
-.ip-answer { padding:14px; border-radius:5px 17px 17px; background:var(--surface-2); border:1px solid var(--ai-line); }
+.ip-answer { padding:14px; border-radius:5px 17px 17px; background:linear-gradient(135deg,var(--ai-tint),var(--surface)); border:1px solid var(--ai-line); }
 .ip-answer b { display:flex; gap:7px; align-items:center; color:var(--ip-ink); font-size:13px; }
 .ip-answer p { font-size:14px; margin-top:8px; color:var(--text); }
 .ip-answer small { margin-top:8px; }
-.ip-q { padding:10px 14px; border-radius:17px 17px 5px; background:var(--accent); color:var(--on-accent); margin:3px 0 12px auto; max-width:88%; width:fit-content; }
+.ip-q { padding:10px 14px; border-radius:17px 17px 5px; background:linear-gradient(125deg,#6241bc,#5140a5); color:white; margin:3px 0 12px auto; max-width:88%; width:fit-content; }
 .ip-proof { margin-top:10px; border-left:2px solid var(--ai-line); padding:0 0 0 11px; }
 .ip-proof p { color:var(--text-2); font-size:13px; margin-top:5px; }
 .ip-prompts,.ip-refs { display:flex; flex-wrap:wrap; gap:6px; }
 .ip-prompts:not(:empty) { margin-bottom:12px; }
 .ip-refs { margin-top:12px; }
 #ipWindow :is(.ip-refs,.ip-prompts) button,#ipWindow [data-stop] { padding:5px 9px; border-radius:var(--radius-pill); color:var(--ip-ink); border:1px solid var(--ai-line); background:var(--ai-tint); font-size:12px; font-weight:550; gap:5px; min-height:30px; text-align:left; }
-#ipWindow .ip-prompts [data-investigate] { background:var(--accent); color:var(--on-accent); border-color:transparent; }
+#ipWindow .ip-prompts [data-investigate] { background:#6442ba; color:white; border-color:transparent; }
 #ipWindow :is(.ip-refs,.ip-prompts) button:hover { border-color:var(--ai); filter:brightness(1.1); }
-.ip-refs i { display:grid; place-items:center; width:17px; height:17px; flex:none; border-radius:50%; font-style:normal; font-size:11px; background:var(--accent); color:var(--on-accent); }
+.ip-refs i { display:grid; place-items:center; width:17px; height:17px; flex:none; border-radius:50%; font-style:normal; font-size:11px; background:#6742b8; color:white; }
 .ip-answer summary { cursor:pointer; color:var(--text-2); font-size:13px; }
 .ip-progress,.ip-outcome:not(:empty) { padding-top:12px; }
 .ip-repeated { margin-top:9px; }
@@ -139,7 +142,7 @@ body.ip-expanded { overflow:hidden; }
 .ip-target:is(.ip-picked,:hover) { outline:2px solid var(--ai); }
 .ip-target:before { content:attr(data-pin); display:grid; place-items:center; position:absolute; top:-12px; left:-11px; width:21px; height:21px; z-index:2;
   color:var(--text); background:var(--ai-tint); border-radius:var(--radius-md); border:1px solid var(--ai-line); font:600 13px/1 system-ui; }
-.ip-picked:before { color:var(--on-accent); background:var(--accent); }
+.ip-picked:before { color:#fff; background:linear-gradient(135deg in oklab,var(--ai),color-mix(in oklab,var(--ai) 60%,black)); }
 .ip-spot { outline:2px solid var(--ai); outline-offset:2px; }
 .ip-peak:after { content:""; position:absolute; left:var(--ip-peak); top:8px; bottom:25px; pointer-events:none; border-left:2px dashed var(--ai); }
 #ipWindow .ip-resume { display:none; }
@@ -158,7 +161,7 @@ body.ip-expanded { overflow:hidden; }
 .ip-typing i { width:4px; height:4px; border-radius:50%; background:currentColor; opacity:.35; }
 .ip-w:not(.on) { opacity:0; }
 .ip-text { cursor:default; }
-#ipWindow form button.ip-stop { background:var(--accent); }
+#ipWindow form button.ip-stop { background:var(--ip-ink); }
 @keyframes ip-dot { 0%,80%,100% { opacity:.25; transform:translateY(0); } 40% { opacity:1; transform:translateY(-3px); } }
 @keyframes ip-open { from { transform:translateY(7px); opacity:.2; } }
 @keyframes ip-read { to { opacity:.45; } }

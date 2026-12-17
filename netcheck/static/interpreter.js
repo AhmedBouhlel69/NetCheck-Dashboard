@@ -910,7 +910,7 @@ win.addEventListener("click",e => {
     }
     el?.scrollIntoView({block:"center",behavior:"instant"});
     if (el && !matchMedia("(prefers-reduced-motion:reduce)").matches)
-      el.animate([{outline:"2px solid var(--accent)",outlineOffset:"2px"},{outline:"2px solid transparent",outlineOffset:"2px"}],{duration:950});
+      el.animate([{boxShadow:"0 0 0 5px var(--ai)"},{boxShadow:"0 0 0 10px transparent"}],{duration:950});
     return;
   }
   switch (b.dataset.ip) {
