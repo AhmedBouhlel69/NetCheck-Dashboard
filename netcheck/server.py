@@ -99,7 +99,7 @@ def _investigation_router_snapshot() -> dict:
     }
 
 
-narrator = Narrator(enabled=lambda: qhist.get("agent_llm_enabled", "0") == "1")
+narrator = Narrator(enabled=lambda: qhist.get("agent_llm_enabled", "0") == "1", autostart=True)
 investigations = InvestigationService(qhist.path, network_info=scanner.local_network,
                                       router_snapshot=_investigation_router_snapshot, narrator=narrator)
 

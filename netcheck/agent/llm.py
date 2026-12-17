@@ -8,7 +8,11 @@ user-provided text is sent to Ollama.
 from __future__ import annotations
 
 import json
+import os
 import re
+import shutil
+import subprocess
+import sys
 import threading
 import time
 import urllib.error
@@ -31,6 +35,8 @@ WAIT_FOR_MODEL_S = 3.0        # how long a chat turn waits for the model before 
 CHAT = {"priority": True, "wait": WAIT_FOR_MODEL_S}   # passed by every chat call: ahead of background work, bounded wait
 BACKGROUND_YIELD_S = 6.0      # the longest a background call stands aside for a waiting chat turn
 HEALTH_CACHE_S = 30.0
+START_RETRY_S = 120.0        # after a failed start, wait this long before trying to launch Ollama again
+START_WAIT_S = 20.0          # how long a fresh `ollama serve` gets to start answering
 HEALTH_WAIT_S = 20.0         # only background jobs wait; HTTP status calls never block
 MAX_REASONS = 3
 # Bump when prompts, facts or checks change: saved texts from an older version are rewritten once in the background.
@@ -422,6 +428,38 @@ class Busy(TimeoutError):
     """The model was still writing something else when the wait for it ran out."""
 
 
+def find_ollama() -> str | None:
+    """The Ollama command, from PATH or its usual install places (a scheduled task's PATH is short)."""
+    found = shutil.which("ollama")
+    if found:
+        return found
+    home = os.path.expanduser("~")
+    local = os.environ.get("LOCALAPPDATA", "")
+    for path in (os.path.join(local, "Programs", "Ollama", "ollama.exe"),
+                 os.path.join(home, "scoop", "shims", "ollama.exe"),
+                 os.path.join(home, "scoop", "apps", "ollama", "current", "ollama.exe"),
+                 r"C:\Program Files\Ollama\ollama.exe", "/usr/local/bin/ollama", "/usr/bin/ollama", "/opt/homebrew/bin/ollama"):
+        if path and os.path.isfile(path):
+            return path
+    return None
+
+
+def start_ollama() -> bool:
+    """Launch `ollama serve` in the background, hidden, so it keeps running if Theta restarts. False if it can't be started."""
+    exe = find_ollama()
+    if not exe:
+        return False
+    flags = 0
+    if sys.platform == "win32":   # no console window, and not tied to Theta's own
+        flags = subprocess.CREATE_NO_WINDOW | subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+    try:
+        subprocess.Popen([exe, "serve"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         creationflags=flags, close_fds=True, start_new_session=sys.platform != "win32")
+    except OSError:
+        return False
+    return True
+
+
 class Cancelled(OSError):
     """The person pressed Stop while the answer was being written."""
 
@@ -430,8 +468,10 @@ class Narrator:
     """Local Ollama narrator with cached warm-up and guarded, serialized calls."""
 
     def __init__(self, enabled: Callable[[], bool] | None = None,
-                 model: Callable[[], str] | str | None = None):
+                 model: Callable[[], str] | str | None = None, autostart: bool = False):
         self.enabled = enabled or (lambda: False)
+        self.autostart = autostart                   # launch Ollama when it isn't running (only Theta's server turns this on)
+        self._started_at = -START_RETRY_S            # monotonic time of the last launch attempt
         if model is not None and (model() if callable(model) else model) != MODEL:
             raise ValueError("unsupported local model")
         self._lock = threading.RLock()
@@ -474,8 +514,25 @@ class Narrator:
         except (urllib.error.URLError, TimeoutError, OSError, ValueError, TypeError, AttributeError):
             return False, "Ollama is not reachable on this PC."
 
+    def _ensure_running(self) -> None:
+        """Ollama isn't answering and the person switched Qwen on: start it, once per START_RETRY_S, and wait for it."""
+        now = time.monotonic()
+        if not self.autostart or now - self._started_at < START_RETRY_S:
+            return
+        self._started_at = now
+        if not start_ollama():
+            return
+        deadline = now + START_WAIT_S
+        while time.monotonic() < deadline:
+            time.sleep(0.5)
+            if self._probe()[1] != "Ollama is not reachable on this PC.":
+                return
+
     def _warm(self, model: str) -> tuple[bool, str]:
         ready, message = self._probe(model)
+        if not ready and message == "Ollama is not reachable on this PC.":
+            self._ensure_running()
+            ready, message = self._probe(model)
         if ready:
             try:
                 self._chat("{}", model=model, system="Reply with one word.", warmup=True)

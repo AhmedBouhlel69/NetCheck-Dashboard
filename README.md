@@ -155,7 +155,7 @@ Open the Assistant with `/` for a briefing, or use **Explain** on a chart to ask
 
 [![Theta Assistant showing a local connection briefing and suggested questions](docs/screenshots/analyst.png)](docs/screenshots/analyst.png)
 
-Local AI is optional. To use Qwen, install [Ollama](https://ollama.com/), run `ollama pull qwen2.5:1.5b-instruct` and enable **Use Qwen on this PC** in Settings. Theta connects to Ollama on `127.0.0.1:11434`. The built-in checks and rule-based explanations work without it.
+Local AI is optional. To use Qwen, install [Ollama](https://ollama.com/), run `ollama pull qwen2.5:1.5b-instruct` and enable **Use Qwen on this PC** in Settings. Theta connects to Ollama on `127.0.0.1:11434`, and starts `ollama serve` in the background itself when the switch is on and nothing is answering. The built-in checks and rule-based explanations work without it.
 
 ## Guides
 
@@ -273,7 +273,7 @@ Optimize changes made on the PC can be undone from the same page. Router block r
 | Wi-Fi details are missing on Windows | Turn on **Settings → Privacy & security → Location**. Windows requires it for the scan. |
 | The phone cannot connect | Use the same Wi-Fi network as the PC. Allow the Windows firewall prompt, or open TCP port `8766` on Linux for your home subnet only. The certificate warning is expected, so compare the fingerprint shown on the PC. |
 | The PIN is rejected | Select **New PIN** on the PC and enter the new one. |
-| The Assistant gives short template answers | The built-in answers always work. For model-written wording, install Ollama, run `ollama pull qwen2.5:1.5b-instruct`, make sure it is running on `127.0.0.1:11434`, and enable **Use Qwen on this PC**. |
+| The Assistant gives short template answers | The built-in answers always work. For model-written wording, install Ollama, run `ollama pull qwen2.5:1.5b-instruct`, and enable **Use Qwen on this PC**. |
 | The PDF audit fails | Install Edge, Chrome or Chromium, or print the HTML report from your browser. |
 | No desktop notifications on Linux | Install `notify-send`. |
 | Gaps in the history | Theta cannot record while the PC is asleep, off, or when Theta is closed. **Internet → Stability** labels each gap with its likely cause. |

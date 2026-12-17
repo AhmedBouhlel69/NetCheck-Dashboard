@@ -6,8 +6,55 @@ const D = NC.data, el = document.getElementById("hdrStatus"), spark = document.g
 let down = false, shown = "", rebooting = "";
 const f0 = v => v == null ? "–" : String(Math.round(v));
 
+// ---------------------------------------------------------------- the moon in the logo
+// The moon shows the pill's verdict (brand.css colours it from data-level). It swings round the planet once when the
+// page opens and once on hover, keeps circling while a check runs, and pulses when the verdict changes.
+const brand = document.querySelector(".hdr-brand");
+const moons = brand ? [...brand.querySelectorAll(".theta-moon")] : [];   // back and front copies move together
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+const RX = 33.6, RY = 6.45;   // the orbit, just outside the ring, in the mark's viewBox units
+function orbitFrames(fadeIn) {
+  return Array.from({length: 49}, (_, i) => {
+    const a = i / 48 * 2 * Math.PI;   // from its resting place, forward across the planet's face, then behind it
+    const f = {offset: i / 48, transform: `translate(${(RX * (Math.cos(a) - 1)).toFixed(2)}px, ${(RY * Math.sin(a)).toFixed(2)}px) scale(${(1 + .24 * Math.sin(a)).toFixed(3)})`};
+    if (fadeIn) f.opacity = Math.min(1, i / 10);
+    return f;
+  });
+}
+const ENTER = {duration: 1700, delay: 300, easing: "cubic-bezier(.22, .7, .25, 1)"};
+const HOVER = {duration: 1150, easing: "cubic-bezier(.45, 0, .25, 1)"};
+const LOOP = {duration: 1900, iterations: Infinity};
+let laps = [], circling = false;
+function orbit(timing, fadeIn) {
+  if (!moons.length || still.matches || laps.length) return;
+  brand.dataset.orbit = "";
+  laps = moons.map(m => m.animate(orbitFrames(fadeIn), timing));
+  laps[0].onfinish = laps[0].oncancel = () => { laps = []; delete brand.dataset.orbit; if (circling) orbit(LOOP); };
+}
+function circle(on) {   // while checking: keep going round; when done, finish the lap and settle
+  if (circling === on) return;
+  circling = on;
+  if (on) return orbit(LOOP);
+  for (const a of laps) if (a.effect.getTiming().iterations === Infinity) a.effect.updateTiming({iterations: (a.effect.getComputedTiming().currentIteration || 0) + 1});
+}
+let testing = false;
+function moon(level) {
+  if (!brand || brand.dataset.level === level) return circle(testing || brand?.dataset.level === "");
+  const changed = "level" in brand.dataset;
+  brand.dataset.level = level;
+  circle(testing || level === "");
+  if (!changed || still.matches) return;
+  for (const d of brand.querySelectorAll(".theta-moon-dot")) d.animate([{transform: "scale(1)"}, {transform: "scale(1.75)", offset: .35}, {transform: "scale(1)"}], {duration: 650, easing: "ease-out"});
+  brand.querySelector(".theta-ping")?.animate([{opacity: .85, transform: "scale(1)"}, {opacity: 0, transform: "scale(4.2)"}], {duration: 1100, easing: "cubic-bezier(.2, .6, .3, 1)"});
+}
+if (brand) {
+  orbit(ENTER, true);
+  brand.addEventListener("mouseenter", () => orbit(HOVER));
+}
+
 // ---------------------------------------------------------------- the verdict
 function paint(level, text, metrics, tip) {
+  moon(level || "");
   if (!el) return;
   const html = `<span class="dot ${level}"></span><b>${esc(text)}</b>${metrics ? `<span class="m">${esc(metrics)}</span>` : ""}`;
   el.dataset.level = level || "";
@@ -55,9 +102,10 @@ function onLive(L) {
   if (!document.hidden) drawSpark();
 }
 
-NC.on(k => {
+NC.on((k, v) => {
   if (k === "live") { verdict(); onLive(D.live); }
   else if (k === "home") verdict();
+  else if (k === "testing") { testing = !!v; circle(testing || brand?.dataset.level === ""); }
 });
 verdict(); drawSpark();
 })();

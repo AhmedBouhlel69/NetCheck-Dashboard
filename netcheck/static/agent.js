@@ -158,19 +158,22 @@
   if (!toggle || !status) return;
 
   let enabled = false, timer = 0, saving = false;
-  const label = state => ({off: "Off", loading: "Loading", ready: "Ready"}[state] || "Off");
+  // The switch is the choice; the pill is what's running. Switched on but Ollama not answering is "Not running", not "Off".
+  const label = (state, on) => state === "off" && on ? "Not running" : ({off: "Off", loading: "Loading", ready: "Ready"}[state] || "Off");
 
   function update(value) {
     enabled = !!value.enabled;
     const state = value.state || "off";
-    status.dataset.state = state;
+    status.dataset.state = state === "off" && enabled ? "down" : state;
     if (panel) {
       panel.dataset.ollamaEnabled = String(enabled);
       panel.dataset.ollamaState = state;
     }
     if (!saving) toggle.checked = enabled;
-    const extra = value.message && value.message.replace(/\.$/, "") !== label(value.state) ? ` ${value.message}` : "";
-    status.textContent = label(value.state);
+    const down = enabled && state === "off";
+    const extra = value.message && value.message.replace(/\.$/, "") !== label(state, enabled)
+      ? ` ${value.message}${down && /not reachable/.test(value.message) ? " Start Ollama and Theta connects on its own." : ""}` : "";
+    status.textContent = label(state, enabled);
     status.title = extra.trim();
     const why = document.querySelector("#agentLlmWhy"); if (why) why.textContent = extra.trim();
     stats();

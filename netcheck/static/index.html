@@ -1072,34 +1072,38 @@ details.why > summary:focus-visible { outline: 2px solid var(--focus-ring); outl
 :is([data-investigate], [data-investigate-anomaly], [data-hm="analyst"]):hover:not(:disabled) { box-shadow: 0 4px 18px -5px color-mix(in srgb, var(--ai) 70%, transparent); }
 :root { --ai-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5l2.1 6.4 6.4 2.1-6.4 2.1L12 19.5l-2.1-6.4L3.5 11l6.4-2.1zM19 16l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z'/%3E%3C/svg%3E"); }
 /* Settings: grouped rows, name and description on the left, the control on the right (app.js, reliability.js, agent.js) */
-.set-page { grid-column: 1 / -1; display: grid; gap: 26px; width: 100%; align-content: start; }
-.set-page-in { display: grid; gap: 26px; }
-.set-group { display: grid; gap: 8px; min-width: 0; }
-.set-h { display: flex; align-items: center; gap: 8px; margin: 0 0 0 4px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.set-page, .set-page-in { display: block; columns: 2 400px; column-gap: 24px; }  /* groups flow into two columns on a wide window, one on a narrow one */
+.set-page { grid-column: 1 / -1; width: 100%; }
+#notifyCard.set-page { columns: auto; }
+.set-group { display: grid; gap: 8px; min-width: 0; break-inside: avoid; margin: 0 0 22px; }
+.set-h { display: flex; align-items: center; gap: 7px; margin: 0 0 0 4px; font-size: 12px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: var(--muted); }
 .set-h .ai-ico { width: 14px; height: 14px; }
-.set-list { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
-.set-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 24px; padding: 14px 18px; min-height: 64px; }
+.set-list { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.set-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 20px; padding: 13px 16px; min-height: 52px; }
 .set-list > * + * { border-top: 1px solid var(--line); }
-.set-row.has-ic { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 10px 14px; }
+.set-row.has-ic { grid-template-columns: 34px minmax(0, 1fr) auto; gap: 8px 14px; }
 .set-t { display: grid; gap: 3px; min-width: 0; }
 .set-name { font-size: 14px; font-weight: 600; color: var(--text); line-height: 1.35; }
 label.set-name { cursor: pointer; }
 .set-t > p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--text-2); max-width: 68ch; text-wrap: pretty; }
 .set-t > p:empty { display: none; }
-.set-msg { font-size: 12px !important; color: var(--muted) !important; }
+.set-msg { font-size: 11.5px !important; color: var(--muted) !important; }
+.set-msg:empty { display: none; }
 .set-msg.is-err { color: var(--critical-text) !important; }
 .set-t .note { margin-top: 6px; }
 .set-ctl { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .set-ctl select { min-width: 150px; }
-.set-ic { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--surface-2); border: 1px solid var(--line); color: var(--text-2); }
-.set-ic svg { width: var(--icon-nav); height: var(--icon-nav); fill: none; stroke: currentColor; stroke-width: var(--icon-stroke); stroke-linecap: round; stroke-linejoin: round; }
+.set-ic { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: var(--surface-2); border: 1px solid var(--line); color: var(--text-2); }
+.set-ic svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: var(--icon-stroke); stroke-linecap: round; stroke-linejoin: round; }
 .set-ic.is-app { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); }
 .set-ic.is-app.is-off { color: var(--muted); background: var(--surface-2); border-color: var(--line); }
-a.set-row.is-link { color: inherit; text-decoration: none; transition: background .15s ease; }
+a.set-row.is-link { color: inherit; text-decoration: none; transition: background .15s ease; padding-block: 12px; }
+a.set-row.is-link .set-t { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+a.set-row.is-link .set-t > p { font-size: 11.5px; color: var(--muted); text-align: right; }
 a.set-row.is-link:hover { background: var(--surface-2); }
 a.set-row.is-link:hover .set-chev { color: var(--text); transform: translateX(2px); }
 a.set-row.is-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
-.set-chev { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; color: var(--muted); transition: transform .15s ease, color .15s ease; }
+.set-chev { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; color: var(--muted); transition: transform .15s ease, color .15s ease; }
 .set-foot { margin: 2px 0 0 4px; font-size: 12px; color: var(--muted); }
 .set-more { margin-top: 4px; font-size: 12.5px; color: var(--text-2); }
 .set-more summary { width: fit-content; cursor: pointer; color: var(--muted); font-size: 12px; list-style: none; display: inline-flex; align-items: center; gap: 4px; border-radius: var(--radius-xs); }
@@ -1108,15 +1112,15 @@ a.set-row.is-link:focus-visible { outline: 2px solid var(--focus-ring); outline-
 .set-more[open] summary::before { transform: rotate(45deg); }
 .set-more summary:hover { color: var(--text); }
 .set-more summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.set-more p { margin: 6px 0 0; line-height: 1.55; max-width: 68ch; }
+.set-more p { margin: 4px 0 0; line-height: 1.45; max-width: 68ch; }
 /* the switch: a checkbox with role="switch" */
 input[type="checkbox"].sw { appearance: none; -webkit-appearance: none; position: relative; display: inline-block; flex: none; margin: 0; padding: 0;
-  width: 40px; height: 24px; min-block-size: 0; border-radius: 99px; border: 1px solid var(--line-2); background: var(--surface-3); cursor: pointer;
+  width: 34px; height: 20px; min-block-size: 0; border-radius: 99px; border: 1px solid var(--line-2); background: var(--surface-3); cursor: pointer;
   transition: background-color .18s ease, border-color .18s ease; }
-input[type="checkbox"].sw::before { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%;
+input[type="checkbox"].sw::before { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
   background: var(--text-2); box-shadow: var(--shadow-raised); transition: transform .2s cubic-bezier(.2, .8, .2, 1), background-color .18s ease; }
 input[type="checkbox"].sw:checked { background: var(--accent); border-color: var(--accent); }
-input[type="checkbox"].sw:checked::before { transform: translateX(16px); background: #fff; }
+input[type="checkbox"].sw:checked::before { transform: translateX(14px); background: #fff; }
 input[type="checkbox"].sw:checked::after { content: none; }
 input[type="checkbox"].sw:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 55%, var(--line-2)); }
 input[type="checkbox"].sw:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
@@ -1128,14 +1132,16 @@ input[type="checkbox"].sw:disabled { opacity: .55; cursor: progress; }
 }
 @media (prefers-reduced-motion: reduce) { input[type="checkbox"].sw, input[type="checkbox"].sw::before { transition: none; } }
 /* phone view: QR next to the address and PIN */
-.set-lan { grid-template-columns: 132px minmax(0, 1fr); align-items: start; gap: 18px 22px; }
-.set-lan .set-qr svg { display: block; width: 132px; height: 132px; border-radius: 10px; border: 1px solid var(--line); }
-.set-lan .set-qr p { margin: 8px 0 0; font-size: 11.5px; line-height: 1.45; color: var(--muted); }
-.set-fields { display: grid; gap: 14px; min-width: 0; align-content: start; }
+.set-lan { grid-template-columns: 116px minmax(0, 1fr); align-items: start; gap: 14px 20px; }
+.set-lan .set-qr svg { display: block; width: 116px; height: 116px; border-radius: 10px; border: 1px solid var(--line); }
+.set-lan .set-qr p { margin: 7px 0 0; font-size: 11.5px; line-height: 1.4; color: var(--muted); }
+.set-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; min-width: 0; align-content: start; }
+.set-fields > :first-child, .set-fields > .set-more { grid-column: 1 / -1; }
+
 .set-field { display: grid; gap: 3px; min-width: 0; }
-.set-field > span { font-size: 12px; color: var(--muted); }
+.set-field > span { font-size: 11.5px; color: var(--muted); }
 .set-field > div { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
-.set-field b { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; min-width: 0; }
+.set-field b { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; min-width: 0; }
 .set-field b.pin { letter-spacing: .16em; }
 /* Explanations: status pill with a state dot */
 #agentLlmStatus { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; padding: 4px 10px; font-size: 12.5px; font-weight: 500; border: 1px solid var(--line);
@@ -1144,11 +1150,13 @@ input[type="checkbox"].sw:disabled { opacity: .55; cursor: progress; }
 #agentLlmStatus[data-state="ready"] { color: var(--text); border-color: var(--ai-line); }
 #agentLlmStatus[data-state="ready"]::before { background: var(--good); }
 #agentLlmStatus[data-state="loading"]::before { background: var(--warning); }
+#agentLlmStatus[data-state="down"] { color: var(--text); border-color: color-mix(in srgb, var(--warning) 45%, var(--line)); }
+#agentLlmStatus[data-state="down"]::before { background: var(--warning); }
 #agentLlmStatus[data-state="error"]::before { background: var(--critical); }
 #agentLlmPanel[data-ollama-enabled="false"] .set-row:has(#agentLlmModel) { opacity: .6; }
 /* theme picker: three small previews */
-.theme-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 260px)); gap: 12px; }
-.theme-pick button { --outer-radius: var(--radius-xl); --preview-inset: 9px; display: grid; gap: 10px; padding: 8px 8px 11px; min-block-size: 0; border-radius: var(--outer-radius); border: 1px solid var(--border-default); background: var(--surface);
+.theme-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 168px)); gap: 12px; }
+.theme-pick button { --outer-radius: var(--radius-xl); --preview-inset: 6px; display: grid; gap: 6px; padding: 6px 6px 9px; min-block-size: 0; border-radius: var(--outer-radius); border: 1px solid var(--border-default); background: var(--surface);
   color: var(--text-2); text-align: left; transition: border-color .15s ease, box-shadow .15s ease, color .15s ease; }
 .theme-pick button:hover:not([aria-pressed="true"]) { border-color: var(--line-2); color: var(--text); background: var(--surface); }
 .theme-pick button[aria-pressed="true"] { border-color: var(--border-selected); box-shadow: 0 0 0 1px var(--border-selected); color: var(--text); }
@@ -1161,8 +1169,8 @@ input[type="checkbox"].sw:disabled { opacity: .55; cursor: progress; }
 .tp-win::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 17%; background: var(--w-side); border-right: 1px solid var(--w-line); }
 .tp-win::after { content: ""; position: absolute; left: 25%; right: 8%; top: 18%; height: 40%; border-radius: 5px; border: 1px solid var(--w-line);
   background: linear-gradient(var(--w-accent) 0 0) 9% 30% / 34% 9% no-repeat, linear-gradient(var(--w-line) 0 0) 9% 62% / 58% 7% no-repeat, var(--w-card); }
-.tp-name { display: flex; align-items: center; gap: 7px; padding: 0 4px; font-size: 13px; font-weight: 500; }
-.tp-name svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: var(--icon-stroke); stroke-linecap: round; stroke-linejoin: round; }
+.tp-name { display: flex; align-items: center; gap: 6px; padding: 0 3px; font-size: 12.5px; font-weight: 500; }
+.tp-name svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: var(--icon-stroke); stroke-linecap: round; stroke-linejoin: round; }
 .theme-pick button[aria-pressed="true"] .tp-name { font-weight: 600; }
 .theme-pick button[aria-pressed="true"] .tp-name svg { color: var(--accent); }
 @media (max-width: 600px) {
@@ -1611,7 +1619,7 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
 <header>
   <a href="#overview" class="hdr-brand" aria-label="Theta home">
     <!-- theta-mark --><svg class="brand-mark" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 13 74 38" role="img" aria-label="Theta" xmlns:c2pa="http://c2pa.org/manifest">
-  <!-- Ring and signal use currentColor: set `color` to #E4E9F2 on dark, #1B2030 on light. -->
+  <!-- The ring uses currentColor: set `color` to #E4E9F2 on dark, #1B2030 on light. The moon is the header's live status light (brand.css, topbar.js). -->
   <defs>
     <linearGradient id="theta-planet" x1="22" y1="48" x2="50" y2="15" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#648DF5"/>
@@ -1643,19 +1651,14 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
     </mask>
   </defs>
 
-  <!-- signal trail sweeping in along the orbit -->
-  <g fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round">
-    <path d="M2.80 28.06 L2.91 27.96 L3.02 27.86 L3.12 27.77 L3.23 27.68 L3.34 27.60 L3.45 27.52 L3.56 27.45 L3.67 27.38 L3.77 27.31 L3.88 27.24 L3.99 27.18 L4.10 27.12" opacity="0.35"/>
-    <path d="M6.10 26.22 L6.37 26.13 L6.63 26.03 L6.90 25.94 L7.17 25.86 L7.43 25.77 L7.70 25.69 L7.97 25.61 L8.23 25.54 L8.50 25.46 L8.77 25.39 L9.03 25.32 L9.30 25.25" opacity="0.6"/>
-    <path d="M11.00 24.86 L11.62 24.73 L12.23 24.61 L12.85 24.49 L13.47 24.38 L14.08 24.28 L14.70 24.18 L15.32 24.08 L15.93 23.99 L16.55 23.90 L17.17 23.82 L17.78 23.74 L18.40 23.67" opacity="0.92"/>
-  </g>
-
-
   <!-- back of ring, with a clean gap around the planet -->
   <path d="M6.800000000000001 29.3 a29.2 5.6 0 1 0 58.4 0 a29.2 5.6 0 1 0 -58.4 0Z M9.2 29.0 a26.8 4.3 0 1 0 53.6 0 a26.8 4.3 0 1 0 -53.6 0Z" fill="currentColor" fill-rule="evenodd" mask="url(#theta-back)"/>
 
+  <!-- moon, back copy: hidden behind the planet while it orbits the far side -->
+  <g class="theta-moon"><circle class="theta-ping" cx="69.6" cy="29.3" r="2.8" opacity="0"/><circle class="theta-moon-dot" cx="69.6" cy="29.3" r="2.8" fill="#36BFA5"/></g>
+
   <!-- planet: gradient, sphere shading, rim light, sliced by the ring's shadow -->
-  <g mask="url(#theta-cut)">
+  <g class="theta-planet" mask="url(#theta-cut)">
     <ellipse cx="36" cy="32" rx="15.5" ry="17" fill="url(#theta-planet)"/>
     <ellipse cx="36" cy="32" rx="15.5" ry="17" fill="url(#theta-shade)"/>
     <ellipse cx="36" cy="32" rx="15.5" ry="17" fill="url(#theta-rim)" mask="url(#theta-crescent)"/>
@@ -1668,8 +1671,8 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
     <path d="M6.800000000000001 29.3 a29.2 5.6 0 1 0 58.4 0 a29.2 5.6 0 1 0 -58.4 0Z M9.2 29.0 a26.8 4.3 0 1 0 53.6 0 a26.8 4.3 0 1 0 -53.6 0Z" fill="#36BFA5" fill-rule="evenodd" clip-path="url(#theta-front)"/>
   </g>
 
-  <!-- moon / insight -->
-  <circle cx="69.6" cy="29.3" r="2.1" fill="#36BFA5"/>
+  <!-- moon, front copy: drawn over the planet on the near half of the orbit -->
+  <g clip-path="url(#theta-front)"><g class="theta-moon"><circle class="theta-moon-dot" cx="69.6" cy="29.3" r="2.8" fill="#36BFA5"/></g></g>
 <metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTo3MDZmMmUyZC02OWUyLTQ0Y2QtYTA2NS02MjA2ZGUwZThiM2EAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaNNDUUz6pA8Gw+rKNivVwj0AAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDphYjFjNjZhZi1iY2RjLTRkZDYtODY3OS1mNjc2YzdhNjY5MzBscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoYlQqYgfEJFfL0B4r5kTbYQAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggdPiUv9KSe5gdNUuAwt07pOmdeKjhWDQLIACKTDU29nGkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaDz4E4jw9tCUQBN4O54nuV0AAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIASFhQexn/13AxOE9lBGk9dRrA4ESuOZJUn2wpQYuIopZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GQ+wZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjcwNmYyZTJkLTY5ZTItNDRjZC1hMDY1LTYyMDZkZTBlOGIzYS9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjYzYTNhY2MzLTc4MjYtNDY1Ny05NDdmLTVhNGRiOTFlYmZiN3JjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCB0+JS/0pJ7mB01S4DC3Tuk6Z14qOFYNAsgAIpMNTb2caJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFgghQ7HKOtF8UvQM//+cO23IoGYYfScSc4hy0WhPksYPj6iY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggLERmGrC9wZ5fkHOPN7G6cq+xGk1sAsHnIcEYi8pw0u50Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQGkgPzZCc6bFnMc54ChX9zH++4btBuvxiluGoDGnC4MZNPrv+SfsxjPTLge5hie5618uq8o9yArRwIR4i2DBYfA=</c2pa:manifest></metadata></svg><!-- /theta-mark -->
     <h1>Theta</h1>
   </a>
@@ -2081,6 +2084,7 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
 <div class="module" data-mod="settings" hidden>
   <div class="mod-head"><h2 class="mod-title">Settings</h2><span class="sub">How Theta runs, phone view and notifications.</span></div>
   <div class="set-page" data-v="main">
+    <section class="set-group"><h3 class="set-h">This PC</h3>
     <div class="set-list">
       <div class="set-row has-ic">
         <span class="set-ic is-app" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 5 12 2.5-6h4"/></svg></span>
@@ -2090,9 +2094,8 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
           <button type="button" id="btnQuit" class="btn-icon danger"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9"/><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/></svg><span>Quit</span></button>
         </div>
       </div>
+      <div id="appStart"><div class="set-row"><div class="set-t"><b class="set-name">Start with Windows</b><p>Checking…</p></div></div></div>
     </div>
-    <section class="set-group"><h3 class="set-h">Startup</h3>
-      <div class="set-list" id="appStart"><div class="set-row"><div class="set-t"><b class="set-name">Start with Windows</b><p>Checking…</p></div></div></div>
     </section>
     <section class="set-group"><h3 class="set-h">Phone view</h3>
       <div class="set-list" id="appLan"><div class="set-row"><div class="set-t"><b class="set-name">Phone view</b><p>Checking…</p></div></div></div>
@@ -2136,15 +2139,6 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
       </div>
       <p class="set-foot">System follows your Windows setting. Your choice is saved in this browser.</p>
     </section>
-    <section class="set-group"><h3 class="set-h">Elsewhere in Theta</h3>
-      <div class="set-list">
-        <a class="set-row is-link" href="#connection/router"><div class="set-t"><span class="set-name">Router login</span><p>Internet › Router login</p></div><svg class="set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
-        <a class="set-row is-link" href="#insights"><div class="set-t"><span class="set-name">Data plan and billing day</span><p>Reports › Forecast, top of the card</p></div><svg class="set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
-        <a class="set-row is-link" href="#connection/speed"><div class="set-t"><span class="set-name">Scheduled speed tests</span><p>Internet › Speed test</p></div><svg class="set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
-        <a class="set-row is-link" href="#mobile"><div class="set-t"><span class="set-name">Saved router spots</span><p>Internet › Mobile signal, Placement mode</p></div><svg class="set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
-        <a class="set-row is-link" href="#devices"><div class="set-t"><span class="set-name">Device names</span><p>Devices › click a device, then Rename</p></div><svg class="set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
-      </div>
-    </section>
     <section class="set-group"><h3 class="set-h">About</h3>
       <div class="set-list">
         <div class="set-row theta-about">
@@ -2155,6 +2149,15 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
             <a href="https://github.com/AhmedBouhlel69/theta-router-manager" target="_blank" rel="noopener noreferrer">GitHub repository</a>
           </div>
         </div>
+      </div>
+    </section>
+    <section class="set-group"><h3 class="set-h">Elsewhere in Theta</h3>
+      <div class="set-list">
+        <a class="set-row is-link" href="#connection/router"><div class="set-t"><span class="set-name">Router login</span><p>Internet › Router login</p></div><svg class="set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+        <a class="set-row is-link" href="#insights"><div class="set-t"><span class="set-name">Data plan and billing day</span><p>Reports › Forecast, top of the card</p></div><svg class="set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+        <a class="set-row is-link" href="#connection/speed"><div class="set-t"><span class="set-name">Scheduled speed tests</span><p>Internet › Speed test</p></div><svg class="set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+        <a class="set-row is-link" href="#mobile"><div class="set-t"><span class="set-name">Saved router spots</span><p>Internet › Mobile signal, Placement mode</p></div><svg class="set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+        <a class="set-row is-link" href="#devices"><div class="set-t"><span class="set-name">Device names</span><p>Devices › click a device, then Rename</p></div><svg class="set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
       </div>
     </section>
   </div>

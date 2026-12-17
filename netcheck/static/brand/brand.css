@@ -1,4 +1,4 @@
-/* The ring and trail inherit the active theme. */
+/* The ring inherits the active theme. */
 .brand-mark {
   height: 30px;
   width: auto;
@@ -6,25 +6,64 @@
   color: #1B2030;
   overflow: visible;
 }
-.hdr-brand h1 { font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
-:root[data-theme="dark"] .brand-mark {
-  color: #E4E9F2;
-  filter: drop-shadow(0 0 10px rgb(161 138 245 / .35));
-}
+:root[data-theme="dark"] .brand-mark { color: #E4E9F2; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .brand-mark {
-    color: #E4E9F2;
-    filter: drop-shadow(0 0 10px rgb(161 138 245 / .35));
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .hdr-brand .brand-mark > circle:last-of-type {
-    transform-box: fill-box;
-    transform-origin: center;
-    transition: transform .4s ease;
-  }
-  .hdr-brand:hover .brand-mark > circle:last-of-type { transform: scale(1.35); }
+  :root:not([data-theme="light"]) .brand-mark { color: #E4E9F2; }
 }
 
-.set-row.theta-about { grid-template-columns: 96px minmax(0, 1fr); gap: 14px; }
+/* The header's brand: a larger mark and name, lit from behind by the planet's own atmosphere,
+   a soft violet-to-blue glow that breathes slowly, brightens on hover and dims when the internet is down. */
+.hdr-brand { --atmo: .3; position: relative; isolation: isolate; gap: 11px; padding-left: 16px; }
+:root[data-theme="dark"] .hdr-brand { --atmo: .55; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hdr-brand { --atmo: .55; } }
+.hdr-brand .brand-mark { height: 34px; }
+.hdr-brand h1 { font-size: 19px; font-weight: 700; letter-spacing: -.022em; }
+.hdr-brand::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  left: 48px; top: 50%; width: 150px; height: 62px;   /* centred on the planet: 16px padding, then 36/74 of the mark's 66px */
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, rgb(161 138 245 / var(--atmo)), rgb(100 141 245 / calc(var(--atmo) * .45)) 48%, rgb(88 189 213 / calc(var(--atmo) * .12)) 72%, transparent);
+  transition: opacity .9s ease, filter .9s ease;
+}
+.hdr-brand:hover::before { filter: brightness(1.35) saturate(1.2); }
+.hdr-brand[data-level="critical"]::before { opacity: .35; filter: saturate(.2); }
+@media (prefers-reduced-motion: no-preference) {
+  .hdr-brand::before { animation: theta-atmo 7s ease-in-out infinite; }
+}
+@keyframes theta-atmo { 50% { transform: translate(-50%, -50%) scale(1.08, 1.12); } }
+@media (min-width: 901px) and (max-width: 1200px) {   /* the narrow sidebar: mark only, centred over the icons */
+  .hdr-brand { padding-left: 0; }
+  .hdr-brand .brand-mark { height: 32px; }
+  .hdr-brand::before { left: 50%; width: 110px; height: 60px; }
+}
+@media (max-width: 900px) {
+  .hdr-brand { padding-left: 0; }
+  .hdr-brand .brand-mark { height: 30px; }
+  .hdr-brand h1 { font-size: 18px; }
+  .hdr-brand::before { left: 29px; width: 110px; height: 54px; }
+}
+
+/* The moon is the header's live status light: teal while all is well, then the verdict's colour
+   (topbar.js sets data-level on .hdr-brand). It pings softly, faster the worse things are; it orbits
+   the planet on arrival, on hover and while a check runs (topbar.js). */
+.brand-mark .theta-moon { transform-box: fill-box; transform-origin: center; }
+.brand-mark .theta-moon-dot, .brand-mark .theta-ping { fill: var(--moon, #36BFA5); transition: fill .6s ease; }
+.brand-mark :is(.theta-ping, .theta-moon-dot) { transform-box: fill-box; transform-origin: center; }
+.brand-mark .theta-planet { transition: filter .9s ease, opacity .9s ease; }
+.hdr-brand[data-level="warning"] { --moon: var(--status-warning, #e0a400); --ping: 2.6s; }
+.hdr-brand[data-level="serious"] { --moon: var(--serious, #e5732a); --ping: 1.8s; }
+.hdr-brand[data-level="critical"] { --moon: var(--critical, #e5484d); --ping: 1.2s; }
+.hdr-brand[data-level="critical"] .theta-planet { filter: saturate(.3) brightness(.8); }   /* the world dims while it's down */
+.hdr-brand[data-level=""] { --moon: #8a919c; }   /* checking, before the first verdict */
+@media (prefers-reduced-motion: no-preference) {
+  .hdr-brand .theta-ping { animation: theta-ping var(--ping, 4.5s) cubic-bezier(.2, .6, .3, 1) infinite; }
+  .hdr-brand[data-orbit] .theta-ping { animation: none; }
+}
+@keyframes theta-ping {
+  0% { opacity: .6; transform: scale(1); }
+  70%, 100% { opacity: 0; transform: scale(2.8); }
+}
+
+.set-row.theta-about { grid-template-columns: 56px minmax(0, 1fr); gap: 12px; }
+.theta-about img { width: 56px; height: 56px; }
 .theta-about .set-t { overflow-wrap: anywhere; }
