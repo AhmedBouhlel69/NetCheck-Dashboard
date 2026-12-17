@@ -30,6 +30,7 @@ from .audit import KPIS as AUDIT_KPIS, GROUPS as AUDIT_GROUPS, Audit, to_csv_row
 from .agent.timeline import recent_timeline
 from .agent.service import InvestigationService, summary as investigation_summary
 from .agent.llm import MODEL_OPTIONS, Narrator
+from .agent import assistant, chat_state, chat_stats
 from .agent.interpreter import ChartRequest, interpret
 from .behavior import Behavior
 from .control import Control, valid_mac
@@ -1544,6 +1545,27 @@ async def opt_apply(req: ActionReq):
     return res
 
 
+def _fix_effects() -> dict:
+    """Before and after each applied fix, with its "Did it help?" text (Qwen's only when it is on and passes the checks)."""
+    from .agent import fixcheck
+    applied = fixcheck.applied_fixes()
+    out = {}
+    for action, info in applied.items():
+        if not isinstance(info, dict) or not info.get("at"):
+            continue
+        try:
+            result = fixcheck.before_after(investigations.db_path, action, float(info["at"]), others=applied)
+            out[action] = investigations.fix_effect(result)
+        except Exception as e:  # one unreadable fix must not hide the others
+            print("fix effect error:", action, e)
+    return out
+
+
+@app.get("/api/optimize/effects")
+async def opt_effects():
+    return await asyncio.to_thread(_fix_effects)
+
+
 @app.post("/api/optimize/undo")
 async def opt_undo(req: ActionReq):
     res = await asyncio.to_thread(optimize.undo, req.id)
@@ -1990,9 +2012,8 @@ class LearnReq(BaseModel):
     intent: str
 
 
-@app.post("/api/analyst/ask")
-def analyst_ask(req: AskReq):
-    answer = _clean(analyst.ask(req.q, req.context, req.intent))
+def _investigation_for(answer: dict, q: str) -> dict:
+    """An answer about why it was slow, an outage or Wi-Fi vs internet can start an investigation of its time window."""
     intent = (answer.get("understood") or {}).get("intent")
     if intent in {"why_slow", "outages", "wifi_or_internet"}:
         now = time.time()
@@ -2008,10 +2029,15 @@ def analyst_ask(req: AskReq):
             start = end - 24 * 3600
         answer["investigation"] = {
             "intent": intent,
-            "objective": f"Investigate analyst question: {req.q.strip()[:220]}",
+            "objective": f"Investigate analyst question: {q.strip()[:220]}",
             "window": {"start": start, "end": end},
         }
     return answer
+
+
+@app.post("/api/analyst/ask")
+def analyst_ask(req: AskReq):
+    return _investigation_for(_clean(analyst.ask(req.q, req.context, req.intent)), req.q)
 
 
 @app.post("/api/investigations")
@@ -2076,7 +2102,48 @@ def narrator_feedback(investigation_id: str, req: NarratorFeedbackReq):
 @app.post("/api/agent/interpret")
 def interpret_charts(req: ChartRequest):
     job = investigations.get(req.investigation_id) if req.investigation_id and req.notes else None
-    return interpret(req, narrator, job)
+    result = assistant.interpret_masked(req, narrator, analyst, job)
+    chat_stats.record(result)
+    return result
+
+
+@app.post("/api/agent/assistant/ask")
+def assistant_ask(req: assistant.AssistantRequest):
+    """The one Assistant: the picked charts or the history, whichever the router picks (`netcheck/agent/assistant.py`)."""
+    job = investigations.get(req.investigation_id) if req.investigation_id and req.notes else None
+    result = assistant.ask(req, narrator, analyst, job)
+    for part in result.get("parts") or [result]:
+        if part.get("origin") == "history":
+            _investigation_for(part, part.get("understood", {}).get("question") or req.question)
+    chat_stats.record(result)
+    return _clean(result)
+
+
+class AssistantOpenReq(BaseModel):
+    open: bool
+
+
+@app.post("/api/agent/assistant")
+def assistant_open(req: AssistantOpenReq):
+    """The chat panel opened (or closed, or is still open): load the model and keep it loaded while it is."""
+    narrator.hold(req.open)
+    return {"open": req.open, "state": narrator.status().get("state")}
+
+
+class ChatEndReq(BaseModel):
+    id: str
+
+
+@app.post("/api/agent/chat/end")
+def chat_end(req: ChatEndReq):
+    """The panel closed or began a new snapshot: forget the conversation's memory now."""
+    return {"ended": chat_state.end(req.id)}
+
+
+@app.post("/api/agent/interpret/stop")
+def interpret_stop():
+    """The Stop button: end the chat answer being written, which closes the model call."""
+    return {"stopped": narrator.cancel()}
 
 
 @app.get("/api/agent/narrator")
@@ -2163,7 +2230,7 @@ def notifications(days: int = 7):
 @app.get("/api/agent/overview")
 def agent_overview():
     """Everything the local model has written lately, for the Home card and Settings."""
-    return investigations.ai_overview(narrator.status(), days=7)
+    return {**investigations.ai_overview(narrator.status(), days=7), "chat": chat_stats.snapshot()}
 
 
 @app.get("/api/analyst/brief")

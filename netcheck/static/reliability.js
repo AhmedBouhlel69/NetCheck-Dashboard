@@ -289,11 +289,14 @@ function render() {
     } catch (err) { NC.toast("Couldn't save recovery setting: " + err.message, {tone: "error"}); load(); }
   };
   document.querySelectorAll("[data-notify]").forEach(cb => cb.onchange = async () => {
+    const id = cb.id;
+    NC.motion.toggle.pending(cb);
     try {
       await api("/api/notify/settings", {method: "POST", body: JSON.stringify({id: cb.dataset.notify, on: cb.checked})});
       NC.toast("Notification preference saved");
-      load();
-    } catch (err) { cb.checked = !cb.checked; NC.toast("Couldn't save setting: " + err.message, {tone: "error"}); }
+      await load();  // redraws the list; the ring then goes on the new switch
+      NC.motion.toggle.settle("#" + id, true);
+    } catch (err) { cb.checked = !cb.checked; NC.toast("Couldn't save setting: " + err.message, {tone: "error"}); NC.motion.toggle.settle(cb, false); }
   });
   $("#btnNotifyTest").onclick = async e => { const b = e.target; b.disabled = true; b.classList.add("spin");
     try { await api("/api/notify/test", {method: "POST"}); notifyMsg = "Sent. Check the Windows notifications corner."; NC.toast("Test notification sent"); }

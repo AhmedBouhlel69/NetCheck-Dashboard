@@ -73,6 +73,15 @@ EVAL = {
                      "how much is an iphone", "tell me a story", "what day is christmas", "solve x plus 3 equals 5"],
 }
 
+# Topics added with the merged Assistant (Phase 5), scored on their own so the line above keeps meaning what it did.
+EVAL_NEW = {
+    "activity": ["can I play valorant on this connection", "is the line good for a teams meeting", "will 4k streaming work fine",
+                 "good enough for working from home", "can we video chat without it freezing", "is this ok for twitch",
+                 "will my online game lag"],
+    "fixcheck": ["did the change I made help", "was resetting the modem useful", "is it better since I changed the settings",
+                 "did the dns tweak do anything", "did that fix work", "has the reboot improved anything"],
+}
+
 # (text, expected label start) checked at a fixed "now": Sunday 29 Nov 2026, 15:30
 NOW = datetime(2026, 11, 29, 15, 30)
 TIME_CASES = [
@@ -131,8 +140,15 @@ def main() -> int:
             terms = json.loads((Path(__file__).resolve().parent.parent / "static" / "glossary.json").read_text("utf-8"))["terms"]
         except Exception:
             pass
-        total = right = oos_total = oos_right = unsure = 0
+        total = right = oos_total = oos_right = unsure = new_total = new_right = 0
         misses, conf = [], Counter()
+        for want, qs in EVAL_NEW.items():
+            for q in qs:
+                got = nlu.classify(model, q, devices=DEVS, terms=terms, context=None, now=NOW)["intent"]
+                new_total += 1
+                new_right += got == want
+                if got != want:
+                    misses.append((want, got, 0.0, q))
         for want, qs in EVAL.items():
             for q in qs:
                 r = nlu.classify(model, q, devices=DEVS, terms=terms, context=None, now=NOW)
@@ -149,13 +165,14 @@ def main() -> int:
                     conf[(want, got)] += 1
     print(f"Intent accuracy on unseen phrasings: {right}/{total} = {100 * right / total:.0f}%   (low-confidence answers: {unsure})")
     print(f"Off-topic questions refused:         {oos_right}/{oos_total} = {100 * oos_right / oos_total:.0f}%")
+    print(f"Assistant topics (activity, fix checks): {new_right}/{new_total}")
     for want, got, p, q in misses:
         print(f"  miss: {q!r:55} wanted {want:16} got {got:16} p={p:.2f}")
     print("Time expressions:")
     tb = check_times()
     print("Device names:")
     db = check_devices()
-    return 0 if right / total >= 0.9 and oos_right == oos_total and not tb and not db else 1
+    return 0 if right / total >= 0.9 and oos_right == oos_total and new_right >= new_total - 1 and not tb and not db else 1
 
 
 if __name__ == "__main__":

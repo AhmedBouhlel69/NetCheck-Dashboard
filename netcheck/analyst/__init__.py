@@ -67,12 +67,16 @@ class Analyst:
         return Answer("Something went wrong reading the data", "warning").say(f"({type(e).__name__}: {e}) The rest of NetCheck is unaffected; try again in a moment.").out()
 
     # ---------------------------------------------------------------- the API
-    def ask(self, q: str, context: dict | None = None, force_intent: str | None = None) -> dict:
+    def read(self, q: str, context: dict | None = None) -> dict:
+        """What the question is about (topic, confidence, times, devices), without answering it."""
+        return nlu.classify(self.model, (q or "").strip()[:300], devices=self.data.devices(), terms=self.terms, context=context,
+                            billing_day=self._billing_day())
+
+    def ask(self, q: str, context: dict | None = None, force_intent: str | None = None, r: dict | None = None) -> dict:
         q = (q or "").strip()[:300]
         if not q:
             return Answer("Ask me about your connection", "").say("For example: “Why is it slow?” or “How much data did we use today?”").out()
-        devices = self.data.devices()
-        r = nlu.classify(self.model, q, devices=devices, terms=self.terms, context=context, billing_day=self._billing_day())
+        r = r or self.read(q, context)
         if force_intent in HANDLERS:
             r.update(intent=force_intent, prob=1.0, rule="you chose this topic", topic=TOPICS.get(force_intent, (force_intent,))[0])
         intent, prob = r["intent"], r["prob"]

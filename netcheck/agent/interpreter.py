@@ -1,12 +1,13 @@
 """Snapshot chat with a compatible extractive route for earlier dashboard tabs."""
 import json
+import re
 import threading
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from . import chart_assessment, chart_chat, chart_dialog, uptime_chat
-from .llm import MODEL, Narrator
+from . import chart_assessment, chart_chat, chart_dialog, chat_state, uptime_chat
+from .llm import CHAT, MODEL, WAIT_FOR_MODEL_S, Busy, Narrator
 
 
 Reading = Annotated[str, Field(min_length=1, max_length=300)]
@@ -25,6 +26,9 @@ class ChartRequest(BaseModel):
     history: list[chart_chat.Turn] = Field(default_factory=list, max_length=4)
     investigation_source: int | None = Field(default=None, ge=0, lt=chart_chat.MAX_NOTES)
     investigation_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+    # The page's conversation id: the server remembers the readings in focus, what was said and any open question
+    # under it (`chat_state.py`), so the page needn't resend them. Without one, `history` is used as before.
+    conversation: str | None = Field(default=None, pattern=chat_state.ID.pattern)
 
     @model_validator(mode="after")
     def match_snapshot(self):
@@ -51,21 +55,65 @@ Use the reading exactly as given. For a question about something else choose 0."
 _slot = threading.BoundedSemaphore(1)
 
 
-def interpret(req: ChartRequest, narrator: Narrator, investigation=None) -> dict:
-    result = _interpret(req, narrator, investigation)
-    return chart_dialog.polish(req, result) if req.notes else result
+_ORDINAL = {"first": 0, "1": 0, "second": 1, "2": 1}
 
 
-def _interpret(req: ChartRequest, narrator: Narrator, investigation=None) -> dict:
+def _answer_clarification(req: ChartRequest, state) -> ChartRequest:
+    """A short reply to an open clarifying question ("the router one", "second") becomes that option's own question."""
+    if not state.clarify or not req.question:
+        return req
+    words = re.findall(r"[a-z0-9]+", req.question.lower())
+    if len(words) > 6:
+        return req
+    options = state.clarify["options"]
+    for n, option in enumerate(options):
+        if option["label"].lower().split()[0] in words:
+            return req.model_copy(update={"question": option["question"]})
+    for n, option in enumerate(options):
+        if any(_ORDINAL.get(w) == n for w in words):
+            return req.model_copy(update={"question": option["question"]})
+    return req
+
+
+def interpret(req: ChartRequest, narrator: Narrator, investigation=None, now: float | None = None) -> dict:
+    state = chat_state.get(req.conversation) if req.notes else None
+    asked = req.question
+    if state is not None:
+        if state.turns:
+            turns = [chart_chat.Turn(**t) for t in state.turns[-chat_state.MAX_TURNS:] if all(i < len(req.facts) for i in t["sources"])]
+            req = req.model_copy(update={"history": turns})
+        req = _answer_clarification(req, state)
+    result = _interpret_turn(req, narrator, investigation, now)
+    if state is not None:
+        chat_state.remember(state, req.question, result)
+    return result
+
+
+def _interpret_turn(req: ChartRequest, narrator: Narrator, investigation=None, now: float | None = None) -> dict:
+    if req.notes and req.question:
+        # Misspelt network words ("pign", "uptim") are fixed first, so a typo is answered like the word it meant.
+        req = req.model_copy(update={"question": chart_dialog.correct(req.question)})
+    result = _interpret(req, narrator, investigation, now)
+    return chart_dialog.with_suggestions(req, chart_dialog.polish(req, result)) if req.notes else result
+
+
+def _interpret(req: ChartRequest, narrator: Narrator, investigation=None, now: float | None = None) -> dict:
     context = {}
     assessment = None
+    classify = None
     if req.notes:
         indexes = chart_chat.retrieve(req)
         finding = chart_chat.investigation_note(req, investigation, indexes)
+        if not finding and req.question:
+            # "How was last week?" must not be answered from readings of another time.
+            plan = chart_dialog.period_plan(req, now)
+            if plan:
+                return chart_dialog.reply(req, plan, narrator, _slot)
         if not finding:
             # Conversational questions (overall status, problems, activities,
             # follow-ups and small talk) are planned across the whole snapshot.
-            ask = chart_dialog.understand(req, chart_dialog.classifier(narrator, _slot))
+            classify = chart_dialog.classifier(narrator, _slot)
+            ask = chart_dialog.understand(req, classify)
             plan = chart_dialog.plan(req, ask, indexes)
             if plan:
                 return chart_dialog.reply(req, plan, narrator, _slot)
@@ -90,7 +138,9 @@ def _interpret(req: ChartRequest, narrator: Narrator, investigation=None) -> dic
                 if assessment.direct:
                     return {"source": "measurements", "answer": assessment.text, **context}
 
-    def fallback(reason):
+    def fallback(reason, rejected=None):
+        if rejected:
+            context["rejected"] = rejected
         if assessment:
             context["answer"] = assessment.text
         elif req.notes:
@@ -102,13 +152,15 @@ def _interpret(req: ChartRequest, narrator: Narrator, investigation=None) -> dic
         return fallback("disabled")
     if state["state"] != "ready":
         return fallback("loading" if state["state"] == "loading" else "offline")
-    if state.get("busy") or not _slot.acquire(blocking=False):
+    if classify is not None and classify.spent:
+        return fallback("skipped")   # at most one model call a turn: Qwen already read this question
+    if not _slot.acquire(timeout=WAIT_FOR_MODEL_S):   # another chat turn is still being written
         return fallback("busy")
     try:
         if req.notes:
-            answer = chart_chat.compose(req, narrator, indexes, finding, assessment)
+            answer, why = chart_chat.compose_why(req, narrator, indexes, finding, assessment)
             if not answer:
-                return fallback("unverified")
+                return fallback("unverified", why)
             return {"source": "ollama", "model": MODEL, "answer": answer, **context}
         legacy = isinstance(req.facts, str)
         readings = [s.strip() for s in req.facts.splitlines() if s.strip()] if legacy else req.facts
@@ -121,7 +173,7 @@ def _interpret(req: ChartRequest, narrator: Narrator, investigation=None) -> dic
         if req.question and req.previous_question:
             data["previous_question"] = req.previous_question
         source = json.dumps(data, ensure_ascii=False).replace("<", " ").replace(">", " ")
-        raw = narrator._chat(source, model=MODEL, system=_SYSTEM, schema=schema)
+        raw = narrator._chat(source, model=MODEL, system=_SYSTEM, schema=schema, predict=30, **CHAT)
         result = json.loads(raw)
         if not isinstance(result, dict) or set(result) != {"focus"} or result["focus"] not in list(options):
             return fallback("unverified")
@@ -131,6 +183,8 @@ def _interpret(req: ChartRequest, narrator: Narrator, investigation=None) -> dic
         return {"source": "ollama", "model": MODEL, "index": int(focus) - 1}
     except (ValueError, TypeError, KeyError, AttributeError):
         return fallback("unverified")
+    except Busy:   # the model was still writing something else after the wait
+        return fallback("busy")
     except (OSError, TimeoutError):
         return fallback("offline")
     finally:

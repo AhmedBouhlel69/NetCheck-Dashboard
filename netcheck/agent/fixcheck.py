@@ -222,7 +222,115 @@ def before_after(db: Path, action: str, at: float, now: float | None = None,
     if blur:
         notes.append("Also applied inside these windows: " + ", ".join(sorted(blur)) + ". Their effects are mixed in.")
     return {"action": action, "at": at, "before_watched_s": before["watched_s"], "after_watched_s": after["watched_s"],
-            "rows": rows, "overall": _overall(rows) if keys else "can't be checked from history", "notes": notes}
+            "rows": rows, "overall": _overall(rows) if keys else "can't be checked from history", "notes": notes,
+            "others_in_window": sorted(blur)}
+
+
+# ---------------------------------------------------------------- plain words ("Did it help?" on the Optimize page)
+# What each fix is called in a sentence, and each metric in everyday words. The local model sees only these words and
+# the numbers code formats; never ids, units it could misread, device names or router text. Words that name an incident
+# cause ("busy network", "Wi-Fi connection", "weak signal", "mobile network") are avoided: the narrator's guard rejects
+# any answer that names one, so facts that invite it would only waste the model call.
+ACTION_NAMES = {
+    "metered": "marking the Wi-Fi as a metered connection",
+    "dns": "switching DNS servers",
+    "mtu": "changing the packet size",
+    "tcp": "tuning the Windows download settings",
+    "wifi": "changing the Wi-Fi adapter settings",
+    "do_cap": "capping Windows Update downloads",
+    "upload_cap": "capping this PC's uploads",
+    "reboot": "restarting the router",
+}
+PLAIN_METRICS = {
+    "latency_p50": "the usual delay to the internet",
+    "latency_p95": "the slowest delays to the internet",
+    "jitter": "how much the delay jumped around",
+    "loss": "data lost on the way",
+    "wifi_p95": "the slowest delays between this PC and the router",
+    "busy_latency_p95": "delays while downloads were running",
+    "wifi_incidents_per_day": "times this PC lost the router each day",
+    "outages_per_day": "internet outages each day",
+    "speed_down": "download speed",
+    "speed_up": "upload speed",
+    "load_down_ms": "delay during download tests",
+    "load_up_ms": "delay during upload tests",
+    "router_api_p95": "the router's slowest responses",
+    "router_fail": "router readings that failed",
+    "wan_mb_per_day": "mobile data used each day",
+    "endc": "time with 5G connected",
+    "nr_sinr": "5G signal quality",
+}
+_PLAIN_UNITS = {"ms": " ms", "%": "%", "/day": "", "Mb/s": " Mb/s", "MB/day": " MB", "dB": " dB"}
+NARRATED = ("helped", "made things worse", "mixed: some measurements better, some worse", "no clear change")
+TIME_OF_DAY_NOTE = "how the internet is used and how fast it is also change with the time of day and the day of the week"
+MIXED_IN_NOTE = "another change was made in the same days, so its effect is mixed in"
+RESTART_NOTE = "a restart helps for a while at most"
+
+
+def _plain_value(v: float, unit: str) -> str:
+    """A number as people read it: 28 ms, 1.5%, 0.7 (a count per day), 410 MB, 20.9 GB."""
+    if unit == "MB/day" and abs(v) >= 1000:
+        return f"{v / 1000:.1f} GB"
+    text = f"{v:.0f}" if abs(v) >= 10 else f"{v:.1f}".removesuffix(".0")
+    return text + _PLAIN_UNITS.get(unit, " " + unit)
+
+
+def _change_sentence(row: dict) -> str:
+    verb = "fell" if row["after"] < row["before"] else "rose"
+    return (f"{PLAIN_METRICS[row['key']]} {verb} from {_plain_value(row['before'], row['unit'])} to "
+            f"{_plain_value(row['after'], row['unit'])}, which is {row['result']}")
+
+
+def _cap(text: str) -> str:
+    return text[:1].upper() + text[1:]
+
+
+def effect_text(r: dict) -> dict[str, Any]:
+    """The code-written words for one before/after result.
+
+    headline   the verdict, written by code ("Things improved after changing the Wi-Fi adapter settings.")
+    fixed      headline plus every change and caveat in plain sentences: the standard text
+    facts      what the local model may explain after the headline, or None when there is nothing to explain
+    """
+    name = ACTION_NAMES.get(r["action"], "this change")
+    overall = r.get("overall", "")
+    headline = {
+        "helped": f"Things improved after {name}.",
+        "made things worse": f"Things got worse after {name}.",
+        "mixed: some measurements better, some worse": f"Some things improved and some got worse after {name}.",
+        "no clear change": f"Nothing changed clearly after {name}.",
+        "not enough data yet": f"It's too early to tell whether {name} helped.",
+    }.get(overall, f"NetCheck can't check {name} from its history.")
+    changed = [_change_sentence(row) for row in r.get("rows", []) if row.get("result") in ("better", "worse")]
+    same = [PLAIN_METRICS[row["key"]] for row in r.get("rows", []) if row.get("result") == "no clear change"]
+    caution = []
+    if r.get("others_in_window"):
+        caution.append(MIXED_IN_NOTE)
+    if r.get("action") == "reboot":
+        caution.append(RESTART_NOTE)
+    if changed:
+        caution.append(TIME_OF_DAY_NOTE)
+
+    lines = [headline] + [_cap(s) + "." for s in changed]
+    if same:
+        lines.append(_cap(" and ".join(same[:3]) if len(same) <= 2 else ", ".join(same[:-1]) + " and " + same[-1])
+                     + " stayed about the same.")
+    if r.get("others_in_window"):
+        others = [ACTION_NAMES.get(k, k) for k in r["others_in_window"]]
+        lines.append(f"{_cap(' and '.join(others))} also happened in the same days, so their effects are mixed in.")
+    if changed:
+        lines.append(_cap(TIME_OF_DAY_NOTE) + ", so a before and after comparison is a hint, not proof.")
+    if overall not in NARRATED:
+        # Code-written reasons only (watched hours, the DNS note); the mixed-in note is written above with names.
+        lines += [n for n in r.get("notes", []) if not n.startswith("Also applied inside")]
+    elif r.get("action") in ACTION_NOTES:
+        lines.append(ACTION_NOTES[r["action"]])
+
+    facts = None
+    if overall in NARRATED and (changed or same):
+        facts = {key: value for key, value in (("changed", changed), ("stayed_about_the_same", same),
+                                               ("keep_in_mind", caution)) if value}
+    return {"headline": headline, "fixed": " ".join(lines), "facts": facts}
 
 
 def finding_evidence(db: Path, finding_id: str, days: float = 7, now: float | None = None,

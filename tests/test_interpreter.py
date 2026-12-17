@@ -63,13 +63,26 @@ def test_model_cannot_use_question_as_evidence(unsafe):
 
 @pytest.mark.parametrize("enabled,state,busy,reason", [
     (False, "off", False, "disabled"), (True, "loading", False, "loading"),
-    (True, "off", False, "offline"), (True, "ready", True, "busy")
+    (True, "off", False, "offline")
 ])
 def test_fallback_before_inference(enabled, state, busy, reason):
     n = Narrator()
     n.status = lambda: dict(enabled=enabled, state=state, busy=busy)
     n._chat = lambda *a, **kw: pytest.fail("unexpected model call")
     assert interpret(ChartRequest(facts=["Ping 38 ms."]), n) == {"source": "measurements", "reason": reason}
+
+
+def test_a_chat_turn_that_waited_for_the_model_in_vain_says_busy():
+    from netcheck.agent.llm import Busy
+    n = Narrator()
+    n.status = lambda: dict(enabled=True, state="ready", busy=True)
+
+    def never_free(*a, **kw):
+        assert kw.get("priority") is True and kw.get("wait"), "a chat turn goes ahead of background work and waits a bounded time"
+        raise Busy("the local model is busy")
+    n._chat = never_free
+    result = interpret(ChartRequest(facts=["Ping 38 ms."], question="Was ping 38 ms?"), n)
+    assert result["reason"] == "busy" and result["source"] == "measurements"
 
 
 def test_malformed_or_too_large_request():

@@ -317,7 +317,7 @@ class InvestigationService:
             save_state(connection, state, kind="summary")
 
     def _queue_summary(self, subject: str, state_id: str, facts: dict, fallback: str,
-                       allowed_causes: set[str], now: float) -> dict:
+                       allowed_causes: set[str], now: float, lead: str | None = None) -> dict:
         digest = hashlib.sha256(json.dumps(facts, sort_keys=True, ensure_ascii=False,
                                            separators=(",", ":")).encode()).hexdigest()
         existing = self._summary_by_subject(subject)
@@ -337,6 +337,8 @@ class InvestigationService:
                  "facts": facts, "facts_hash": digest, "text": fallback, "fallback": fallback, "source": "template",
                  "allowed_causes": sorted(allowed_causes), "created_at": float((existing or {}).get("created_at", now)),
                  "updated_at": now}
+        if lead is not None:
+            state["lead"] = lead
         self._save_summary(state)
         if self.narrator and self.narrator.enabled():
             with self.lock:
@@ -350,12 +352,19 @@ class InvestigationService:
         with self.lock:
             self.summary_active.discard(subject)
 
+    @staticmethod
+    def _summary_system(subject: str) -> str:
+        from .llm import SYSTEM_FIX, SYSTEM_GROUP, SYSTEM_SUMMARY
+        if subject.startswith("group:"):
+            return SYSTEM_GROUP
+        if subject.startswith("fix:"):
+            return SYSTEM_FIX
+        return SYSTEM_SUMMARY
+
     def _run_summary(self, subject: str, state: dict, fallback: str, allowed_causes: set[str]) -> dict:
         try:
-            from .llm import SYSTEM_GROUP, SYSTEM_SUMMARY
-            system = SYSTEM_GROUP if subject.startswith("group:") else SYSTEM_SUMMARY
-            text, metadata = self.narrator.summarize(state["facts"], fallback,
-                                                     allowed_causes=allowed_causes, system=system)
+            text, metadata = self.narrator.summarize(state["facts"], fallback, allowed_causes=allowed_causes,
+                                                     system=self._summary_system(subject), lead=state.get("lead"))
             latest = self._summary_by_subject(subject) or state
             if latest.get("facts_hash") != state.get("facts_hash"):
                 return latest
@@ -380,6 +389,29 @@ class InvestigationService:
                                     result["fallback"], result["allowed_causes"], now)
         return {"text": state.get("text", result["fallback"]), "source": state.get("source", "template"),
                 "facts": result["facts"], "id": state["id"], "week": week}
+
+    def fix_effect(self, result: dict, now: float | None = None) -> dict:
+        """"Did it help?" for one applied Optimize fix: code's verdict, with Qwen's sentences when it is on.
+
+        `result` is fixcheck.before_after's. Only the code-written facts reach the model; with nothing to explain
+        (too early, or a fix history can't check) the standard text is returned and nothing is saved."""
+        from .fixcheck import effect_text
+        now = time.time() if now is None else float(now)
+        words = effect_text(result)
+        rows = [{key: row.get(key) for key in ("key", "label", "unit", "before", "after", "result")}
+                for row in result.get("rows", [])]
+        out = {"action": result.get("action"), "at": result.get("at"), "overall": result.get("overall"),
+               "rows": rows, "text": words["fixed"], "source": "template", "narrator": {"reason": "rules_only"},
+               "status": "complete", "id": None}
+        if not words["facts"]:
+            return out
+        at = int(float(result.get("at") or 0))
+        state = self._queue_summary(f"fix:{result.get('action')}:{at}", f"fix-effect-{result.get('action')}-{at}",
+                                    words["facts"], words["fixed"], set(), now, lead=words["headline"])
+        return out | {"text": state.get("text", words["fixed"]), "source": state.get("source", "template"),
+                      "narrator": state.get("narrator") or {"reason": "narration_pending"
+                                                            if state.get("status") == "pending" else "rules_only"},
+                      "status": state.get("status", "complete"), "id": state.get("id"), "facts": words["facts"]}
 
     def queue_group_summaries(self, groups: list[dict]) -> None:
         from .timeline import summarize_group
@@ -470,16 +502,11 @@ class InvestigationService:
                     connection.execute("DELETE FROM investigations WHERE kind = 'summary' AND id = ?", (state.get("id"),))
                 changed += 1
                 continue
-            system = None
-            if subject.startswith("group:"):
-                from .llm import SYSTEM_GROUP
-                system = SYSTEM_GROUP
             try:
-                from .llm import SYSTEM_SUMMARY
                 text, result = self.narrator.summarize(
                     state.get("facts") or {}, state["fallback"],
                     allowed_causes=set(state.get("allowed_causes") or []),
-                    system=system or SYSTEM_SUMMARY)
+                    system=self._summary_system(subject), lead=state.get("lead"))
                 state.update(text=text, source=result.get("source", "template"), narrator=result,
                              updated_at=time.time())
                 self._save_summary(state)

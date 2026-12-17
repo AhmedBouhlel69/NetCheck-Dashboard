@@ -1,0 +1,168 @@
+/* NetCheck motion system: tokens, the reduced-motion policy and the styles of the primitives in motion.js.
+   Documented in docs/MOTION.md. Colours come only from the semantic tokens in index.html (--accent, --good, --critical, --surface…),
+   so every theme (System, Light, Dark) works without a second palette. Motion is transform and opacity; the one place that
+   animates a size (the pill glide) is an absolutely positioned decoration that no other element depends on. */
+
+/* ---------------------------------------------------------------- tokens */
+:root {
+  --mo-d1: 80ms; --mo-d2: 140ms; --mo-d3: 220ms; --mo-d4: 320ms; --mo-d5: 450ms;
+  --mo-ease: cubic-bezier(.2, .8, .2, 1);          /* standard: state changes, things that move between two resting places */
+  --mo-ease-enter: cubic-bezier(.25, 1, .5, 1);    /* decelerate: things that arrive */
+  --mo-ease-exit: cubic-bezier(.4, 0, 1, 1);       /* accelerate: things that leave */
+  --mo-ease-elastic: cubic-bezier(.34, 1.56, .64, 1); /* a small overshoot: switches and press releases only */
+  --mo-dist-1: 2px; --mo-dist-2: 4px; --mo-dist-3: 8px; --mo-dist-4: 12px;  /* how far anything is allowed to travel */
+  --mo-press: .97;                                  /* scale of a pressed control */
+  --mo-fade: var(--mo-d3);                          /* opacity changes keep their time under reduced motion */
+}
+
+/* Reduced motion keeps what carries information (colour, fill, a check mark, a progress bar) and drops what only decorates:
+   nothing travels, nothing overshoots, nothing is scaled, loops stop. The fades stay, so a change is still seen. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --mo-d3: 120ms; --mo-d4: 120ms; --mo-d5: 120ms;
+    --mo-dist-1: 0px; --mo-dist-2: 0px; --mo-dist-3: 0px; --mo-dist-4: 0px;
+    --mo-press: 1;
+    --mo-ease-elastic: var(--mo-ease);
+  }
+}
+
+/* ---------------------------------------------------------------- 1. toggle squash (the .sw switch)
+   The control stays a native checkbox: the state flips on the click, the thumb only travels there (translate) and squashes (scale).
+   Pressed (pointer or Space) the thumb stretches toward where it is going; releasing it springs back. */
+input[type="checkbox"].sw { --sw-travel: 16px; }
+@media (pointer: coarse) { input[type="checkbox"].sw { --sw-travel: 20px; } }
+input[type="checkbox"].sw::before { transform: none; translate: 0 0; scale: 1; transform-origin: 0 50%;
+  transition: translate var(--mo-d3) var(--mo-ease-elastic), scale var(--mo-d2) var(--mo-ease-elastic), background-color var(--mo-d2) var(--mo-ease); }
+input[type="checkbox"].sw:checked::before { transform: none; translate: var(--sw-travel) 0; transform-origin: 100% 50%; }
+input[type="checkbox"].sw:active:not(:disabled)::before { scale: 1.24 .88; }
+input[type="checkbox"].sw[data-mo-pop]::before { animation: mo-sw-pop var(--mo-d4) var(--mo-ease-elastic); }  /* keyboard and label clicks have no :active */
+@keyframes mo-sw-pop { 40% { scale: 1.2 .88; } }
+/* the ring is the pending / saved / failed state; it is drawn in ::after, which the base switch leaves empty */
+input[type="checkbox"].sw::after, input[type="checkbox"].sw:checked::after { content: ""; position: absolute; inset: -4px; border-radius: 99px;
+  border: 2px solid transparent; opacity: 0; pointer-events: none; transition: opacity var(--mo-fade) var(--mo-ease); }
+input[type="checkbox"].sw[data-mo-sw="pending"]::after { border-color: var(--accent); opacity: .6; animation: mo-ring-pulse 1.1s ease-in-out infinite; }
+input[type="checkbox"].sw[data-mo-sw="ok"]::after { border-color: var(--good); animation: mo-ring-out 1s var(--mo-ease) forwards; }
+input[type="checkbox"].sw[data-mo-sw="fail"]::after { border-color: var(--critical); animation: mo-ring-out 1.6s var(--mo-ease) forwards; }
+input[type="checkbox"].sw[data-mo-sw="fail"] { animation: mo-shake var(--mo-d4) var(--mo-ease); }
+input[type="checkbox"].sw[data-mo-sw]:disabled { opacity: 1; }  /* the ring says "working"; the dimming would hide it */
+@keyframes mo-ring-pulse { 50% { opacity: .22; } }
+@keyframes mo-ring-out { 0%, 35% { opacity: .95; } 100% { opacity: 0; } }
+@keyframes mo-shake { 20%, 60% { translate: calc(var(--mo-dist-2) * -.5) 0; } 40%, 80% { translate: calc(var(--mo-dist-2) * .5) 0; } }
+@media (prefers-reduced-motion: reduce) {
+  input[type="checkbox"].sw[data-mo-sw="pending"]::after { animation: none; }
+  input[type="checkbox"].sw[data-mo-pop]::before, input[type="checkbox"].sw[data-mo-sw="fail"] { animation: none; }
+}
+
+/* ---------------------------------------------------------------- 2. hold to confirm (the OK button of a danger dialog)
+   The fill is the progress of the hold; letting go early rewinds it. Colour is not the only signal: the hint says what to do. */
+.mo-hold { position: relative; overflow: hidden; isolation: isolate; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.mo-hold::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--mo-hold-fill, color-mix(in srgb, var(--critical) 30%, transparent));
+  transform-origin: 0 50%; transform: scaleX(var(--mo-hold-p, 0)); transition: transform var(--mo-d3) var(--mo-ease-exit); }
+.mo-hold.is-holding::before { transition: none; }
+.mo-hold.is-holding { border-color: var(--critical); }
+.mo-hold.primary { --mo-hold-fill: color-mix(in srgb, var(--on-accent) 28%, transparent); }
+.mo-hold-hint { margin: -4px 0 0; text-align: right; font-size: 12px; color: var(--muted); min-height: 1.4em; }
+.mo-hold-hint[hidden] { display: none; }
+
+/* ---------------------------------------------------------------- 3. magnetic button (the label leans toward the pointer; the button never moves)
+   The hit area is the button itself, which stays still; only the inner wrapper is translated, by 4px at most. */
+.mo-in { display: inline-flex; align-items: center; justify-content: center; gap: inherit; position: relative; z-index: 1; will-change: auto;
+  transform: translate3d(var(--mo-mx, 0px), var(--mo-my, 0px), 0); }
+
+/* ---------------------------------------------------------------- 4. tap pill glide (a selection indicator that slides between items) */
+[data-mo-glide] { position: relative; }
+[data-mo-glide] > :not(.mo-glide-ind) { position: relative; z-index: 1; }
+.mo-glide-ind { position: absolute; left: 0; top: 0; z-index: 0; width: 0; height: 0; pointer-events: none; opacity: 0; transform-origin: 0 0; }
+[data-mo-glide].mo-ready > .mo-glide-ind { opacity: 1; transition: opacity var(--mo-d2) linear; }
+/* the indicator takes over what the selected item used to paint for itself */
+.seg.mo-ready > .mo-glide-ind { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 10%, transparent); }
+.seg.mo-ready > button.on { background: transparent; border-color: transparent; box-shadow: none; }
+.filter-pills.mo-ready > .mo-glide-ind { background: color-mix(in srgb, var(--accent) 14%, var(--surface-2)); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 999px; }
+.filter-pills.mo-ready > .fpill[aria-pressed="true"] { background: transparent; border-color: transparent; }
+.grp-tabs.mo-ready > .mo-glide-ind { background: var(--accent); border-radius: 2px 2px 0 0; }
+.grp-tabs.mo-ready > a[aria-current="page"] { border-bottom-color: transparent; }
+.nc-notif-filters.mo-ready > .mo-glide-ind { background: var(--surface-3); border-radius: 7px; box-shadow: 0 1px 3px rgb(0 0 0 / .25); }
+.nc-notif-filters.mo-ready > button[aria-pressed="true"] { background: transparent; box-shadow: none; }
+
+/* ---------------------------------------------------------------- 5. skeleton handoff
+   A skeleton that is replaced within 160 ms is never seen. The shimmer plays six times, then rests as a plain block: a
+   loader that is still going after that says so in words (set by motion.js) instead of shimmering for ever. */
+.skel-wrap { animation: mo-skel-in var(--mo-fade) var(--mo-ease) 160ms backwards; }
+@keyframes mo-skel-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) { .skel::after { animation-iteration-count: 6; } }
+[data-mo-skel-stale] > .skel-wrap .skel::after { display: none; }
+.mo-skel-note { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+.mo-state { display: grid; gap: 8px; justify-items: start; padding: 4px 0; color: var(--text-2); font-size: 13px; }
+.mo-state[data-kind="error"] { color: var(--critical-text); }
+.mo-state p { margin: 0; }
+[data-mo-skeleton][aria-busy="true"] { cursor: progress; }
+
+/* ---------------------------------------------------------------- 6. button to progress
+   Every label of every state is stacked in one grid cell, so the button is as wide as its widest state and never
+   changes size. The fill is real: a measured fraction, or an indeterminate sheen when the backend reports none. */
+.mo-pb[hidden] { display: none; }
+.mo-pb { position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; }
+.mo-pb .mo-in { gap: 7px; }
+.mo-pb-labs { display: inline-grid; justify-items: center; align-items: center; }
+.mo-pb-labs > span { grid-area: 1 / 1; white-space: nowrap; opacity: 0; visibility: hidden; transition: opacity var(--mo-d2) linear, visibility 0s var(--mo-d2); }
+.mo-pb[data-mo-state="idle"] .mo-pb-labs > [data-s="idle"], .mo-pb[data-mo-state="pressed"] .mo-pb-labs > [data-s="idle"],
+.mo-pb-labs > .is-on { opacity: 1; visibility: visible; transition: opacity var(--mo-d2) linear, visibility 0s; }
+.mo-pb-fill { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transform-origin: 0 50%; transform: scaleX(var(--mo-p, 0));
+  background: color-mix(in srgb, currentColor 24%, transparent); transition: opacity var(--mo-d2) linear, transform var(--mo-d3) var(--mo-ease); }
+.mo-pb[data-mo-state="queued"] .mo-pb-fill, .mo-pb[data-mo-state="running"] .mo-pb-fill { opacity: 1; }
+.mo-pb[data-mo-ind] .mo-pb-fill { transform: none; width: 45%; background: linear-gradient(90deg, transparent, color-mix(in srgb, currentColor 30%, transparent), transparent);
+  animation: mo-ind 1.5s var(--mo-ease) infinite; }
+@keyframes mo-ind { from { translate: -100% 0; } to { translate: 230% 0; } }
+.mo-pb[data-mo-state="queued"][data-mo-ind] .mo-pb-fill { opacity: .55; }
+.mo-pb[aria-disabled="true"] { cursor: progress; }
+.mo-pb[data-mo-state="completed"] { box-shadow: 0 0 0 2px color-mix(in srgb, var(--good) 70%, transparent); }
+.mo-pb[data-mo-state="failed"] { box-shadow: 0 0 0 2px color-mix(in srgb, var(--critical) 75%, transparent); }
+.mo-pb[data-mo-state="cancelled"] { box-shadow: 0 0 0 2px color-mix(in srgb, var(--warning) 70%, transparent); }
+.mo-pb { transition: box-shadow var(--mo-d3) var(--mo-ease), background .14s ease, border-color .14s ease, color .14s ease, transform var(--mo-d1) ease; }
+.mo-pb[data-mo-state="pressed"] { transform: scale(var(--mo-press)); }
+@media (prefers-reduced-motion: reduce) {
+  .mo-pb[data-mo-ind] .mo-pb-fill { animation: none; width: auto; transform: none; opacity: .5; background: color-mix(in srgb, currentColor 14%, transparent); }
+  .mo-pb[data-mo-state="queued"][data-mo-ind] .mo-pb-fill { opacity: .3; }
+}
+
+/* ---------------------------------------------------------------- 7. origin-aware menu
+   The panel grows out of the point it hangs from (set per placement in --mo-ox / --mo-oy), so a menu under a button grows
+   downward from the button and one flipped above it grows upward. It is fixed-position, so no card or table clips it. */
+.mo-menu { transform-origin: var(--mo-ox, 50%) var(--mo-oy, 0%); }
+.mo-menu[data-mo-placed] { position: fixed; left: 0; top: 0; margin: 0; max-width: calc(100vw - 16px); overflow: auto; overscroll-behavior: contain; }
+
+/* ---------------------------------------------------------------- 8. search that expands from an icon (phones only for the lists in NetCheck)
+   Wide screens keep the box open: a search people use all the time should not hide. */
+.mo-sx-toggle { display: none; position: absolute; left: 0; top: 0; z-index: 2; width: 36px; height: 100%; min-block-size: 0; padding: 0; border: 0; border-radius: 8px; background: transparent; color: transparent; cursor: pointer; }
+@media (max-width: 700px) {
+  [data-mo-sx] { transition: flex-basis var(--mo-d4) var(--mo-ease), max-width var(--mo-d4) var(--mo-ease); }
+  [data-mo-sx]:not(.is-open) { flex: 0 0 36px; max-width: 36px; }
+  [data-mo-sx]:not(.is-open) > input { opacity: 0; padding-right: 0; cursor: pointer; }
+  [data-mo-sx]:not(.is-open) > .mo-sx-toggle { display: block; }
+  .dev-toolbar > [data-mo-sx]:not(.is-open) { order: 3; margin-left: 8px; }  /* the icon sits at the end of the count line, not on a row of its own */
+  .dev-toolbar > .dev-count { order: 2; }
+  .dev-toolbar > [data-mo-sx].is-open { order: 4; flex: 1 1 100%; max-width: none; }
+  [data-mo-sx] > input { transition: opacity var(--mo-d2) linear, border-color .14s ease; }
+  [data-mo-sx]:not(.is-open) > svg { color: var(--text-2); }
+}
+
+/* ---------------------------------------------------------------- 9. velocity tilt (opt-in; not enabled anywhere: see docs/MOTION.md) */
+[data-mo-tilt] { transform: perspective(900px) rotateX(var(--mo-tilt-x, 0deg)) rotateY(var(--mo-tilt-y, 0deg)); transition: transform var(--mo-d4) var(--mo-ease-enter); will-change: auto; }
+[data-mo-tilt].is-tilting { transition: none; }
+
+/* ---------------------------------------------------------------- 10. liquid state fill (opt-in; not enabled anywhere: see docs/MOTION.md)
+   A level that rises with --mo-p (0..1): an SVG wave drifting across a clipped box. */
+.mo-liquid { position: relative; overflow: hidden; isolation: isolate; }
+.mo-liquid > .mo-liquid-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 100%; z-index: -1; pointer-events: none; color: var(--accent);
+  transform: translateY(calc((1 - var(--mo-p, 0)) * 100%)); transition: transform var(--mo-d5) var(--mo-ease); }
+.mo-liquid-fill svg { position: absolute; left: 0; top: -8px; width: 200%; height: 10px; fill: color-mix(in srgb, currentColor 30%, transparent); animation: mo-wave 3.2s linear infinite; }
+.mo-liquid-fill::after { content: ""; position: absolute; left: 0; right: 0; top: 2px; bottom: 0; background: color-mix(in srgb, currentColor 30%, transparent); }
+@keyframes mo-wave { to { translate: -50% 0; } }
+@media (prefers-reduced-motion: reduce) { .mo-liquid-fill svg { animation: none; } }
+
+/* the notification popover hangs from the bell (top right of the page): it grows out of that corner */
+.nc-notif { transform-origin: calc(100% - 22px) 0; }
+@media (prefers-reduced-motion: no-preference) { @starting-style { .nc-notif:popover-open { transform: translateY(var(--mo-dist-2)) scale(.97); } } }
+
+/* an empty section that is holding its last height (Home's "needs attention" hides itself when empty) */
+.hm-attn[data-mo-skeleton]:empty { display: grid; }

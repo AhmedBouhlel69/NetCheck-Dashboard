@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <script>try{const s=localStorage.getItem("color-scheme");if(s==="light"||s==="dark"){document.documentElement.dataset.theme=s;document.querySelector('meta[name="color-scheme"]').content=s;}}catch{}</script>
+<script>/* motion.js: hold the height Home's sections had last time, so they fill in without moving what is below (released by motion.js) */try{const k=sessionStorage;for(let i=0;i<k.length;i++){const n=k.key(i);if(n.startsWith("nc_mo_h:")){const id=n.slice(8),h=+k.getItem(n);if(h>24&&/^\w+$/.test(id)){const s=document.createElement("style");s.setAttribute("data-mo-reserve",id);s.textContent="#"+id+"{min-height:"+h+"px}#"+id+":empty{display:grid}";document.head.append(s)}}}}catch{}</script>
 <title>Theta</title>
 <link rel="icon" href="/static/brand/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" href="/static/brand/favicon.svg" type="image/svg+xml" id="favicon">
@@ -146,9 +147,9 @@
   }
 }
 /* Scrollbar styling + legacy WebKit fallback */
-.modnav, .alerts, .dc-log, .table-wrap, .an-log { scrollbar-width: thin; scrollbar-color: var(--sb-thumb) var(--sb-track); }
+.modnav, .alerts, .dc-log, .table-wrap { scrollbar-width: thin; scrollbar-color: var(--sb-thumb) var(--sb-track); }
 @supports not (scrollbar-color: auto) {
-  .modnav, .alerts, .dc-log, .table-wrap, .an-log { scrollbar-width: auto; }
+  .modnav, .alerts, .dc-log, .table-wrap { scrollbar-width: auto; }
   ::-webkit-scrollbar { width: 10px; height: 10px; }
   ::-webkit-scrollbar-track { background: var(--sb-track); }
   ::-webkit-scrollbar-thumb { background: var(--sb-thumb); border-radius: 999px; border: 2px solid var(--sb-track); }
@@ -336,7 +337,7 @@ html[data-input="pointer"] :is(.mod-title, .grp-title):focus { outline: none; }
   .nav-more-sheet a[aria-current="page"] { background: var(--surface-2); font-weight: 600; }
   main { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
   .grp-title { font-size: 18px; }
-  .an-fab.an-fab { display: none; }  /* it covered page actions on a phone: "Ask the Analyst" is in the More sheet instead (nav.js) */
+  .an-fab.an-fab { display: none; }  /* it covered page actions on a phone: "Ask the Assistant" is in the More sheet instead (nav.js) */
 }
 @media (max-width: 900px) {
   header { position: static; padding: 10px 14px; gap: 8px 10px; flex-wrap: wrap; }
@@ -625,6 +626,10 @@ form.login .full { grid-column: span 2; }
 .opt-row .t { font-weight: 600; }
 .opt-row ul { margin: 6px 0 0; padding-left: 18px; color: var(--text-2); font-size: 13px; }
 .opt-row ul li { margin: 2px 0; }
+.opt-effect { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; }
+.opt-effect .eh { font-size: 12px; font-weight: 600; color: var(--text-2); }
+.opt-effect .ai-block { margin: 4px 0 0; } .opt-effect .ai-text { margin: 0; }
+.opt-effect details { margin-top: 4px; color: var(--text-2); } .opt-effect summary { cursor: pointer; font-size: 12px; }
 .opt-row .act { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; min-width: 170px; }
 .opt-row .act .sub { text-align: right; max-width: 220px; }
 .ok-msg { color: var(--good-text); font-size: 12px; font-weight: 500; }
@@ -782,8 +787,13 @@ form.login .full { grid-column: span 2; }
 .dev-ic.brand, .name .ico.brand { position: relative; border-color: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent); }
 .dev-ic.brand > svg, .name .ico.brand > svg { fill: currentColor; stroke: none; }
 .dev-ic.brand > svg { width: 21px; height: 21px; } .name .ico.brand > svg { width: 17px; height: 17px; }
-<<<<<<< HEAD
-/* a device with no logo: its silhouette in a colour for its kind, so no tile is left grey */
+/* Extra room for multi-colour marks and wide wordmarks, with the original tile sizes. */
+:is(.dev-ic, .tf-ic, .name .ico, .hs-ic, .tf-ic .badge).brand.colour > svg { width: 68%; height: 68%; }
+:is(.dev-ic, .tf-ic, .name .ico, .hs-ic, .tf-ic .badge).brand.wordmark > svg { width: 86%; height: 86%; }
+.dev-kind { position: absolute; bottom: -4px; right: -4px; width: 17px; height: 17px; border-radius: 6px;
+  background: var(--surface); border: 1px solid var(--line); color: var(--text); display: grid; place-items: center; }
+.dev-kind svg { width: 12px; height: 12px; stroke: currentColor; stroke-width: 2; }
+/* Unbranded devices use a colour for their kind. */
 /* device kinds take the tuned category palette (light and dark), never a raw colour; red stays reserved for trouble */
 [data-k] { --k: var(--cat-o); }
 [data-k="laptop"], [data-k="desktop"], [data-k="voip"] { --k: var(--cat-1); }
@@ -796,32 +806,10 @@ form.login .full { grid-column: span 2; }
 [data-k="bulb"], [data-k="plug"], [data-k="speaker"] { --k: var(--cat-4); }
 [data-k="appliance"] { --k: var(--cat-3); }
 [data-k="printer"], [data-k="server"], [data-k="robot"], [data-k="reader"] { --k: var(--cat-o); }
-=======
-/* Extra room for multi-colour marks and wide wordmarks, with the original tile sizes. */
-:is(.dev-ic, .tf-ic, .name .ico, .hs-ic, .tf-ic .badge).brand.colour > svg { width: 68%; height: 68%; }
-:is(.dev-ic, .tf-ic, .name .ico, .hs-ic, .tf-ic .badge).brand.wordmark > svg { width: 86%; height: 86%; }
-.dev-kind { position: absolute; bottom: -4px; right: -4px; width: 17px; height: 17px; border-radius: 6px;
-  background: var(--surface); border: 1px solid var(--line); color: var(--text); display: grid; place-items: center; }
-.dev-kind svg { width: 12px; height: 12px; stroke: currentColor; stroke-width: 2; }
-/* Unbranded devices use a colour for their kind. */
-[data-k] { --k: #94a3b8; }
-[data-k="laptop"], [data-k="desktop"], [data-k="voip"] { --k: #3b82f6; }
-[data-k="phone"], [data-k="tablet"] { --k: #14b8a6; }
-[data-k="watch"] { --k: #ec4899; }
-[data-k="tv"], [data-k="streamer"] { --k: #8b5cf6; }
-[data-k="game"], [data-k="console"], [data-k="board"] { --k: #22c55e; }
-[data-k="camera"], [data-k="car"] { --k: #ef4444; }
-[data-k="router"], [data-k="thermostat"] { --k: #f97316; }
-[data-k="bulb"], [data-k="plug"] { --k: #eab308; }
-[data-k="speaker"] { --k: #f59e0b; }
-[data-k="appliance"] { --k: #06b6d4; }
-[data-k="printer"], [data-k="server"], [data-k="robot"] { --k: #64748b; }
-[data-k="reader"] { --k: #a16207; }
-:is([data-k="doorbell"], [data-k="cctv"], [data-k="lock"], [data-k="sensor"]) { --k: #dc485e; }
-:is([data-k="nas"], [data-k="switch"], [data-k="mesh"], [data-k="extender"], [data-k="hub"]) { --k: #337fc8; }
-:is([data-k="headset"], [data-k="vr"], [data-k="soundbar"], [data-k="projector"], [data-k="handheld"]) { --k: #8058cb; }
-:is([data-k="fan"], [data-k="aircon"], [data-k="fridge"], [data-k="printer3d"], [data-k="drone"]) { --k: #089990; }
->>>>>>> 3809e24 (Fixed: UI Logos + Interpreter Response Fluidity)
+:is([data-k="doorbell"], [data-k="cctv"], [data-k="lock"], [data-k="sensor"]) { --k: var(--cat-2); }
+:is([data-k="nas"], [data-k="switch"], [data-k="mesh"], [data-k="extender"], [data-k="hub"]) { --k: var(--cat-1); }
+:is([data-k="headset"], [data-k="vr"], [data-k="soundbar"], [data-k="projector"], [data-k="handheld"]) { --k: var(--cat-7); }
+:is([data-k="fan"], [data-k="aircon"], [data-k="fridge"], [data-k="printer3d"], [data-k="drone"]) { --k: var(--cat-3); }
 .dev-ic[data-k], .name .ico[data-k], .tf-ic[data-k] { background: color-mix(in srgb, var(--k) 17%, var(--surface-2));
   border-color: color-mix(in srgb, var(--k) 38%, var(--line)); }
 .dev-ic[data-k] svg, .name .ico[data-k] svg, .tf-ic[data-k] > svg { stroke: color-mix(in srgb, var(--k) 62%, var(--text)); }
@@ -1152,9 +1140,9 @@ details.why > summary:focus-visible { outline: 2px solid var(--accent); outline-
 .xfac-x { display: flex; gap: 2px; font-size: 11px; font-weight: 500; color: var(--muted); margin-top: 2px; } .xfac-x span { flex: 1; overflow: visible; white-space: nowrap; }
 .xadvice { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 12px; }
 .xadvice li::before { content: "→ "; color: var(--muted); }
-/* ---- NetCheck Analyst (analyst.js): a floating window with fluid motion; a bottom sheet on phones ---- */
-.an-fab { position: fixed; right: 20px; bottom: 20px; z-index: 29; display: flex; align-items: center; gap: 7px; padding: 10px 16px 10px 13px;
-  min-block-size: 42px; border-radius: 999px; background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 600;
+/* ---- NetCheck Assistant: the button (analyst.js), the answer cards it draws, the Explain buttons ---- */
+.an-fab { position: fixed; right: 20px; bottom: 20px; z-index: 29; display: flex; align-items: center; gap: 7px; justify-content: center; padding: 0;
+  inline-size: 46px; block-size: 46px; min-block-size: 46px; border-radius: 50%; background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 600;
   box-shadow: 0 10px 28px -6px color-mix(in srgb, var(--accent) 55%, transparent), 0 4px 12px color-mix(in srgb, color-mix(in srgb, var(--accent) 40%, var(--ink)) 26%, transparent);
   transition: transform .32s cubic-bezier(.25,1,.5,1), opacity .2s ease, box-shadow .2s ease; }
 .an-fab:hover { transform: translateY(-2px); background: var(--accent); border-color: transparent;
@@ -1162,46 +1150,18 @@ details.why > summary:focus-visible { outline: 2px solid var(--accent); outline-
 .an-fab:active { transform: scale(.97); }
 .an-fab[hidden] { display: none; }
 .an-fab.is-away { opacity: 0; transform: scale(.5) translateY(10px); pointer-events: none; }
-.an-fab svg, .an-explain svg, .an-logo svg, .an-ib svg, .an-send svg, .an-jump svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.an-fab svg { width: 18px; height: 18px; }
-.an-panel { position: fixed; z-index: 30; display: flex; flex-direction: column; overflow: hidden; border-radius: 18px;
-  background: color-mix(in srgb, var(--surface) 88%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3);
-  border: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
-  box-shadow: 0 30px 70px -18px color-mix(in srgb, var(--ink) 50%, transparent), 0 10px 24px -10px color-mix(in srgb, var(--ink) 30%, transparent), inset 0 1px 0 color-mix(in srgb, var(--text-d) 6%, transparent);
-  opacity: 0; transform: scale(.86); transition: opacity .2s ease, transform .34s cubic-bezier(.25,1,.5,1); }
-.an-panel.is-open { opacity: 1; transform: none; }
-.an-panel[hidden] { display: none; }
-.an-panel.is-dragging { transition: none; user-select: none; }
-.an-grab { display: none; }
-.an-head { display: flex; gap: 10px; align-items: center; padding: 12px 10px 10px 14px; cursor: grab; touch-action: none; user-select: none;
-  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
-.an-panel.is-dragging .an-head { cursor: grabbing; }
-.an-logo { width: 32px; height: 32px; flex: none; border-radius: 8px; display: grid; place-items: center; color: var(--on-accent-l);
-  background: linear-gradient(135deg in oklab, var(--accent), color-mix(in oklab, var(--accent) 55%, var(--accent-2))); }
-.an-logo svg { width: 18px; height: 18px; }
-.an-t { display: grid; gap: 1px; min-width: 0; } .an-t b { font-size: 14px; } .an-t .sub { font-size: 12px; }
-.an-actions { margin-left: auto; display: flex; gap: 2px; flex: none; }
-.an-ib { width: 32px; height: 32px; min-block-size: 32px; padding: 0; display: grid; place-items: center; border-radius: 8px; border-color: transparent; background: transparent; color: var(--text-2);
-  transition: background .15s, color .15s; }
-.an-ib:hover { background: color-mix(in srgb, var(--text) 8%, transparent); border-color: transparent; color: var(--text); }
-.an-ib svg { width: 17px; height: 17px; }
-.an-body { flex: 1; min-height: 0; position: relative; }
-.an-log { position: absolute; inset: 0; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; scroll-behavior: smooth; overscroll-behavior: contain; }
-.an-jump { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; gap: 5px; align-items: center; padding: 5px 12px 5px 9px;
-  border-radius: 999px; font-size: 12px; background: var(--surface); box-shadow: 0 6px 16px color-mix(in srgb, var(--ink) 20%, transparent); animation: an-pop .25s cubic-bezier(.25,1,.5,1) both; }
-.an-jump[hidden] { display: none; } .an-jump svg { width: 14px; height: 14px; }
-.an-q { align-self: flex-end; max-width: 85%; padding: 8px 13px; border-radius: 16px 16px 4px 16px; font-size: 13px; color: var(--on-accent);
-  background: linear-gradient(135deg in oklab, var(--accent), color-mix(in oklab, var(--accent) 75%, var(--accent-2))); transform-origin: bottom right;
-  animation: an-pop .3s cubic-bezier(.25,1,.5,1) both; box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--accent) 60%, transparent); }
-.an-q.an-sys { align-self: flex-start; color: var(--text-2); background: transparent; border: 1px dashed var(--line); box-shadow: none; transform-origin: bottom left; font-size: 12px; }
+.an-fab svg, .an-explain svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.an-fab svg { width: 22px; height: 22px; }
+/* A minimized conversation is waiting: a small dot on the button. */
+.an-fab.has-session::after { content: ""; position: absolute; top: 2px; right: 2px; width: 11px; height: 11px; border-radius: 50%;
+  background: var(--good-d, #2fc45a); border: 2px solid var(--surface, #161b22); }
+
 .acard { flex: none; background: color-mix(in srgb, var(--surface-2) 82%, transparent); border: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
   border-radius: 16px; padding: 12px 14px; font-size: 13px; display: grid; gap: 8px; min-width: 0; transform-origin: top left;
   animation: an-pop .32s cubic-bezier(.25,1,.5,1) both; }
 .acard > * { animation: an-rise .38s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 55ms + 40ms); }
 .acard p { margin: 0; line-height: 1.55; }
 .an-wait { display: flex; align-items: center; gap: 10px; }
-.an-dots { display: inline-flex; gap: 4px; } .an-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: an-bounce 1.1s infinite ease-in-out; }
-.an-dots i:nth-child(2) { animation-delay: .15s; } .an-dots i:nth-child(3) { animation-delay: .3s; }
 .ahead { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; line-height: 1.35; } .ahead .dot { margin-top: 4px; }
 .afacts { display: flex; flex-wrap: wrap; gap: 6px; }
 .afact { background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 12px; color: var(--text-2); cursor: help;
@@ -1435,30 +1395,11 @@ a.nc-item:hover { background: var(--surface-2); border-radius: 10px; }
 .an-link { padding: 0; min-block-size: 0; border: 0; background: none; color: var(--accent); font-size: 12px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .an-link:hover { background: none; }
 .afoot { font-size: 12px; color: var(--muted); border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); padding-top: 7px; display: grid; gap: 3px; }
-.an-foot { padding: 8px 12px 12px; display: grid; gap: 8px; border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
 .an-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; scroll-behavior: smooth; padding: 2px 2px 4px;
   -webkit-mask-image: linear-gradient(90deg, transparent, rgb(0 0 0 / .16) 3px, rgb(0 0 0 / .5) 6px, rgb(0 0 0 / .84) 9px, #000 12px, #000 calc(100% - 22px), rgb(0 0 0 / .84) calc(100% - 16.5px), rgb(0 0 0 / .5) calc(100% - 11px), rgb(0 0 0 / .16) calc(100% - 5.5px), transparent);
   mask-image: linear-gradient(90deg, transparent, rgb(0 0 0 / .16) 3px, rgb(0 0 0 / .5) 6px, rgb(0 0 0 / .84) 9px, #000 12px, #000 calc(100% - 22px), rgb(0 0 0 / .84) calc(100% - 16.5px), rgb(0 0 0 / .5) calc(100% - 11px), rgb(0 0 0 / .16) calc(100% - 5.5px), transparent); }
 .an-chips::-webkit-scrollbar { display: none; }
 .an-chips .an-chip { flex: none; animation: an-rise .3s ease both; animation-delay: calc(var(--i, 0) * 40ms); }
-.an-ask { display: flex; align-items: center; gap: 6px; position: relative; padding: 4px 4px 4px 15px; border-radius: 999px;
-  background: var(--surface); border: 1px solid var(--line); transition: border-color .15s, box-shadow .2s; }
-.an-ask:focus-within { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 2px; }
-.an-ask input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 7px 0; outline: none; color: var(--text); }
-.an-send { width: 36px; height: 36px; min-block-size: 36px; flex: none; padding: 0; display: grid; place-items: center; border-radius: 50%; border-color: transparent;
-  background: var(--accent); color: var(--on-accent); transition: transform .2s cubic-bezier(.25,1,.5,1), filter .15s; }
-.an-send:hover { transform: scale(1.08); background: var(--accent); border-color: transparent; filter: brightness(1.08); } .an-send:active { transform: scale(.94); }
-.an-send svg { width: 17px; height: 17px; }
-.an-complete { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); background: var(--surface); border: 1px solid var(--line);
-  border-radius: 16px; box-shadow: 0 12px 30px -8px color-mix(in srgb, var(--ink) 35%, transparent); overflow: hidden; z-index: 2; transform-origin: bottom center;
-  animation: an-pop .2s cubic-bezier(.25,1,.5,1) both; }
-.an-complete[hidden] { display: none; }
-.an-complete div { padding: 8px 14px; font-size: 13px; cursor: pointer; transition: background .12s; }
-.an-complete div:hover, .an-complete div[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.an-resize { position: absolute; right: 0; bottom: 0; width: 24px; height: 24px; cursor: nwse-resize; touch-action: none; opacity: .5;
-  background: linear-gradient(135deg, transparent 50%, var(--muted) 50%, var(--muted) 56%, transparent 56%, transparent 68%, var(--muted) 68%, var(--muted) 74%, transparent 74%)
-    right 4px bottom 4px / 14px 14px no-repeat; }
-.an-resize:hover { opacity: 1; }
 /* Subtle ghost Explain button: stays out of the way until hovered/focused */
 .an-explain { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; min-block-size: 24px; font-size: 12px; font-weight: 500; text-transform: none;
   letter-spacing: 0; border-radius: 999px; background: transparent; color: var(--muted); border-color: transparent; flex: none;
@@ -1473,18 +1414,9 @@ a.nc-item:hover { background: var(--surface-2); border-radius: 10px; }
 @keyframes an-draw { to { stroke-dashoffset: 0; } }
 @keyframes an-grow { from { transform: scaleY(0); } to { transform: none; } }
 @keyframes an-glow { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 20%, 60% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent); } }
-@media (max-width: 600px) {  /* phones: a bottom sheet that slides up, and swipes down to close */
-  .an-panel { left: 0; right: 0; bottom: 0; top: auto; width: 100%; height: 88dvh; border-radius: 22px 22px 0 0; opacity: 1;
-    transform: translateY(105%); transition: transform .4s cubic-bezier(.2,.9,.25,1); }
-  .an-panel.is-open { transform: translateY(var(--drag, 0px)); }
-  .an-panel.is-dragging { transition: none; }
-  .an-grab { display: grid; place-items: center; height: 18px; padding-top: 8px; touch-action: none; cursor: grab; }
-  .an-grab i { width: 40px; height: 5px; border-radius: 4px; background: color-mix(in srgb, var(--text) 25%, transparent); }
-  .an-head { cursor: default; padding-top: 4px; } .an-resize { display: none; }
-  .an-fab span { display: none; } .an-fab { padding: 12px; right: 14px; bottom: 14px; }
-}
+@media (max-width: 600px) { .an-fab { right: 14px; bottom: 14px; } }
 @media (prefers-reduced-motion: reduce) {
-  .an-panel, .an-fab, .an-q, .acard, .acard > *, .an-chip, .an-complete, .an-jump, .achart .aline, .achart .abar, .an-dots i, .an-focus {
+  .an-fab, .acard, .acard > *, .an-chip, .achart .aline, .achart .abar, .an-focus {
     animation: none !important; transition: none !important; }
   .achart .aline { stroke-dashoffset: 0; }
 }
@@ -1760,6 +1692,7 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
 
 </style>
 <link rel="stylesheet" href="/static/interpreter.css">
+<link rel="stylesheet" href="/static/motion.css">
 <link rel="stylesheet" href="/static/brand/brand.css">
 </head>
 <body>
@@ -1887,7 +1820,7 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
     <button type="button" class="primary" data-hm="speed">Run a speed test</button>
     <button type="button" data-hm="pause-dev">Pause a device</button>
     <button type="button" data-hm="pause-ads" id="hmPauseAds">Pause ad blocking</button>
-    <button type="button" data-hm="analyst">Ask the Analyst</button></div>
+    <button type="button" data-hm="analyst">Ask the Assistant</button></div>
 </div>
 
 <!-- ================= CONNECTION ================= -->
@@ -2400,6 +2333,7 @@ dialog.rst-dlg[open]:where(:not([data-closing])) { opacity: 1;
 <script src="/static/brand-icons.js"></script>
 <script src="/static/icons.js"></script>
 <script src="/static/nav.js"></script>
+<script src="/static/motion.js"></script>
 <script src="/static/xai.js"></script>
 <script>
 const $ = s => document.querySelector(s);
@@ -2469,18 +2403,22 @@ function renderTest(t) {
 }
 const kv = pairs => pairs.filter(([, v]) => v != null && v !== "").map(([k, v, addr]) => `<span class="k">${esc(k)}</span><span class="v${addr ? " addr" : ""}">${esc(v)}</span>`).join("");
 
+// the button shows the check's real state: running while the request is open (no percentage: the server reports none), then done or failed
+const pbTest = NC.motion.progress($("#btnTest"), {labels: {running: "Checking…", completed: "Done", failed: "Failed"}});
+NC.motion.magnetic($("#btnTest"));
 async function runTest() {
-  const b = $("#btnTest"); if (b.disabled) return;
-  b.disabled = true; b.classList.add("spin"); NC.publish("testing", true);
+  if (pbTest.busy) return;
+  pbTest.set("running", {detail: "Checking your connection. This takes about 15 seconds."}); NC.publish("testing", true);
   $("#vText").textContent = "Checking (about 15 s)…";
+  let ok = true;
   try { renderTest(await api("/api/test", {method: "POST"})); }
   catch (e) {
     if (/already running/i.test(e.message)) {  // another tab/reload started one: wait for its result
       while ((await api("/api/live").catch(() => ({}))).testing) await new Promise(r => setTimeout(r, 1500));
       renderTest(await api("/api/test").catch(() => ({})));
-    } else $("#vText").textContent = "Check failed: " + e.message;
+    } else { ok = false; $("#vText").textContent = "Check failed: " + e.message; }
   }
-  b.disabled = false; b.classList.remove("spin"); NC.publish("testing", false);
+  pbTest.set(ok ? "completed" : "failed", {detail: ok ? "Connection check finished" : "The connection check failed"}); NC.publish("testing", false);
 }
 $("#btnTest").onclick = runTest;
 
@@ -2537,6 +2475,7 @@ async function rebootRouter() {
     body: "Every device on your Wi-Fi, this PC included, loses internet for about 2 minutes while the router restarts. Calls, downloads and games in progress will drop.",
     okLabel: "Reboot router",
     tone: "danger",
+    hold: true,
   });
   if (!ok) return;
   $("#btnHdrReboot").disabled = true;
@@ -2888,7 +2827,33 @@ function niceMax(v) { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Ma
 
 // ---------- optimize ----------
 const ST = {good: ["good", "Good"], warning: ["warning", "Can improve"], serious: ["critical", "Problem"], info: ["", "Info"]};
-let optData = null, optMsg = {};
+let optData = null, optMsg = {}, optEffects = {}, effectTries = 0, effectTimer = null;
+// "Did it help?": NetCheck's before/after for each applied fix, explained by the local AI when it is on.
+const EFFECT_ROW = {better: "better", worse: "worse", "no clear change": "about the same"};
+function fmtEffect(v, unit) { return v == null ? "n/a" : (Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(1)) + " " + unit; }
+function effectBlock(e) {
+  const box = document.createElement("div"); box.className = "opt-effect";
+  const head = document.createElement("div"); head.className = "eh"; head.textContent = "Did it help?";
+  const meta = {...(e.narrator || {}), source: e.source};
+  const body = window.NCAI ? NCAI.block(e.text, meta) : Object.assign(document.createElement("p"), {textContent: e.text});
+  box.append(head, body);
+  const rows = (e.rows || []).filter(r => r.before != null || r.after != null);
+  if (rows.length) {
+    const d = document.createElement("details");
+    d.innerHTML = `<summary>Before and after (3 days each side)</summary><ul>${rows.map(r =>
+      `<li>${esc(r.label)}: ${esc(fmtEffect(r.before, r.unit))} → ${esc(fmtEffect(r.after, r.unit))} · ${esc(EFFECT_ROW[r.result] || r.result)}</li>`).join("")}</ul>`;
+    box.append(d);
+  }
+  return box;
+}
+async function loadEffects(fresh) {
+  if (fresh) effectTries = 0;
+  clearTimeout(effectTimer);
+  try { optEffects = await api("/api/optimize/effects"); } catch { return; }
+  renderOpt();
+  // The local AI writes in the background: look again a few times while any text is still pending.
+  if (Object.values(optEffects).some(e => e.status === "pending") && effectTries++ < 4) effectTimer = setTimeout(loadEffects, 8000);
+}
 function renderOpt() {
   const O = optData; if (!O || !O.findings) return;
   NC.publish("optimize", O);
@@ -2900,11 +2865,14 @@ function renderOpt() {
       <span class="sub">${esc(a.note || "")}${a.admin ? " Windows asks for admin permission." : ""}</span>`;
     if (ap) act += `<span class="ok-msg">✓ ${ap.at ? "Applied " + new Date(ap.at*1000).toLocaleDateString() : "On"}</span><button data-undo="${esc(f.undo_id || a?.id || f.id)}">Undo</button>`;
     if (m) act += `<span class="${m.ok ? "ok-msg" : "err"}" style="text-align:right;max-width:240px">${esc(m.text)}</span>`;
+    const ek = ap?.at && optEffects[f.undo_id || a?.id || f.id] ? (f.undo_id || a?.id || f.id) : "";
     return `<div class="opt-row" data-tone="${cls}"><div class="st"><span class="dot ${cls}"></span>${label}</div>
       <div><div class="t">${esc(f.title)}</div><div>${esc(f.summary)}</div>
-        ${f.details?.length ? `<ul>${f.details.map(d => `<li>${esc(d)}</li>`).join("")}</ul>` : ""}</div>
+        ${f.details?.length ? `<ul>${f.details.map(d => `<li>${esc(d)}</li>`).join("")}</ul>` : ""}
+        ${ek ? `<div data-effect="${esc(ek)}"></div>` : ""}</div>
       <div class="act">${act}</div></div>`;
   }).join("") + "</div>";
+  document.querySelectorAll("#optBody [data-effect]").forEach(n => n.replaceWith(effectBlock(optEffects[n.dataset.effect])));
   document.querySelectorAll("[data-act]").forEach(b => b.onclick = () => optAction(b, b.dataset.act, false));
   document.querySelectorAll("[data-undo]").forEach(b => b.onclick = () => optAction(b, b.dataset.undo, true));
 }
@@ -2917,6 +2885,7 @@ async function optAction(btn, id, isUndo) {
       body: "Every device on your Wi-Fi will lose internet for about 2 minutes while the router reboots.",
       okLabel: "Restart router",
       tone: "danger",
+      hold: true,
     });
     if (!ok) return;
   }
@@ -2941,12 +2910,15 @@ async function optAction(btn, id, isUndo) {
   } catch (e) { optMsg[f.id] = {ok: false, text: e.message}; }
   renderOpt();
 }
+const pbOpt = NC.motion.progress($("#btnOpt"), {labels: {running: "Analyzing…", completed: "Done", failed: "Failed"}});
 async function runOpt(quiet) {
-  const b = $("#btnOpt"); b.disabled = true; b.classList.add("spin");
+  if (pbOpt.busy) return;
+  pbOpt.set("running", {detail: "Analyzing your connection. This takes about 20 seconds."});
   if (!quiet) $("#optMeta").textContent = "analyzing (about 20 s)…";
-  try { optData = await api("/api/optimize/analyze", {method: "POST"}); renderOpt(); }
-  catch (e) { $("#optMeta").textContent = "analysis failed: " + e.message; }
-  b.disabled = false; b.classList.remove("spin");
+  let ok = true;
+  try { optData = await api("/api/optimize/analyze", {method: "POST"}); renderOpt(); loadEffects(true); }
+  catch (e) { ok = false; $("#optMeta").textContent = "analysis failed: " + e.message; }
+  pbOpt.set(ok ? "completed" : "failed", {detail: ok ? "Analysis finished" : "The analysis failed"});
 }
 $("#btnOpt").onclick = () => { optMsg = {}; runOpt(); };
 
@@ -2956,7 +2928,7 @@ $("#btnOpt").onclick = () => { optMsg = {}; runOpt(); };
   const last = await api("/api/test").catch(() => ({}));
   if (last.gateway) renderTest(last); else runTest();
   refreshDevices();
-  api("/api/optimize").then(o => { if (o.findings) { optData = o; renderOpt(); } }).catch(() => {});
+  api("/api/optimize").then(o => { if (o.findings) { optData = o; renderOpt(); loadEffects(true); } }).catch(() => {});
   setInterval(refreshLive, 3000);
   setInterval(refreshDevices, 5000);
 })();
@@ -2979,6 +2951,7 @@ $("#btnOpt").onclick = () => { optMsg = {}; runOpt(); };
 <script src="/static/overview.js"></script>
 <script src="/static/analyst.js"></script>
 <script src="/static/chart-reader.js"></script>
+<script src="/static/assistant-motion.js"></script>
 <script src="/static/interpreter.js"></script>
 <script src="/static/glossary.js"></script>
 <script src="/static/notifications.js"></script>

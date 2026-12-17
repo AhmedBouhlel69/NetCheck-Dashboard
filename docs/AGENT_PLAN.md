@@ -176,8 +176,14 @@ a hedged explanation. Only the cause sentence is fixed in code; the model is bar
 **Phase 5 status: done (as tools; not in the app yet).** On the last 30 days: 36 incidents, 19 claimed (2 min 10 s
 without internet, 25 min 18 s degraded), 17 not claimed. `fixcheck --selftest` passes on the simulator (a removed
 Wi-Fi problem reads "helped", an unrelated fix "no clear change"). No fix has been applied on this PC yet, so before
-and after has only run as a what-if on real data. Still to do: pages for both (a "Prepare complaint" button on the
-audit, an "Evidence" and "Did it help?" line on each Optimize finding), once the app wiring is committed.
+and after has only run as a what-if on real data. Still to do: a "Prepare complaint" button on the audit and an
+"Evidence" line on each Optimize finding.
+
+- [x] "Did it help?" on each applied Optimize fix (`/api/optimize/effects`). Code writes the verdict headline and a
+      standard text from `fixcheck.effect_text`; Qwen may add one or two sentences from plain, code-worded facts
+      (`SYSTEM_FIX`), under the same number, direction, jargon, cause and safety checks as the weekly summary.
+      Cached as `kind="summary"`, subject `fix:<action>:<applied at>`; too-early and DNS results are never sent to
+      the model. Tests: `tests/test_fix_effect.py`. Model acceptance on real fixes is not measured yet.
 
 ## Phase 6: the model chooses the next check (built, kept off)
 
