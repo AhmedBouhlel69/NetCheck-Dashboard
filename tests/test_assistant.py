@@ -102,7 +102,7 @@ def test_rule_7_a_topic_no_picked_reading_covers_goes_to_the_history_then_the_gl
     assert chat(world, analyst, "rule7").ask("will we run out of data this month")["origin"] == "history"
     assert chat(world, analyst, "rule7b").ask("how is my 5G signal")["origin"] == "history"
     out = chat(world, analyst, "rule7c").ask("what does sinr mean")
-    assert out["origin"] == "glossary" and out["source_line"] == "From NetCheck's glossary"
+    assert out["origin"] == "glossary" and out["source_line"] == "From Theta's glossary"
     assert chat(world, analyst, "rule7d", snapshot=False).ask("how's my ping")["origin"] == "history", "with no charts picked the history answers"
 
 
@@ -119,7 +119,7 @@ def test_rule_8_when_both_could_answer_the_charts_do_and_the_history_is_one_tap_
 def test_small_talk_off_topic_and_fix_checks_have_their_own_origins(world, analyst):
     assert chat(world, analyst, "talk").ask("thanks!")["origin"] == "talk"
     assert chat(world, analyst, "talk2").ask("bye")["origin"] == "talk"
-    assert chat(world, analyst, "talk3").ask("what can you do")["answer"].startswith("I'm NetCheck's Assistant.")
+    assert chat(world, analyst, "talk3").ask("what can you do")["answer"].startswith("I'm Theta's Assistant.")
     off = chat(world, analyst, "off").ask("what is the capital of Italy?")
     assert off["origin"] == "none" and len(off["suggest"]) == 3 and "network" in off["answer"].lower()
     assert chat(world, analyst, "off2").ask("play some music")["origin"] == "none"

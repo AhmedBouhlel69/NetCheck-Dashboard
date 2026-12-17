@@ -1,4 +1,4 @@
-"""Interpret typed chart observations. Values, comparisons and ratings come from NetCheck."""
+"""Interpret typed chart observations. Values, comparisons and ratings come from Theta."""
 import re
 from dataclasses import dataclass, replace
 from typing import Literal
@@ -160,7 +160,7 @@ def evaluate(m):
         band = "5G" if "5g" in name else "4G"
         if chart == "mobNow" and v is not None and v >= 20:
             return Response(f"Your current {band} signal quality was excellent.", "excellent",
-                            "NetCheck gives the top signal rating at 20 dB and above.")
+                            "Theta gives the top signal rating at 20 dB and above.")
         label = ("median " if chart == "mobChart" and m.count != 1 else "observed ") + band + " signal quality"
         return rate("signal quality", m.median if chart == "mobChart" else v, label)
     if chart == "mobCompare":
@@ -170,7 +170,7 @@ def evaluate(m):
             return series(m, "free memory", low=True, caution="A low point alone cannot establish memory pressure.")
         if chart == "rtLoad":
             return series(m, "router load", caution="Router load is a count of work. Compare it with response times.")
-        return series(m, "router response time", caution="This measures how quickly the router answered NetCheck.")
+        return series(m, "router response time", caution="This measures how quickly the router answered Theta.")
     if chart == "rtHealth":
         if m.level:
             return Response(f"Your router health was {m.level}.", m.level,
@@ -196,7 +196,7 @@ def evaluate(m):
         return insight("These devices are ranked by current download rate. A high rate alone doesn’t show congestion.")
     if chart in _SHARES or chart == "tfFlow":
         if m.share is None:
-            return insight("The total covers traffic NetCheck could attribute. Untracked traffic can make the router total larger.")
+            return insight("The total covers traffic Theta could attribute. Untracked traffic can make the router total larger.")
         if m.share > .5:
             return insight("This entry accounts for more than half of the tracked traffic. Its share alone doesn’t show a slowdown.")
         return insight("This entry accounts for half or less of the tracked traffic. Its share measures usage, not connection quality.")

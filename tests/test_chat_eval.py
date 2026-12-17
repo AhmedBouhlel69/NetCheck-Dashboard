@@ -88,7 +88,7 @@ def test_the_interpreter_names_why_qwen_was_rejected():
         def _chat(self, source, **kw):
             return "The internet ping was great and nothing at all can be wrong."
 
-    notes = [dict(chart="Live latency", meaning="NetCheck rates the median internet ping as good.", check="x",
+    notes = [dict(chart="Live latency", meaning="Theta rates the median internet ping as good.", check="x",
                   metric=dict(id="lmLat", name="Internet", value=182.4, median=38.5, count=288))]
     out = interpret(ChartRequest(facts=["Internet ping: median 38.5 ms, peak 182.4 ms."], notes=notes, question="explain the internet ping rating"), Wrong())
     assert out["source"] != "ollama"

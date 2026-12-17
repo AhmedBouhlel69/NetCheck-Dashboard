@@ -1,4 +1,4 @@
-"""One Assistant: the charts the person picked and NetCheck's whole history behind a single chat.
+"""One Assistant: the charts the person picked and Theta's whole history behind a single chat.
 
 Code finds every fact. The question is read three ways (what the chart-reading patterns make of it, what the Analyst's
 topic model makes of it, which times and devices it names), then ONE source answers, by the first rule that applies:
@@ -33,7 +33,7 @@ RULES = {1: "answers the question just asked", 2: "a device is named", 3: "the p
          4: "that time is not in the picked charts", 5: "a picked reading is named or pointed at", 6: "a follow-up",
          7: "no picked reading covers it", 8: "both could answer", 0: "small talk, off-topic or a fix check"}
 
-SOURCE_LINE = {"snapshot": "From the charts you picked", "history": "From your history", "glossary": "From NetCheck's glossary",
+SOURCE_LINE = {"snapshot": "From the charts you picked", "history": "From your history", "glossary": "From Theta's glossary",
                "fixcheck": "From the Optimize page", "talk": "", "none": "", "clarify": ""}
 
 # What each reading in the snapshot is called by the Analyst, so a follow-up that changes only the window keeps the topic.

@@ -48,26 +48,26 @@ class _AccessDenied(UbusError):
 
 
 class CertChanged(UbusError):
-    """The router answered HTTPS with a different certificate from the one NetCheck trusted the first time (or the secure
-    connection to it failed). NetCheck then sends nothing, the password least of all, until you trust it again."""
+    """The router answered HTTPS with a different certificate from the one Theta trusted the first time (or the secure
+    connection to it failed). Theta then sends nothing, the password least of all, until you trust it again."""
 
     def __init__(self, host: str, old: str, new: str | None):
         self.host, self.old, self.new = host, old, new
-        what = ("its HTTPS certificate isn't the one NetCheck saw before" if new and new != old
+        what = ("its HTTPS certificate isn't the one Theta saw before" if new and new != old
                 else "the secure (HTTPS) connection to it failed")
-        super().__init__(f"NetCheck stopped talking to the router at {host}: {what}. If you reset, updated or replaced the "
+        super().__init__(f"Theta stopped talking to the router at {host}: {what}. If you reset, updated or replaced the "
                          "router, log in again and trust the new certificate. Otherwise another device on your network may "
                          "be pretending to be the router.")
 
 
 class NoHttps(UbusError):
-    """The router doesn't answer HTTPS and you haven't said plain HTTP is fine for it: NetCheck sends nothing, the
+    """The router doesn't answer HTTPS and you haven't said plain HTTP is fine for it: Theta sends nothing, the
     password least of all. A router that never had HTTPS needs your OK once; one that had it never falls back."""
 
     def __init__(self, host: str):
         self.host = host
         super().__init__(f"The router at {host} doesn't answer on HTTPS, so your password would cross the network "
-                         "unencrypted. NetCheck waits for your OK before sending it.")
+                         "unencrypted. Theta waits for your OK before sending it.")
 
 
 class _PinnedAdapter(HTTPAdapter):

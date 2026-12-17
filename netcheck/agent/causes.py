@@ -34,10 +34,10 @@ RECENT_BEFORE_S = 120
 OLD_EVIDENCE_WEIGHT = 0.25
 RESTART_BEFORE_S = 300     # the minutes after a router restart belong to the restart (re-attaching to the mobile network)
 RESTART_AT_ONSET_S = 30    # a restart this soon after the start is still the start of the outage
-NETCHECK_RESTART_S = 120   # NetCheck's first pings after it starts are not a measurement of the network
+NETCHECK_RESTART_S = 120   # Theta's first pings after it starts are not a measurement of the network
 STRONG_SCORE = 2.0         # below this, and without direct evidence, a cause is a hint and never the verdict
 HIGH_RIVAL_SCORE = 1.0     # a rival cause with this much support keeps the verdict below high confidence
-_REQUESTED = re.compile(r"restart(?:ed)? from netcheck|reboot router", re.I)
+_REQUESTED = re.compile(r"restart(?:ed)? from (?:netcheck|theta)|reboot router", re.I)
 
 
 @dataclass
@@ -207,8 +207,8 @@ def evaluate(incident: dict, evidence: EvidenceSet, baseline: EvidenceSet) -> tu
         restart_candidates.append((row, requested, automatic, strain, details))
     for row, requested, automatic, strain, details in restart_candidates:
         if row.row_time <= start + RESTART_AT_ONSET_S:
-            why = ("the router was restarted from NetCheck at or just before the start" if requested else
-                   "NetCheck's automatic recovery restarted the router at or just before the start" if automatic else
+            why = ("the router was restarted from Theta at or just before the start" if requested else
+                   "Theta's automatic recovery restarted the router at or just before the start" if automatic else
                    "the router restarted at or just before the start")
             h["router_restart"].support(row, why, 12.0, direct=True)
         else:
@@ -267,7 +267,7 @@ def evaluate(incident: dict, evidence: EvidenceSet, baseline: EvidenceSet) -> tu
     if not (low_mem or conn_before or read_slow or load_high):
         h["router_overload"].need("router memory, connection counts, or slow health reads near onset")
 
-    # If NetCheck cannot ping the gateway but router telemetry keeps arriving,
+    # If Theta cannot ping the gateway but router telemetry keeps arriving,
     # the mismatch points to this PC or its ping path. Without that mismatch,
     # repeated gateway failures support a Wi-Fi link issue.
     local_q = _at(qgw, start, first_two_end)
@@ -303,11 +303,11 @@ def evaluate(incident: dict, evidence: EvidenceSet, baseline: EvidenceSet) -> tu
     nc_events = [row for row in stability if row.metric == "kind" and row.value in
                  ("killed", "crash", "thread_crash") and start - 180 <= row.row_time <= first_two_end]
     if near_runs and gw_lost and not telemetry_during:
-        h["pc_side"].support(near_runs, "NetCheck started close to the incident while gateway pings failed", 1.7)
+        h["pc_side"].support(near_runs, "Theta started close to the incident while gateway pings failed", 1.7)
     if nc_events:
-        # NetCheck dying just before the outage means this PC (sleep, shutdown, a crash) was the disturbance:
+        # Theta dying just before the outage means this PC (sleep, shutdown, a crash) was the disturbance:
         # its own failed pings in the next minutes are not a measurement of the network.
-        h["pc_side"].support(nc_events, "NetCheck stopped without closing properly just before the incident, so this "
+        h["pc_side"].support(nc_events, "Theta stopped without closing properly just before the incident, so this "
                                         "PC was not measuring normally", 7.0, direct=True)
 
     # Only compare 5G cell identifiers across two consecutive 5G samples.

@@ -128,7 +128,7 @@ def classify(*, hostname: str | None, vendor: str | None, ports: list[int], rand
     """Device type and the rule that decided it. Rules are tried in this order, first match wins:
     the device's name, then an open port that only some kinds of device have, then the maker, then the MAC kind."""
     if is_self:
-        return "This PC", "it's the computer running NetCheck"
+        return "This PC", "it's the computer running Theta"
     if is_gateway:
         return "Router", "it's this network's gateway"
     h = (hostname or "").lower()

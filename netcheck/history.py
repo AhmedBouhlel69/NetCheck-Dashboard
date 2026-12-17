@@ -67,7 +67,7 @@ class History:
             for col in ("ping_ms", "jitter_ms", "load_down_ms", "load_up_ms"):
                 if col not in have:
                     self.db.execute(f"ALTER TABLE speedtests ADD COLUMN {col} REAL")
-            # an incident still open when NetCheck stopped ends at the last sample taken before the stop
+            # an incident still open when Theta stopped ends at the last sample taken before the stop
             self.recovered_incident_ids = []
             for iid, start in self.db.execute("SELECT id, start FROM incidents WHERE end IS NULL").fetchall():
                 last = self.db.execute("SELECT MAX(ts) FROM quality WHERE ts >= ?", (start,)).fetchone()[0]
@@ -168,7 +168,7 @@ class History:
         return out
 
     def uptime(self) -> dict:
-        """Internet availability per window. Time NetCheck wasn't running, time this PC was off the Wi-Fi, and time it
+        """Internet availability per window. Time Theta wasn't running, time this PC was off the Wi-Fi, and time it
         was on another network, don't count."""
         now = time.time()
         with self.lock:

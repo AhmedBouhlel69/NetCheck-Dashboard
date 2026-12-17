@@ -1,9 +1,9 @@
 """Only your own account may use the dashboard on 127.0.0.1.
 
 127.0.0.1 is shared by everyone signed in to this PC: another Windows (or Linux) account, or a service running as
-someone else, could otherwise read the phone-view PIN, reboot the router or block devices through NetCheck. Each
+someone else, could otherwise read the phone-view PIN, reboot the router or block devices through Theta. Each
 connection to the dashboard is traced back to the program that opened it (the system's own connection table, the same
-one `netstat -o` shows) and allowed only if that program runs as the same account as NetCheck. A program whose owner
+one `netstat -o` shows) and allowed only if that program runs as the same account as Theta. A program whose owner
 can't be read (another account's, without admin rights) counts as someone else's.
 """
 import threading
@@ -43,7 +43,7 @@ def _lookup(client_ip: str, client_port: int, server_port: int) -> bool:
 
 
 def same_user(client_ip: str, client_port: int, server_port: int) -> bool:
-    """Is the program on the other end of this loopback connection running as NetCheck's own account?"""
+    """Is the program on the other end of this loopback connection running as Theta's own account?"""
     key, now = (client_ip, client_port), time.monotonic()
     with _lock:
         hit = _cache.get(key)

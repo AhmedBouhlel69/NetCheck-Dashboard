@@ -12,15 +12,18 @@ const icons = {
   report:"M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6",
   down:"m6 9 6 6 6-6"
 };
-const icon = k => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + icons[k] + '"/></svg>';
+const icon = (k, state) => '<svg viewBox="0 0 24 24" aria-hidden="true"' +
+  (state ? ` data-glyph="${state}"` : "") + '><path d="' + icons[k] + '"/></svg>';
 const tool = (id,label,k=id) => '<button type="button" data-ip="' + id + '" aria-label="' + label + '" title="' + label + '">' + icon(k) + '</button>';
 const win = document.createElement("aside");
 win.id = "ipWindow"; win.hidden = true;
-win.setAttribute("aria-label","NetCheck Assistant");
+win.setAttribute("aria-label","Theta Assistant");
 win.innerHTML = `
   <div class="ip-head">
     <i>${icon("spark")}</i><div class="ip-title"><strong tabindex="-1">Assistant</strong></div>
-    <div class="ip-tools">${tool("report","Report for the past 7 days")}${tool("mode","Float panel","float")}${tool("expand","Full screen")}${tool("min","Minimize: keep this conversation going","down")}${tool("close","Close and end this conversation")}</div>
+    <div class="ip-tools">${tool("report","Report for the past 7 days")}${tool("mode","Float panel","float")}<button type="button" data-ip="expand" data-icon-state="idle" aria-label="Full screen" title="Full screen">
+        <span class="icon-swap" aria-hidden="true">${icon("expand", "idle")}${icon("restore", "active")}</span>
+      </button>${tool("min","Minimize: keep this conversation going","down")}${tool("close","Close and end this conversation")}</div>
   </div>
   <button type="button" class="ip-resume" data-ip="resume">${icon("chart")} Back to the Assistant</button>
   <div class="ip-body"></div>
@@ -60,7 +63,7 @@ function layout() {
   switcher.title = toFloat ? "Float panel" : "Dock panel";
   switcher.setAttribute("aria-label", switcher.title);
   const expand = find('[data-ip="expand"]');
-  expand.innerHTML = icon(full ? "restore" : "expand");
+  expand.dataset.iconState = full ? "active" : "idle";
   expand.title = full ? "Restore panel" : "Full screen";
   expand.setAttribute("aria-label",expand.title);
   if (active === "float") {
@@ -201,7 +204,7 @@ function endParked() {
   const id = parked?.snapshot?.conversation;
   if (id) navigator.sendBeacon?.("/api/agent/chat/end", new Blob([JSON.stringify({id})], {type:"application/json"}));
 }
-// The chat is the panel's home: with no charts picked it answers from NetCheck's history; picked charts join the same chat.
+// The chat is the panel's home: with no charts picked it answers from Theta's history; picked charts join the same chat.
 function startChat(quiet = false) {
   cancel();
   snapshot = {cards:[], readings:[], history:[], captured:Date.now(), job:null, conversation:newId(), empty:true};
@@ -514,8 +517,8 @@ async function brief() {
   target.innerHTML = '<p class="ip-reading">Reading your figures<span class="ip-typing" aria-hidden="true"><i></i><i></i><i></i></span></p>';
   try {
     const a = await NC.assistant.get("/api/analyst/brief?page=" + encodeURIComponent(pg));
-    if (snapshot === ctx || parked?.snapshot === ctx) paintHistory(target, {...a, origin:"history", source_line:"From your figures, as of " + clock()}, "NetCheck · Briefing");
-  } catch { target.innerHTML = "<small>Couldn’t load the briefing. Is NetCheck still running?</small>"; }
+    if (snapshot === ctx || parked?.snapshot === ctx) paintHistory(target, {...a, origin:"history", source_line:"From your figures, as of " + clock()}, "Theta · Briefing");
+  } catch { target.innerHTML = "<small>Couldn’t load the briefing. Is Theta still running?</small>"; }
   if (snapshot === ctx && !request) prompts();
 }
 const clock = () => new Date().toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
@@ -523,7 +526,7 @@ const clock = () => new Date().toLocaleTimeString([], {hour:"2-digit", minute:"2
 function paintHistory(target, a, label) {
   target.replaceChildren();
   const b = document.createElement("b");
-  b.innerHTML = icon("spark") + esc(label || (a.origin === "glossary" ? "NetCheck · Glossary" : a.origin === "fixcheck" ? "NetCheck · Fix check" : "NetCheck · History"));
+  b.innerHTML = icon("spark") + esc(label || (a.origin === "glossary" ? "Theta · Glossary" : a.origin === "fixcheck" ? "Theta · Fix check" : "Theta · History"));
   target.append(b, NC.assistant.card({...a, followups: []}));
   if (a.source_line) { const s = document.createElement("small"); s.className = "ip-source"; s.textContent = a.source_line; target.append(s); }
 }
@@ -535,8 +538,8 @@ async function explain(fig, name) {
   target.innerHTML = '<p class="ip-reading">Reading your figures<span class="ip-typing" aria-hidden="true"><i></i><i></i><i></i></span></p>';
   try {
     const a = await NC.assistant.get("/api/analyst/explain?figure=" + encodeURIComponent(fig));
-    if (snapshot === ctx) paintHistory(target, {...a, origin:"history", source_line:"From your figures, as of " + clock()}, "NetCheck · Explain");
-  } catch { target.innerHTML = "<small>Couldn’t explain that. Is NetCheck still running?</small>"; }
+    if (snapshot === ctx) paintHistory(target, {...a, origin:"history", source_line:"From your figures, as of " + clock()}, "Theta · Explain");
+  } catch { target.innerHTML = "<small>Couldn’t explain that. Is Theta still running?</small>"; }
 }
 addEventListener("nc:explain", e => explain(e.detail.fig, e.detail.name));
 // Typing a question: matching suggestions, and the arrow keys walk through earlier questions.
@@ -585,12 +588,12 @@ const reasons = {
   offline:"Ollama or Qwen is unavailable on this PC.",
   skipped:"Showing the chart notes for this one.",
   unverified:"Showing chart notes because Qwen’s wording couldn’t be verified.",
-  rejected:"NetCheck couldn’t read this chart snapshot. Refresh the page and select the charts again.",
-  blocked:"NetCheck denied this request. Open the dashboard on the monitoring PC.",
-  unavailable:"This NetCheck service doesn’t have the Interpreter endpoint. Reload the dashboard after updating NetCheck.",
+  rejected:"Theta couldn’t read this chart snapshot. Refresh the page and select the charts again.",
+  blocked:"Theta denied this request. Open the dashboard on the monitoring PC.",
+  unavailable:"This Theta service doesn’t have the Interpreter endpoint. Reload the dashboard after updating Theta.",
   timeout:"The local Interpreter took too long to respond.",
-  server:"NetCheck had an error while interpreting the snapshot.",
-  failed:"Couldn’t connect to the NetCheck service on this PC."
+  server:"Theta had an error while interpreting the snapshot.",
+  failed:"Couldn’t connect to the Theta service on this PC."
 };
 async function ask(q, retryTarget=null, extra={}) {
   if (!snapshot || request) return;
@@ -676,7 +679,7 @@ function paint(target, data, q, extra, part) {
   const tail = () => { if (data.source_line) { const s = document.createElement("small"); s.className = "ip-source"; s.textContent = data.source_line; target.append(s); } };
   if (!picked && (data.answer || data.excerpt)) {
     // Small talk, off-topic replies and questions about readings that are not in the snapshot.
-    target.innerHTML = `<b>${icon("spark")}${model ? "Qwen 2.5 1.5B" : "NetCheck"}</b><p class="ip-text">${esc(data.answer || data.excerpt)}</p>`;
+    target.innerHTML = `<b>${icon("spark")}${model ? "Qwen 2.5 1.5B" : "Theta"}</b><p class="ip-text">${esc(data.answer || data.excerpt)}</p>`;
     if (model && !part) reveal(target.querySelector(".ip-text"));
     tail(); return null;
   }
@@ -705,7 +708,7 @@ function paint(target, data, q, extra, part) {
   const explanation = data.answer || data.excerpt;
   let detail = data.dialog ? "" : next ? picked.card.check : picked.meaning || (!q && picked.context);
   if (detail && (explanation?.includes(detail) || (picked.row?.uptime && cited.length > 1))) detail = "";
-  if ((model || direct) && !next && detail && detail.startsWith("NetCheck rates the median") && /median/i.test(explanation)) {
+  if ((model || direct) && !next && detail && detail.startsWith("Theta rates the median") && /median/i.test(explanation)) {
     detail = detail.slice(detail.indexOf(".") + 1).trim();
   }
   const basis = data.basis && !explanation?.includes(data.basis) ? data.basis : "";
@@ -721,8 +724,8 @@ function paint(target, data, q, extra, part) {
     evidence = '<details class="ip-repeated"><summary>View readings</summary>' + evidence + '</details>';
   }
   const trace = data.source === "investigation";
-  const heading = trace ? "Investigation log" : timing ? "NetCheck · Measurements" : model ? "Qwen 2.5 1.5B" :
-    direct ? "NetCheck · Measurements" : explanation ? "NetCheck · Chart notes" : "Measurements only";
+  const heading = trace ? "Investigation log" : timing ? "Theta · Measurements" : model ? "Qwen 2.5 1.5B" :
+    direct ? "Theta · Measurements" : explanation ? "Theta · Chart notes" : "Measurements only";
   target.innerHTML = `<b>${icon("spark")}${heading}</b>
     ${data.lookup && !finding ? evidence : ""}
     ${!timing && explanation && explanation !== data.finding ? '<p class="ip-text">' + esc(explanation) + '</p>' : ""}
@@ -750,13 +753,17 @@ function paintJob(target, job) {
     budget_exhausted:"Check limit reached",cancelling:"Cancelling…"})[job.status] || "Checking network history…";
   const cause = key => window.NCAI?.causeName(key) || key.replaceAll("_"," ");
   const ordered = steps.some(s => s.by === "model");
-  let html = `<b>${icon("locate")}${title}</b><small>${ordered ? "Qwen 2.5 1.5B + NetCheck" : steps.length ? "NetCheck rules" : "Read-only investigation"} · ${steps.length} checks</small>`;
-  const plan = steps.map(s => {
+  // the list is rebuilt on every poll: only checks the backend reported since the last paint are marked new (they draw in once),
+  // and the check before them gets the rail that now links it to the next one
+  const shown = +target.dataset.stepsShown || 0, grew = steps.length > shown;
+  let html = `<b>${icon("locate")}${title}</b><small>${ordered ? "Qwen 2.5 1.5B + Theta" : steps.length ? "Theta rules" : "Read-only investigation"} · ${steps.length} checks</small>`;
+  const plan = steps.map((s, i) => {
     const detail = job.matched_incident && s.supported?.length ? s.supported.map(cause).join(", ") : s.evidence_ids.length ? "Reviewed" : "No readings";
-    return `<li><span>${esc(checkNames[s.check] || s.check)}<small>${esc(detail)}</small></span><em>${s.by === "model" ? "Qwen" : "Rules"}</em></li>`;
+    const mark = i >= shown ? ' class="ip-new"' : grew && i === shown - 1 ? ' class="ip-link"' : "";
+    return `<li${mark}><span>${esc(checkNames[s.check] || s.check)}<small>${esc(detail)}</small></span><em>${s.by === "model" ? "Qwen" : "Rules"}</em></li>`;
   }).join("");
   if (plan) html += '<ol class="ip-plan">' + plan + '</ol>';
-  if (steps.some(s => s.by === "fallback")) html += '<small>NetCheck used its rules where Qwen couldn’t choose a check.</small>';
+  if (steps.some(s => s.by === "fallback")) html += '<small>Theta used its rules where Qwen couldn’t choose a check.</small>';
   if (job.planner?.finished_early) html += '<small>No further recorded evidence was available.</small>';
   if (job.window_readings?.length && done) {
     const fmt = v => v.toLocaleString(undefined,{maximumFractionDigits:2});
@@ -767,6 +774,7 @@ function paintJob(target, job) {
        <small>${r.count === 1 ? "One reading" : "Median of " + r.count + " · range " + esc(fmt(r.min)) + " – " + esc(fmt(r.max))}</small></div>`).join("");
   }
   target.querySelector(".ip-progress").innerHTML = html;
+  target.dataset.stepsShown = steps.length;
   const stop = target.querySelector("[data-stop]");
   stop.hidden = done && !NC.motion;  // with motion.js the button stays a moment to show how it ended; investigate() hides it
   if (done) target.querySelector("details").open = false;
@@ -821,7 +829,7 @@ async function investigate(ms) {
           context.job = {id:job.id, ms, source};
           target.id = "ipJob-" + job.id;
           const v = job.verdict;
-          outcome.innerHTML = `<b>${icon("spark")}${job.planner?.model ? "Qwen + NetCheck" : "NetCheck rules"}</b>
+          outcome.innerHTML = `<b>${icon("spark")}${job.planner?.model ? "Qwen + Theta" : "Theta rules"}</b>
             <p>${esc(job.narrative || "No clear finding in this window.")}</p>
             <small>${job.matched_incident ? esc(v.confidence) + " confidence · " : ""}${job.steps.length} checks</small>`;
         } else {
@@ -837,7 +845,7 @@ async function investigate(ms) {
     }
   } catch {
     target.removeAttribute("id");
-    target.textContent = "Couldn’t read the investigation. Check that NetCheck is running.";
+    target.textContent = "Couldn’t read the investigation. Check that Theta is running.";
   } finally {
     context.investigating = false;
     if (context === snapshot && !request) prompts();

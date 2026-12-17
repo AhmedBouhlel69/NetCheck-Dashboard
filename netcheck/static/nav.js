@@ -1,4 +1,4 @@
-// NetCheck core UI & navigation: hash routing with view transitions, pub/sub bus, nav badges,
+// Theta core UI & navigation: hash routing with view transitions, pub/sub bus, nav badges,
 // theme preference (System / Light / Dark), shared native <dialog> helpers, and accessible toasts.
 // Loaded before every other script.
 (() => {
@@ -298,11 +298,13 @@ function gauge(g, ends = true) {
     (ends ? `<div class="gz-ends" aria-hidden="true"><span>good</span><span>poor</span></div>` : "");
 }
 // a ring with the score in the middle; size in px
-function ring(score, level, {size = 132, label = "out of 100", stroke = 9} = {}) {
+function ring(score, level, {size = 132, label = "out of 100", stroke = 9,
+  valueText = score ?? "–", ariaLabel} = {}) {
   const C = 2 * Math.PI * 52, sc = Math.max(0, Math.min(100, score ?? 0)), tn = toneOf(level) || "";
-  return `<div class="ring" data-tone="${tn}" style="--rs:${size}px;--rw:${stroke}" role="img" aria-label="${score ?? "No"} out of 100${level ? ", " + (LV_WORD[tn] || level) : ""}">
+  const description = ariaLabel ?? `${score ?? "No"} out of 100${level ? ", " + (LV_WORD[tn] || level) : ""}`;
+  return `<div class="ring" data-tone="${tn}" style="--rs:${size}px;--rw:${stroke}" role="img" aria-label="${escH(description)}">
     <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="trk" cx="60" cy="60" r="52"/><circle class="arc" cx="60" cy="60" r="52" stroke-dasharray="${(C * sc / 100).toFixed(1)} ${C.toFixed(1)}"/></svg>
-    <div class="num"><b>${score ?? "–"}</b>${label ? `<span>${label}</span>` : ""}</div></div>`;
+    <div class="num"><b>${escH(valueText)}</b>${label ? `<span>${label}</span>` : ""}</div></div>`;
 }
 
 window.NC = {
@@ -315,7 +317,8 @@ window.NC = {
   // badges are kept per page (module); the sidebar shows each group's most urgent one, the tabs show each page's
   badge(mod, text, level, tip) {
     badgeState[mod] = {text: text || "", level: level || "", tip: tip || ""};
-    paintBadges();
+    // a page sets several badges in a row: paint them once
+    if (!badgeQueued) { badgeQueued = true; queueMicrotask(() => { badgeQueued = false; paintBadges(); }); }
   },
   toast: showToast,
   confirm: opts => openModal("confirm", opts),
@@ -381,17 +384,18 @@ const TAB_SUB = {
   "insights/lag": "What is behind your lag, and how traffic slows your ping.",
   "insights/usage": "When you use data, and the best time to game or call.",
   "insights/models": "Unusual activity, device groups and what the models learned.",
-  help: "What the pages in NetCheck are for, and where to find them.",
-  "help/signs": "What the colours, dots and signs in NetCheck mean.",
+  help: "What the pages in Theta are for, and where to find them.",
+  "help/signs": "What the colours, dots and signs in Theta mean.",
   "help/words": "Plain-language meanings of the words and abbreviations used here.",
-  settings: "How NetCheck runs on this PC, phone view and explanations.",
-  "settings/notifications": "What NetCheck tells you about, and automatic router recovery.",
+  settings: "How Theta runs on this PC, phone view and explanations.",
+  "settings/notifications": "What Theta tells you about, and automatic router recovery.",
   "settings/appearance": "Theme, and where the other settings live."};
 const ALL_TABS = GROUPS.flatMap(g => g.tabs);
 const groupOf = m => GROUPS.find(g => g.mods.includes(m)) || GROUPS[0];
 // every page, for the search in the top bar: its address, its name and the group it is in
 window.NC.pages = () => GROUPS.flatMap(g => g.tabs.map(id => ({id, label: TAB[id] || g.label, group: g.label, first: id === g.tabs[0]})));
 const badgeState = {};
+let badgeQueued = false;
 const RANK = {critical: 4, serious: 3, warning: 2, accent: 1, good: 0, "": 0};
 const lastTab = {};
 try { Object.assign(lastTab, JSON.parse(sessionStorage.getItem("nc_last_tab") || "{}")); } catch {}
@@ -401,6 +405,10 @@ const BADGE_SHORT = {critical: "Problem", serious: "Issue", warning: "Check"};
 function paintOne(el, st) {
   if (!el) return;
   st = st || {text: "", level: "", tip: ""};
+  // pages re-send their badges on every poll: leave the element alone when nothing changed (no style work on an idle page)
+  const sig = st.text + "\u0001" + st.level + "\u0001" + st.tip;
+  if (el._nbSig === sig) return;
+  el._nbSig = sig;
   const word = !st.text && BADGE_SHORT[st.level];
   if (word) el.innerHTML = `<span class="nbw">${word}</span>`; else el.textContent = st.text;
   el.title = st.tip;

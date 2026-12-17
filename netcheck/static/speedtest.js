@@ -1,4 +1,4 @@
-// NetCheck speed test page: a live dual-ring gauge fed by the server's byte counter (/api/speedtest/progress), the result with
+// Theta speed test page: a live dual-ring gauge fed by the server's byte counter (/api/speedtest/progress), the result with
 // latency and latency under load, and the history of earlier tests (/api/speedtests). Uses $, esc, api, fmtB from index.html.
 (() => {
 const NS = "http://www.w3.org/2000/svg";
@@ -149,6 +149,10 @@ async function tick() {
 // no overall fraction, so it shows an indeterminate fill, and the dial above it is the measurement
 const pb = NC.motion.progress($("#btnSpeed"), {labels: {running: "Testing…", completed: "Done", failed: "Failed"}});
 NC.motion.magnetic($("#btnSpeed"));
+$("#btnSpeed .mo-in").insertAdjacentHTML("afterbegin", `<span class="icon-swap" aria-hidden="true">
+  <svg data-glyph="idle" viewBox="0 0 24 24"><path d="m9 5 11 7-11 7z"/></svg>
+  <svg data-glyph="active" viewBox="0 0 24 24"><path d="M3 12h4l3-6 4 12 3-6h4"/></svg>
+</span>`);
 function setBtn(on, outcome) {
   if (on) { if (pb.state !== "running") pb.set("running", {detail: "Measuring download, upload and ping. This uses mobile data."}); }
   else pb.set(outcome === "ok" ? "completed" : outcome === "fail" ? "failed" : "idle", {detail: outcome === "ok" ? "Speed test finished" : "The speed test failed"});

@@ -1,4 +1,4 @@
-"""Reading NetCheck's own measurements for any time window, and what's usual for that window.
+"""Reading Theta's own measurements for any time window, and what's usual for that window.
 
 The analyst reads exactly what the dashboard reads (the same database tables and the same live state), so its
 numbers always match the pages. "Usual" means the same clock window on each of the previous 7 days (a Saturday
@@ -147,7 +147,7 @@ class Data:
         return sorted((o for o in out if o["bytes"] > 0), key=lambda o: -o["bytes"])
 
     def first_quality(self) -> float:
-        """When NetCheck's latency measurements start: comparisons with earlier periods would be half empty."""
+        """When Theta's latency measurements start: comparisons with earlier periods would be half empty."""
         def q():
             with self.src.hist.lock:
                 return self.src.hist.db.execute("SELECT MIN(ts) FROM quality").fetchone()[0] or time.time()
@@ -159,7 +159,7 @@ class Data:
         return datetime.strptime(h, "%Y-%m-%d %H").timestamp() if h else time.time()
 
     def usual_usage(self, w: Window, mac: str = "WAN") -> float | None:
-        first = self.first_hour(mac)  # a period starting before NetCheck recorded anything would look tiny
+        first = self.first_hour(mac)  # a period starting before Theta recorded anything would look tiny
         vals = [self.usage(o, mac)["bytes"] for o in self.shifted(w) if o.start >= first]
         vals = [v for v in vals if v > 0]
         return float(np.median(vals)) if vals else None
@@ -239,13 +239,13 @@ class Data:
         return self.src.insights() or {}
 
     def coverage(self, w: Window) -> str:
-        """What an answer about this window rests on: number of samples and how much of the window NetCheck missed."""
+        """What an answer about this window rests on: number of samples and how much of the window Theta missed."""
         df = self.quality(w)
         if df.empty:
-            return "NetCheck has no measurements for this period."
+            return "Theta has no measurements for this period."
         span = min(w.end, time.time()) - w.start
         ts = df["ts"].tolist()
         seen = sum(min(b - a, 60) for a, b in zip(ts, ts[1:]))
         missing = max(0.0, span - seen)
         from .words import dur
-        return f"Based on {len(df):,} measurements (one every 30 s)" + (f"; NetCheck wasn't running for about {dur(missing)} of this period." if missing > 900 else ".")
+        return f"Based on {len(df):,} measurements (one every 30 s)" + (f"; Theta wasn't running for about {dur(missing)} of this period." if missing > 900 else ".")

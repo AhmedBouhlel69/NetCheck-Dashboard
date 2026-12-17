@@ -1,6 +1,6 @@
 """Optimize evidence: what history backs each finding, and whether an applied fix helped.
 
-Two read-only questions, answered from NetCheck's history with numbers Python computes:
+Two read-only questions, answered from Theta's history with numbers Python computes:
 
     evidence for a finding   the measurements and investigated incidents behind an Optimize finding over recent days
                              (the "router" finding links to incidents the rules blamed on the router, and so on)
@@ -34,7 +34,7 @@ DB = DATA_DIR / "netcheck.db"
 APPLIED_FILE = DATA_DIR / "optimizations.json"
 WINDOW_S = 72 * 3600        # compare up to three days on each side
 SETTLE_S = 10 * 60          # skip the first minutes after a fix (adapter restarts, DNS caches, reconnects)
-MIN_WATCHED_S = 2 * 3600    # each side needs this much time with NetCheck sampling
+MIN_WATCHED_S = 2 * 3600    # each side needs this much time with Theta sampling
 SAMPLE_S = 30
 MIN_EVENTS = 3              # incident rates: the busier side needs at least this many, or the change is noise
 BUSY_BPS = 2_000_000 / 8    # "the link was busy": download above 2 Mb/s in that 30 s sample
@@ -72,7 +72,7 @@ ACTION_METRICS = {
     "reboot": ["router_api_p95", "router_fail", "latency_p50", "loss"],
 }
 ACTION_NOTES = {
-    "dns": "NetCheck's history keeps no DNS lookup times, so this fix can't be checked from history: run "
+    "dns": "Theta's history keeps no DNS lookup times, so this fix can't be checked from history: run "
            "Optimize's DNS check again to compare the lookup times it measures.",
     "reboot": "A restart helps for a while at most: compare again after a few days to see whether it lasted.",
 }
@@ -109,7 +109,7 @@ def _pct(values: list[float], q: float) -> float | None:
 
 
 def measure(c: sqlite3.Connection, a: float, b: float) -> dict[str, Any]:
-    """Every metric over [a, b), with its sample count, plus the watched time (NetCheck sampling, home network)."""
+    """Every metric over [a, b), with its sample count, plus the watched time (Theta sampling, home network)."""
     # Samples taken on another network say nothing about the home link (older databases have no "away" column).
     home_only = " AND away IS NOT 1" if any(r[1] == "away" for r in c.execute("PRAGMA table_info(quality)")) else ""
     q = c.execute("SELECT ts, rtt_gw, rtt, jitter, loss, down_bps FROM quality WHERE ts >= ? AND ts < ?"
@@ -123,7 +123,7 @@ def measure(c: sqlite3.Connection, a: float, b: float) -> dict[str, Any]:
     gw = [r[1] for r in q if r[1] is not None]
     jit = [r[3] for r in q if r[3] is not None]
     loss = [r[4] for r in q if r[4] is not None]
-    # Incidents a router restart explains (NetCheck's Reboot button among them) say nothing about a fix.
+    # Incidents a router restart explains (Theta's Reboot button among them) say nothing about a fix.
     inc = dict(c.execute(
         "SELECT kind, COUNT(*) FROM incidents i WHERE start >= ? AND start < ? AND NOT EXISTS (SELECT 1 FROM "
         "stability_events s WHERE s.kind = 'reboot' AND s.ts BETWEEN i.start - 300 AND COALESCE(i.end, i.start) + 30) "
@@ -215,7 +215,7 @@ def before_after(db: Path, action: str, at: float, now: float | None = None,
     for side, data in (("before", before), ("after", after)):
         if data["watched_s"] < MIN_WATCHED_S:
             rows = [r | {"result": "not enough data"} for r in rows]
-            notes.append(f"NetCheck watched only {data['watched_s'] / 3600:.1f} h {side} the fix; it needs "
+            notes.append(f"Theta watched only {data['watched_s'] / 3600:.1f} h {side} the fix; it needs "
                          f"{MIN_WATCHED_S / 3600:.0f} h on each side.")
     blur = [k for k, v in (others or {}).items() if k != action and v.get("at")
             and at - WINDOW_S <= v["at"] <= at + SETTLE_S + WINDOW_S]
@@ -300,7 +300,7 @@ def effect_text(r: dict) -> dict[str, Any]:
         "mixed: some measurements better, some worse": f"Some things improved and some got worse after {name}.",
         "no clear change": f"Nothing changed clearly after {name}.",
         "not enough data yet": f"It's too early to tell whether {name} helped.",
-    }.get(overall, f"NetCheck can't check {name} from its history.")
+    }.get(overall, f"Theta can't check {name} from its history.")
     changed = [_change_sentence(row) for row in r.get("rows", []) if row.get("result") in ("better", "worse")]
     same = [PLAIN_METRICS[row["key"]] for row in r.get("rows", []) if row.get("result") == "no clear change"]
     caution = []
@@ -348,7 +348,7 @@ def finding_evidence(db: Path, finding_id: str, days: float = 7, now: float | No
         incidents = [{"id": i["id"], "start": i["start"], "kind": i["kind"], "cause": i["cause"],
                       "confidence": i["confidence"], "measured": i["measured"]}
                      for i in verdicts(db, now - days * 86400, now) if i["cause"] in causes
-                     and "restarted from NetCheck" not in (i["measured"] or "")]  # your own Reboot click is no fault
+                     and "restarted from Theta" not in (i["measured"] or "")]  # your own Reboot click is no fault
     return {"finding": finding_id, "days": days, "watched_s": m["watched_s"], "metrics": metrics,
             "incidents": incidents}
 

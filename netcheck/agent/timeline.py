@@ -1,4 +1,4 @@
-"""Build and group an incident timeline from NetCheck's stored measurements."""
+"""Build and group an incident timeline from Theta's stored measurements."""
 from __future__ import annotations
 
 import hashlib
@@ -81,7 +81,7 @@ def _make_context_events(incident: dict, data: EvidenceSet, baseline: EvidenceSe
     q_rows = _row_maps(data, "quality")
     health_rows = _row_maps(data, "router_health")
 
-    # Router and NetCheck events are direct timeline anchors.
+    # Router and Theta events are direct timeline anchors.
     for key, row in stab.items():
         ts = row.get("kind").row_time if row.get("kind") else next(iter(row.values())).row_time
         kind, source = _val(row, "kind"), _val(row, "source")
@@ -181,9 +181,9 @@ def _make_context_events(incident: dict, data: EvidenceSet, baseline: EvidenceSe
         ts = next(iter(row.values())).row_time
         if not data.start <= ts < data.end:
             continue
-        mode = str(_val(row, "mode") or "NetCheck")
+        mode = str(_val(row, "mode") or "Theta")
         events.append(_event(ts, "netcheck_run", "this PC", "netcheck_started", "info", key,
-                             f"NetCheck started in {mode} mode.", iid))
+                             f"Theta started in {mode} mode.", iid))
 
     # Choose an incident's primary component from nearby direct context. This
     # lets a local symptom join its measured router/mobile-link event.

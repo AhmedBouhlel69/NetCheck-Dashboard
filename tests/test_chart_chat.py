@@ -13,7 +13,7 @@ def request(question="", **fields):
         "Internet ping peaked at 65.85 ms, median 38.47 ms.",
         "Router ping peaked at 3 ms, median 1 ms.",
         "Upload peaked at 99 Mb/s at 02:15.",
-    ], notes=[{"chart": "Latency", "meaning": "NetCheck rates the median internet ping as good."},
+    ], notes=[{"chart": "Latency", "meaning": "Theta rates the median internet ping as good."},
               {"chart": "Latency"}, {"chart": "Throughput"}], **fields)
 
 
@@ -94,7 +94,7 @@ def test_rating_after_comparison_uses_the_graded_metric():
         facts=["At the highest matched ping, download was recorded.", "Internet ping peaked at 310 ms.",
                "PC download peaked at 7 Mb/s."],
         notes=[{"chart": "Live latency"},
-               {"chart": "Live latency", "meaning": "NetCheck rates the median internet ping as good."},
+               {"chart": "Live latency", "meaning": "Theta rates the median internet ping as good."},
                {"chart": "Throughput"}],
         history=[dict(question="Compare these charts", sources=[0, 2])], question="Is this bad?")
     assert retrieve(req) == [1]
@@ -153,7 +153,7 @@ def test_compose_accepts_a_faithful_paraphrase_and_the_claim_layer_names_what_it
     from netcheck.agent import claims as cl
     out = _compose_with("Your median internet ping was good, and a peak only shows the slowest reply.")
     assert out["source"] == "ollama"
-    notes = ["NetCheck rates the median internet ping as good. A peak tells you about the slowest reply, not how often it happened."]
+    notes = ["Theta rates the median internet ping as good. A peak tells you about the slowest reply, not how often it happened."]
     claims = [c for n in notes for c in cl.read(n)]
     assert cl.mismatch("The median internet ping was good.", claims, notes[0]) is None
     assert cl.mismatch("The median internet ping was not good.", claims, notes[0]) == "polarity"

@@ -1,30 +1,10 @@
-/* NetCheck motion system: tokens, the reduced-motion policy and the styles of the primitives in motion.js.
+/* Theta motion system: tokens, the reduced-motion policy and the styles of the primitives in motion.js.
    Documented in docs/MOTION.md. Colours come only from the semantic tokens in index.html (--accent, --good, --critical, --surface…),
    so every theme (System, Light, Dark) works without a second palette. Motion is transform and opacity; the one place that
    animates a size (the pill glide) is an absolutely positioned decoration that no other element depends on. */
 
-/* ---------------------------------------------------------------- tokens */
-:root {
-  --mo-d1: 80ms; --mo-d2: 140ms; --mo-d3: 220ms; --mo-d4: 320ms; --mo-d5: 450ms;
-  --mo-ease: cubic-bezier(.2, .8, .2, 1);          /* standard: state changes, things that move between two resting places */
-  --mo-ease-enter: cubic-bezier(.25, 1, .5, 1);    /* decelerate: things that arrive */
-  --mo-ease-exit: cubic-bezier(.4, 0, 1, 1);       /* accelerate: things that leave */
-  --mo-ease-elastic: cubic-bezier(.34, 1.56, .64, 1); /* a small overshoot: switches and press releases only */
-  --mo-dist-1: 2px; --mo-dist-2: 4px; --mo-dist-3: 8px; --mo-dist-4: 12px;  /* how far anything is allowed to travel */
-  --mo-press: .97;                                  /* scale of a pressed control */
-  --mo-fade: var(--mo-d3);                          /* opacity changes keep their time under reduced motion */
-}
-
-/* Reduced motion keeps what carries information (colour, fill, a check mark, a progress bar) and drops what only decorates:
-   nothing travels, nothing overshoots, nothing is scaled, loops stop. The fades stay, so a change is still seen. */
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    --mo-d3: 120ms; --mo-d4: 120ms; --mo-d5: 120ms;
-    --mo-dist-1: 0px; --mo-dist-2: 0px; --mo-dist-3: 0px; --mo-dist-4: 0px;
-    --mo-press: 1;
-    --mo-ease-elastic: var(--mo-ease);
-  }
-}
+/* The motion tokens (--mo-d1..d5, --mo-ease*, --mo-dist-*, --mo-press, --mo-fade) and their reduced-motion values live in
+   design-tokens.css with the rest of the theme. */
 
 /* ---------------------------------------------------------------- 1. toggle squash (the .sw switch)
    The control stays a native checkbox: the state flips on the click, the thumb only travels there (translate) and squashes (scale).
@@ -75,13 +55,13 @@ input[type="checkbox"].sw[data-mo-sw]:disabled { opacity: 1; }  /* the ring says
 .mo-glide-ind { position: absolute; left: 0; top: 0; z-index: 0; width: 0; height: 0; pointer-events: none; opacity: 0; transform-origin: 0 0; }
 [data-mo-glide].mo-ready > .mo-glide-ind { opacity: 1; transition: opacity var(--mo-d2) linear; }
 /* the indicator takes over what the selected item used to paint for itself */
-.seg.mo-ready > .mo-glide-ind { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 10%, transparent); }
+.seg.mo-ready > .mo-glide-ind { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--shadow-raised); }
 .seg.mo-ready > button.on { background: transparent; border-color: transparent; box-shadow: none; }
 .filter-pills.mo-ready > .mo-glide-ind { background: color-mix(in srgb, var(--accent) 14%, var(--surface-2)); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 999px; }
 .filter-pills.mo-ready > .fpill[aria-pressed="true"] { background: transparent; border-color: transparent; }
 .grp-tabs.mo-ready > .mo-glide-ind { background: var(--accent); border-radius: 2px 2px 0 0; }
 .grp-tabs.mo-ready > a[aria-current="page"] { border-bottom-color: transparent; }
-.nc-notif-filters.mo-ready > .mo-glide-ind { background: var(--surface-3); border-radius: 7px; box-shadow: 0 1px 3px rgb(0 0 0 / .25); }
+.nc-notif-filters.mo-ready > .mo-glide-ind { background: var(--surface-3); border-radius: 7px; box-shadow: var(--shadow-raised); }
 .nc-notif-filters.mo-ready > button[aria-pressed="true"] { background: transparent; box-shadow: none; }
 
 /* ---------------------------------------------------------------- 5. skeleton handoff
@@ -131,7 +111,7 @@ input[type="checkbox"].sw[data-mo-sw]:disabled { opacity: 1; }  /* the ring says
 .mo-menu { transform-origin: var(--mo-ox, 50%) var(--mo-oy, 0%); }
 .mo-menu[data-mo-placed] { position: fixed; left: 0; top: 0; margin: 0; max-width: calc(100vw - 16px); overflow: auto; overscroll-behavior: contain; }
 
-/* ---------------------------------------------------------------- 8. search that expands from an icon (phones only for the lists in NetCheck)
+/* ---------------------------------------------------------------- 8. search that expands from an icon (phones only for the lists in Theta)
    Wide screens keep the box open: a search people use all the time should not hide. */
 .mo-sx-toggle { display: none; position: absolute; left: 0; top: 0; z-index: 2; width: 36px; height: 100%; min-block-size: 0; padding: 0; border: 0; border-radius: 8px; background: transparent; color: transparent; cursor: pointer; }
 @media (max-width: 700px) {
@@ -166,3 +146,10 @@ input[type="checkbox"].sw[data-mo-sw]:disabled { opacity: 1; }  /* the ring says
 
 /* an empty section that is holding its last height (Home's "needs attention" hides itself when empty) */
 .hm-attn[data-mo-skeleton]:empty { display: grid; }
+
+/* ---------------------------------------------------------------- 11. changed reading (NC.motion.changed)
+   Colour only, so it stays under reduced motion: the new figure starts in the measured-data blue and settles to the text
+   colour in 400 ms. It says "this just changed"; the value itself is final from the first frame. */
+[data-mo-changed] { animation: mo-changed 400ms var(--mo-ease-exit); }
+@keyframes mo-changed { from { color: var(--down-text); } }
+

@@ -45,7 +45,7 @@ def test_uncertain_mode_rejects_certain_sounding_answer():
     text, metadata = narrator.explain(state)
     assert metadata["source"] == "template"
     assert metadata["reason"] == "uncertainty_missing"
-    assert text.startswith("NetCheck can't tell for sure what caused this.")
+    assert text.startswith("Theta can't tell for sure what caused this.")
 
 
 def test_copied_example_is_rejected():

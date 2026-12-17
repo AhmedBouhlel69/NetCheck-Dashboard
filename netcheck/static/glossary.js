@@ -1,4 +1,4 @@
-// NetCheck in plain language, for people who aren't IT experts.
+// Theta in plain language, for people who aren't IT experts.
 // - Technical words and abbreviations get a dotted underline (the first time they appear in each card or panel).
 //   Hover, tap or tab to one to read what it means and, where it helps, what a good value is.
 // - Coloured dots say what their colour means.
@@ -134,12 +134,12 @@ css.textContent = `abbr.term { text-decoration: underline dotted; text-decoratio
 abbr.term:hover { text-decoration-color: var(--accent); }
 abbr.term:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--text); border: 1px solid var(--line-2, var(--line)); border-radius: 8px;
-  padding: 7px 10px; font-size: 12px; line-height: 1.45; box-shadow: 0 8px 24px color-mix(in srgb, var(--ink) 22%, transparent); display: none; z-index: 40;
+  padding: 7px 10px; font-size: 12px; line-height: 1.45; box-shadow: var(--shadow-popover, 0 8px 24px color-mix(in srgb, var(--ink) 22%, transparent)); display: none; z-index: 40;
   white-space: normal; max-width: min(340px, calc(100vw - 16px)); }`;
 document.head.appendChild(css);
 
 // ---------------------------------------------------------------- the Help page
-const GUIDE = [  // the pages of NetCheck by group: [label, address, what it's for]
+const GUIDE = [  // the pages of Theta by group: [label, address, what it's for]
   ["Home", [["Home", "overview", "The state of your connection in one sentence, what needs attention, today's numbers and who is busy right now."]]],
   ["Internet", [
     ["Connection", "connection", "Tests the internet right now (“Run check”): ping, jitter, loss, DNS, your public address, with the last 24 hours behind it."],
@@ -170,7 +170,7 @@ const GUIDE = [  // the pages of NetCheck by group: [label, address, what it's f
     ["Usage patterns", "insights/usage", "When you use data and the best time to game or call."],
     ["Devices & models", "insights/models", "Unusual activity, device groups and what the models learned."]]],
   ["Help & settings", [
-    ["Settings", "settings", "Start NetCheck at login, phone view, notifications and appearance."]]],
+    ["Settings", "settings", "Start Theta at login, phone view, notifications and appearance."]]],
 ];
 const sw = c => `<i style="display:inline-block;width:12px;height:12px;border-radius:2px;background:${c};vertical-align:-1px"></i>`;
 const line = (style) => `<svg width="34" height="12" style="vertical-align:-1px"><line x1="1" x2="33" y1="6" y2="6" ${style}/></svg>`;
@@ -196,7 +196,7 @@ const SIGNS = [
     [`<span class="nb accent" style="display:inline-block">live</span>`, "Placement mode is running."],
   ]],
   ["Tags", [
-    [`<span class="tag">you</span>`, "This PC, the one running NetCheck."],
+    [`<span class="tag">you</span>`, "This PC, the one running Theta."],
     [`<span class="tag">offline</span>`, "Not connected right now; seen earlier."],
     [`<span class="tag">5G</span><span class="tag" style="background:color-mix(in srgb, var(--warning) 25%, var(--surface-2))">4G only</span>`, "The mobile link at that time: 5G paired, or 4G only (usually slower)."],
     [`<span class="tag">auto</span>`, "A scheduled speed test, not one you started."],
@@ -212,7 +212,7 @@ const SIGNS = [
     [line('stroke="var(--text-2)" stroke-dasharray="2 3"'), "Dotted line marked “now”: left of it is measured, right of it is forecast."],
     [sw("color-mix(in srgb, var(--warning) 35%, transparent)"), "Amber shading on the signal chart: times on 4G only."],
     [line('stroke="var(--critical)" stroke-width="1.5" stroke-dasharray="6 4"'), "Red dashed line: a limit, like 0 dB on the signal chart (below it the signal is poor)."],
-    [`<i style="display:inline-block;width:18px;height:12px;border-radius:2px;background:repeating-linear-gradient(45deg, var(--surface-2) 0 3px, transparent 3px 6px);outline:1px solid var(--line)"></i>`, "Hatched square on the heatmap: NetCheck wasn't running, so there's no data."],
+    [`<i style="display:inline-block;width:18px;height:12px;border-radius:2px;background:repeating-linear-gradient(45deg, var(--surface-2) 0 3px, transparent 3px 6px);outline:1px solid var(--line)"></i>`, "Hatched square on the heatmap: Theta wasn't running, so there's no data."],
   ]],
   ["Explanations", [
     [`<abbr class="term">SINR</abbr>`, "Dotted underline: point at it, tap it or tab to it for a plain explanation."],
@@ -230,7 +230,7 @@ const SIGNS = [
 function renderHelp() {
   const g = document.getElementById("helpGuide"); if (!g) return;
   g.innerHTML = `<div class="hmap">${GUIDE.map(([grp, pages]) => `<div><h3>${esc(grp)}</h3><ul class="hlist">${pages.map(([p, h, t]) => `<li><a href="#${h}">${esc(p)}</a><span>${esc(t)}</span></li>`).join("")}</ul></div>`).join("")}</div>
-    <p class="sub" style="margin:10px 0 0">Anywhere in NetCheck, words with a dotted underline explain themselves when you point at them or tap them, and an “i” says how a number is measured. The <b>Analyst</b> button (bottom right, or press /) answers questions about your figures in plain English, and every chart has an <b>Explain</b> button.</p>`;
+    <p class="sub" style="margin:10px 0 0">Anywhere in Theta, words with a dotted underline explain themselves when you point at them or tap them, and an “i” says how a number is measured. The <b>Analyst</b> button (bottom right, or press /) answers questions about your figures in plain English, and every chart has an <b>Explain</b> button.</p>`;
   document.getElementById("helpSigns").innerHTML = `<div class="hsigns">${SIGNS.map(([h, rows]) => `<div><h3>${esc(h)}</h3><table><tbody>${rows.map(([s, t]) =>
     `<tr><td class="hs">${s}</td><td>${esc(t)}</td></tr>`).join("")}</tbody></table></div>`).join("")}</div>`;
   const q = document.getElementById("helpSearch"), box = document.getElementById("helpTerms"), toggle = document.getElementById("helpUnderline");

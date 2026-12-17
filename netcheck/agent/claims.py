@@ -1,6 +1,6 @@
 """Claims: what a sentence says about which reading, in which role, with which value, time, rating and polarity.
 
-NetCheck's code plans the facts of an answer as claims. Qwen's wording is read back into claims by `read`, and the
+Theta's code plans the facts of an answer as claims. Qwen's wording is read back into claims by `read`, and the
 answer is shown only when every claim in it matches a planned one. The old checks compared whole-answer sets (the
 numbers somewhere in the text, the grades somewhere in the text), so swapping two numbers or two ratings passed. A
 claim ties the parts together: this number, for this reading, in this role, at this time, with this polarity.

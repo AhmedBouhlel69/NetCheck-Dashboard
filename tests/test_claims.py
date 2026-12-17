@@ -29,11 +29,11 @@ def test_negation_flips_a_rating_and_zero_claims_are_values():
 
 
 def test_counts_periods_and_durations_are_not_confused():
-    claims = read("NetCheck recorded 3 internet outages in the last 7 days, 2m 5s in total.")
+    claims = read("Theta recorded 3 internet outages in the last 7 days, 2m 5s in total.")
     assert Claim("uptime", "count", 3.0, "outages") in claims
     assert Claim(None, "period", 7.0, "days") in claims
     assert Claim("uptime", "total", 125.0, "s") in claims
-    swapped = read("NetCheck recorded 7 outages in the last 3 days, 2m 5s in total.")
+    swapped = read("Theta recorded 7 outages in the last 3 days, 2m 5s in total.")
     assert Claim("uptime", "count", 7.0, "outages") in swapped and Claim(None, "period", 3.0, "days") in swapped
 
 

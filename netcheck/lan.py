@@ -1,11 +1,11 @@
-"""Phone view: NetCheck on your phone over the home Wi-Fi, behind a PIN.
+"""Phone view: Theta on your phone over the home Wi-Fi, behind a PIN.
 
 Safety model:
 - Off by default. The main server only listens on 127.0.0.1; phone view adds a second listener on port 8766.
 - That listener runs only while this PC is connected to the router it was enabled on (checked by the gateway's
   hardware address), so it closes on any other network, even if Windows calls both "Public".
 - Windows' firewall rule (added with your approval at the admin prompt) only allows devices on the local subnet.
-- Encrypted (HTTPS, with a certificate NetCheck makes for itself on first use), so another device on the Wi-Fi can't
+- Encrypted (HTTPS, with a certificate Theta makes for itself on first use), so another device on the Wi-Fi can't
   read the PIN or a phone's login cookie off the air. Phones warn once that they don't know the certificate: the
   dashboard shows its fingerprint to compare.
 - Every phone needs the 6-digit PIN once; it gets a 30-day cookie. 5 wrong PINs lock that device out for 10 minutes,
@@ -35,7 +35,7 @@ TLS_CERT, TLS_KEY = DATA_DIR / "phone_tls_cert.pem", DATA_DIR / "phone_tls_key.p
 TLS_DAYS = 396  # with the day of slack before, 397 days in all: under the 398 that iPhones accept
 FAIL_WINDOW_S = 600      # 5 wrong PINs within this lock the device out
 LOCK_S, LOCK_MAX_S = 600, 86400
-ALERT_FAILS = 10         # wrong PINs within an hour, from any devices, that make NetCheck tell you
+ALERT_FAILS = 10         # wrong PINs within an hour, from any devices, that make Theta tell you
 # what a logged-in phone may do besides GET
 PHONE_POSTS = {"/api/test", "/api/lan/logout", "/api/analyst/ask"}
 PHONE_GET_BLOCKED = ("/api/router/raw", "/api/app", "/api/lan/status", "/api/agent/narrator")
@@ -67,7 +67,7 @@ def ensure_cert(ip: str | None = None) -> str:
     except (OSError, ValueError):
         pass
     key = ec.generate_private_key(ec.SECP256R1())
-    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "NetCheck phone view")])
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Theta phone view")])
     alt: list = [x509.DNSName(socket.gethostname().lower())]
     try:
         if ip:

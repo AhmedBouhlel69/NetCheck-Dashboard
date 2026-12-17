@@ -1,4 +1,4 @@
-// NetCheck explanations (XAI): shared pieces that show why a model or a rule produced a result.
+// Theta explanations (XAI): shared pieces that show why a model or a rule produced a result.
 // Server side: netcheck/explain.py (SHAP and exact decompositions) and conn._checks (verdict rules).
 // Uses helpers from index.html at call time ($, esc, fmtB).
 (() => {

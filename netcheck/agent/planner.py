@@ -41,7 +41,7 @@ ROW_CAP = 500
 # The checks the agent can choose: (source table, metric or None for every metric of that table).
 CHECKS: dict[str, dict] = {
     "restarts": {"reads": (("stability_events", None), ("app_runs", None)),
-                 "text": "router restarts, and NetCheck starting or crashing on this PC. A restart explains any "
+                 "text": "router restarts, and Theta starting or crashing on this PC. A restart explains any "
                          "kind of incident, so it is a good first check",
                  "causes": ("router_restart", "pc_side")},
     "router_health": {"reads": (("router_health", None),),

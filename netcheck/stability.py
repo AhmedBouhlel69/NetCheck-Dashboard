@@ -1,15 +1,15 @@
 """Stability: why things stop. Separates four causes that look the same from the outside (a gap in the history):
 
-- NetCheck itself: a crash log (uncaught exceptions in any thread, hard crashes via faulthandler), a heartbeat every
+- Theta itself: a crash log (uncaught exceptions in any thread, hard crashes via faulthandler), a heartbeat every
   minute and a clean-shutdown marker. A run that ended without the marker crashed, was killed, or went down with the PC.
 - The PC: sleep, resume, shutdown, boot and unexpected shutdowns (with the blue-screen code, if any), from the Windows
   System event log (Kernel-Power, Power-Troubleshooter, EventLog, User32) or, on Linux, journalctl.
 - The router: its uptime (system.info) read every minute. When the boot time moves forward, the router restarted;
-  the cause is labelled from what NetCheck knows (requested from NetCheck, automatic recovery, low memory / high load /
+  the cause is labelled from what Theta knows (requested from Theta, automatic recovery, low memory / high load /
   API stalls just before, or no warning at all).
 - The mobile link: already in the outage log and the radio table.
 
-Events go to `stability_events`; NetCheck runs go to `app_runs`. Gaps in the 30-s quality samples are labelled on
+Events go to `stability_events`; Theta runs go to `app_runs`. Gaps in the 30-s quality samples are labelled on
 demand by matching them against both.
 """
 import faulthandler
@@ -29,7 +29,7 @@ CRASH_LOG = DATA_DIR / "crash.log"
 BEAT_S = 60
 GAP_MIN_S = 300                 # a pause in the 30-s samples shorter than this isn't worth explaining
 REBOOT_TOLERANCE_S = 120        # boot time = now - uptime jitters by the poll's latency
-REQUESTED_WINDOW_S = 900        # a restart this soon after NetCheck asked for one was the requested one
+REQUESTED_WINDOW_S = 900        # a restart this soon after Theta asked for one was the requested one
 LOW_MEM_B = 60 * 2**20
 HIGH_LOAD = 12.0
 
@@ -49,8 +49,8 @@ BUGCHECKS = {0x50: "PAGE_FAULT_IN_NONPAGED_AREA (usually a driver or faulty RAM)
 
 MINIDUMP_HINT = r"see the crash dump in C:\Windows\Minidump"
 GAP_LABEL = {"pc_sleep": "PC asleep", "pc_off": "PC switched off or restarted", "pc_crash": "PC froze, crashed or lost power",
-             "netcheck_stopped": "NetCheck was closed", "netcheck_crash": "NetCheck stopped unexpectedly",
-             "not_running": "NetCheck wasn't running", "unknown": "No samples (cause unknown)"}
+             "netcheck_stopped": "Theta was closed", "netcheck_crash": "Theta stopped unexpectedly",
+             "not_running": "Theta wasn't running", "unknown": "No samples (cause unknown)"}
 
 
 def _iso(ts: float) -> str:
@@ -145,7 +145,7 @@ class Stability:
             return self.h.db.execute("SELECT 1 FROM stability_events WHERE source = ? AND kind = ? AND ts BETWEEN ? AND ?",
                                      (source, kind, ts - within, ts + within)).fetchone() is not None
 
-    # ---------------- NetCheck runs: heartbeat and clean-shutdown marker ----------------
+    # ---------------- Theta runs: heartbeat and clean-shutdown marker ----------------
     def start_run(self):
         """Look at how the previous run ended, then open this one."""
         now = self.started
@@ -165,13 +165,13 @@ class Stability:
             kinds = {e["kind"] for e in pc}
             crash = self.crash_log_tail(since=last - 5)
             if "unexpected_shutdown" in kinds:
-                end_kind, detail = "pc_crash", "NetCheck stopped because the PC froze, crashed or lost power."
+                end_kind, detail = "pc_crash", "Theta stopped because the PC froze, crashed or lost power."
             elif kinds & {"shutdown", "boot"}:
-                end_kind, detail = "pc_off", "NetCheck stopped because the PC was shut down or restarted."
+                end_kind, detail = "pc_off", "Theta stopped because the PC was shut down or restarted."
             elif crash:
-                end_kind, detail = "crash", "NetCheck crashed (details in data/crash.log)."
+                end_kind, detail = "crash", "Theta crashed (details in data/crash.log)."
             else:
-                end_kind, detail = "killed", ("NetCheck stopped without closing properly: its window was closed, "
+                end_kind, detail = "killed", ("Theta stopped without closing properly: its window was closed, "
                                               "the process was ended, or Python itself crashed.")
             with self.h.lock:
                 self.h.db.execute("UPDATE app_runs SET ended = ?, end_kind = ? WHERE start = ?", (last, end_kind, start))
@@ -289,7 +289,7 @@ $b = [DateTimeOffset]::FromUnixTimeSeconds({int(b) + 1}).LocalDateTime
             return None  # clock change on the PC, not a restart
         first_data = self._first_health_ts()
         if not prev and (first_data is None or boot < first_data):
-            return None  # booted before NetCheck had any history: nothing to compare with
+            return None  # booted before Theta had any history: nothing to compare with
         if self._has_event("router", "reboot", boot, 600):
             return None
         kind, detail, ctx = self._router_cause(boot)
@@ -305,7 +305,7 @@ $b = [DateTimeOffset]::FromUnixTimeSeconds({int(b) + 1}).LocalDateTime
         manual = float(self.h.get("last_manual_reboot", 0) or 0)
         auto = float(self.h.get("last_auto_restart", 0) or 0)
         if 0 < boot - manual <= REQUESTED_WINDOW_S:
-            return "requested", f"Restarted from NetCheck (Reboot router) at {_iso(manual)}.", {"requested_at": manual}
+            return "requested", f"Restarted from Theta (Reboot router) at {_iso(manual)}.", {"requested_at": manual}
         if 0 < boot - auto <= REQUESTED_WINDOW_S:
             return "auto_recovery", f"Restarted by automatic recovery at {_iso(auto)} after the internet was down.", {"requested_at": auto}
         with self.h.lock:
@@ -325,7 +325,7 @@ $b = [DateTimeOffset]::FromUnixTimeSeconds({int(b) + 1}).LocalDateTime
         if fails >= 3:
             signs.append(f"{fails} router reads failed in the half hour before")
         if not watched:
-            return "unexpected", "Restarted on its own while NetCheck wasn't watching, so the cause can't be narrowed down.", ctx
+            return "unexpected", "Restarted on its own while Theta wasn't watching, so the cause can't be narrowed down.", ctx
         if signs:
             return "unexpected_strain", "Restarted on its own; just before, " + "; ".join(signs) + ".", ctx
         return "unexpected", ("Restarted on its own with no warning: memory, load and response were normal. "
@@ -370,7 +370,7 @@ $b = [DateTimeOffset]::FromUnixTimeSeconds({int(b) + 1}).LocalDateTime
         raw = [(a, b) for a, b in zip(ts, ts[1:]) if b - a > GAP_MIN_S]
         now = time.time()
         if ts and now - ts[-1] > GAP_MIN_S:
-            raw.append((ts[-1], now))  # not sampling right now (e.g. outage of NetCheck's own loop)
+            raw.append((ts[-1], now))  # not sampling right now (e.g. outage of Theta's own loop)
         if not raw:
             return []
         pc = self.pc_events(raw[0][0] - 120, now)
@@ -390,7 +390,7 @@ $b = [DateTimeOffset]::FromUnixTimeSeconds({int(b) + 1}).LocalDateTime
             elif run_end:
                 label = "netcheck_stopped" if run_end["clean"] else "netcheck_crash"
             elif runs and any(r["start"] <= a and (r["ended"] or r["last"]) >= b for r in runs):
-                label = "unknown"       # NetCheck was running but didn't sample: e.g. its loop was stuck
+                label = "unknown"       # Theta was running but didn't sample: e.g. its loop was stuck
             else:
                 label = "not_running"
             g = {"start": a, "end": b, "duration_s": b - a, "label": label, "text": GAP_LABEL[label],

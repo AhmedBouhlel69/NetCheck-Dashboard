@@ -1,6 +1,6 @@
 """Weekly audit of the router and internet link: KPIs against SLA / QoS targets, scored and graded.
 
-A week runs Monday 00:00 to Monday 00:00 local time (ISO week, e.g. "2026-W49"). Everything comes from what NetCheck
+A week runs Monday 00:00 to Monday 00:00 local time (ISO week, e.g. "2026-W49"). Everything comes from what Theta
 already records: the 30-second quality samples, the outage log, the router-health rows, the 4G/5G radio readings,
 hourly data use and speed tests. Nothing is measured just for the report.
 
@@ -22,7 +22,7 @@ from datetime import date, datetime, timedelta
 import numpy as np
 
 OUTAGE_MIN_S = 60          # an interruption shorter than this is a "brief interruption", not a counted outage
-GAP_CAP_S = 60             # a gap between quality samples longer than this means NetCheck wasn't watching
+GAP_CAP_S = 60             # a gap between quality samples longer than this means Theta wasn't watching
 QOS_RTT_MS, QOS_JITTER_MS = 150, 30   # one sample "meets the QoS class" at or under these, with no packet lost
 
 # key: (group, label, unit, better, target, warn, weight, sla, what it means / how it's measured)
@@ -68,13 +68,13 @@ KPIS = {
     "nr_drops": ("radio", "5G drops per day", "/day", "low", 5, 15, 1, False,
                  "Times per day the 5G leg detached and the link fell back to 4G only."),
     "router_restarts": ("router", "Unexpected router restarts", "", "low", 0, 1, 1, False,
-                        "Restarts the router did on its own (not from NetCheck's Reboot button or automatic recovery), "
+                        "Restarts the router did on its own (not from Theta's Reboot button or automatic recovery), "
                         "detected from its uptime. Each one cuts the internet for every device for about 2 minutes."),
     "plan_on_track": ("capacity", "Data plan on track", "%", "low", 100, 110, 1, False,
                       "Projected data use by the end of the billing period, as a share of the plan set on Insights "
                       "(used so far + the average day × days left). Only scored when a plan is set."),
     "coverage": ("audit", "Monitoring coverage", "%", "high", 90, 70, 0, False,
-                 "Share of the week NetCheck was running and sampling. Not scored: it says how much to trust the rest."),
+                 "Share of the week Theta was running and sampling. Not scored: it says how much to trust the rest."),
 }
 GROUPS = {"sla": "Service level (availability)", "qos": "Quality of service", "router": "Router & Wi-Fi health",
           "radio": "Mobile radio (5G NSA)", "capacity": "Traffic & capacity", "audit": "Audit validity"}
@@ -532,14 +532,14 @@ class Audit:
         f, acts = [], []
         info = rep["info"]
         if val("coverage") is not None and val("coverage") < KPIS["coverage"][5]:
-            f.append(("warning", f"NetCheck only watched {val('coverage'):.0f}% of the week, so these figures cover part of it."))
-            acts.append("Turn on “Start with Windows” (Settings → NetCheck app) so the next audit covers the whole week.")
+            f.append(("warning", f"Theta only watched {val('coverage'):.0f}% of the week, so these figures cover part of it."))
+            acts.append("Turn on “Start with Windows” (Settings → Theta app) so the next audit covers the whole week.")
         stab, trf = rep.get("stability") or {}, rep.get("traffic") or {}
         pcc = stab.get("pc_crashes") or []
         if pcc:
             bsod = [c for c in pcc if c.get("bugcheck")]
             f.append(("critical", f"This PC froze, crashed or lost power {len(pcc)} time(s) this week"
-                      + (f", {len(bsod)} with a blue screen" if bsod else "") + ". That's when NetCheck stops recording, and it isn't the router."))
+                      + (f", {len(bsod)} with a blue screen" if bsod else "") + ". That's when Theta stops recording, and it isn't the router."))
             acts.append("For the PC crashes: install Windows and driver updates (chipset, Wi-Fi, graphics), check sleep settings, "
                         "run Windows Memory Diagnostic (mdsched) and check the power supply or battery.")
         own = [r for r in stab.get("router_restarts") or [] if (r.get("cause") or "").startswith("unexpected")]
@@ -617,7 +617,7 @@ class Audit:
             if fixed:
                 f.append(("good", "Back on target this week: " + ", ".join(x["label"] for x in fixed[:4]) + "."))
         if not acts:
-            acts.append("Nothing to fix this week. Keep NetCheck running so next week's audit has full coverage.")
+            acts.append("Nothing to fix this week. Keep Theta running so next week's audit has full coverage.")
         return [{"level": lv, "text": t} for lv, t in f], list(dict.fromkeys(acts))
 
     @staticmethod
@@ -795,14 +795,14 @@ def to_html(rep: dict, pdf: bool = False) -> str:
     lockup = base64.b64encode(logo.read_bytes()).decode("ascii")
     return f"""<!doctype html><html lang=en{" class=print" if pdf else ""}><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>Router audit {e(rep["week"])}</title><style>
-:root{{--bg:#fff;--fg:#1b1d21;--mut:#5d6470;--line:#dfe2e7;--soft:#f4f5f7;--good:#158f34;--warn:#b7791f;--bad:#cc3131;--acc:#2f6fe4}}
-@media (prefers-color-scheme:dark){{:root:not(.print){{--bg:#16181c;--fg:#e8eaee;--mut:#9aa1ad;--line:#2c3038;--soft:#1f2227;--good:#2fc45a;--warn:#e0a643;--bad:#ee5555;--acc:#6c9cf5}}}}
+:root{{--bg:#fff;--fg:#121211;--mut:#66655f;--line:rgb(45 42 32 / .14);--soft:#f0efe9;--good:#0b6b23;--warn:#815400;--bad:#b02020;--acc:#1f66c4;--on-acc:#fff;--control:#77766e;--radius-card:12px;--radius-control:8px}}
+@media screen and (prefers-color-scheme:dark){{:root:not(.print){{color-scheme:dark;--bg:#191917;--fg:#f2f1ed;--mut:#a6a59c;--line:rgb(241 240 231 / .145);--soft:#232321;--good:#2fc45a;--warn:#f4b732;--bad:#ff7676;--acc:#4c96f2;--on-acc:#08182b;--control:#797a70}}}}
 *{{box-sizing:border-box}}body{{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 "Segoe UI",system-ui,sans-serif}}
 main{{max-width:1000px;margin:0 auto;padding:28px 16px 60px}}h1{{font-size:24px;margin:0}}h2{{font-size:16px;margin:28px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}}
 .muted,.what{{color:var(--mut)}}.what{{font-size:12px;margin-top:2px}}
 .head{{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start}}
 .cards{{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:18px}}
-.card{{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:12px 14px}}.card .v{{font-size:24px;font-weight:600}}.card .l{{font-size:12px;color:var(--mut)}}
+.card{{background:var(--soft);border:1px solid var(--line);border-radius:var(--radius-card);padding:12px 14px}}.card .v{{font-size:24px;font-weight:600}}.card .l{{font-size:12px;color:var(--mut)}}
 .grade{{font-size:40px;font-weight:700;line-height:1}}.A,.B{{color:var(--good)}}.C,.D{{color:var(--warn)}}.F{{color:var(--bad)}}
 table{{width:100%;border-collapse:collapse;font-size:13px}}th,td{{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}}
 th{{font-size:12px;color:var(--mut);font-weight:600}}.num{{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}}
@@ -816,15 +816,16 @@ ul.f{{padding:0;list-style:none}}ul.f li{{padding:8px 12px;margin:6px 0;border-r
 ul.f li.critical{{border-color:var(--bad)}}ul.f li.warning{{border-color:var(--warn)}}ul.f li.good{{border-color:var(--good)}}ul.f li.info{{border-color:var(--acc)}}
 .hours{{display:flex;gap:3px;align-items:flex-end;height:110px;padding-top:6px}}.hb{{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end}}
 .hb i{{display:block;width:100%;background:var(--acc);border-radius:3px 3px 0 0;opacity:.8}}.hb span{{font-size:9px;color:var(--mut)}}
-button,.btn{{font:inherit;padding:7px 14px;border-radius:8px;border:1px solid var(--line);background:var(--soft);color:var(--fg);cursor:pointer;text-decoration:none;display:inline-block}}
-.btn{{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}}.btns{{display:flex;gap:8px;flex-wrap:wrap}}
+button,.btn{{font:inherit;padding:7px 14px;border-radius:var(--radius-control);border:1px solid var(--control);background:var(--soft);color:var(--fg);cursor:pointer;text-decoration:none;display:inline-block}}
+button:focus-visible,.btn:focus-visible{{outline:2px solid var(--acc);outline-offset:2px}}
+.btn{{background:var(--acc);border-color:var(--acc);color:var(--on-acc);font-weight:600}}.btns{{display:flex;gap:8px;flex-wrap:wrap}}
 @page{{size:A4;margin:14mm 12mm}}
 html{{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 @media print{{.btns{{display:none}}main{{padding:0;max-width:none}}h2{{break-after:avoid}}tr,.card,ul.f li{{break-inside:avoid}}body{{font-size:12px}}.wrap{{overflow:visible}}}}
 .audit-logo{{display:block;width:40mm;height:auto;margin:0 0 4mm;break-after:avoid}}
 </style></head><body><main>
 <img class="audit-logo" alt="Theta" src="data:image/png;base64,{lockup}">
-<div class=head><div><div class=muted>NetCheck · weekly router performance audit</div><h1>Week {e(rep["week"])}: {e(rep["label"])}</h1>
+<div class=head><div><div class=muted>Theta · weekly router performance audit</div><h1>Week {e(rep["week"])}: {e(rep["label"])}</h1>
 <div class=muted>Generated {ts(rep["generated"])}{"" if rep["complete"] else " · week in progress, figures so far"}{" · frozen snapshot" if rep.get("frozen") else ""}</div></div>
 {buttons}</div>
 <div class=cards>
@@ -853,8 +854,8 @@ html{{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 <h2>Method</h2><p class=muted>Quality samples every {m["sample_s"]} s (4 pings to 1.1.1.1 plus 1 to the router); outages confirmed with 8.8.8.8 and an HTTPS check.
 Outages shorter than {m["outage_min_s"]} s count toward availability but not toward the outage count or MTTR. QoS class: latency ≤ {m["qos_rtt_ms"]} ms,
 jitter ≤ {m["qos_jitter_ms"]} ms, no loss. Score: {e(m["weights"])}, weighted by KPI importance; grades {e(m["grades"])}. “SLA met” requires every KPI tagged SLA to be met.
-Time NetCheck wasn't running is left out rather than counted as up or down; monitoring coverage shows how much of the week was watched.</p>
-<p class=muted style="margin-top:24px;font-size:11px">NetCheck weekly audit · {wk} · generated {ts(rep["generated"])} on this PC from NetCheck's own measurements.</p>
+Time Theta wasn't running is left out rather than counted as up or down; monitoring coverage shows how much of the week was watched.</p>
+<p class=muted style="margin-top:24px;font-size:11px">Theta weekly audit · {wk} · generated {ts(rep["generated"])} on this PC from Theta's own measurements.</p>
 </main></body></html>"""
 
 
@@ -893,13 +894,13 @@ def _stability_html(rep: dict, e, ts) -> str:
     s = rep.get("stability")
     if not s:
         return ""
-    lbl = {"pc_crash": "PC froze or crashed", "pc_off": "PC off", "pc_sleep": "PC asleep", "netcheck_stopped": "NetCheck closed",
-           "netcheck_crash": "NetCheck stopped unexpectedly", "not_running": "NetCheck not running", "unknown": "unknown"}
+    lbl = {"pc_crash": "PC froze or crashed", "pc_off": "PC off", "pc_sleep": "PC asleep", "netcheck_stopped": "Theta closed",
+           "netcheck_crash": "Theta stopped unexpectedly", "not_running": "Theta not running", "unknown": "unknown"}
     gaps = " · ".join(f"{lbl.get(k, k)} {_dur(v)}" for k, v in sorted((s.get("gap_seconds") or {}).items(), key=lambda kv: -kv[1])) or "none"
     rr = "<br>".join(f'{ts(r["ts"])}: {e(r["detail"])}' for r in s.get("router_restarts") or []) or ("none" if s.get("tracked_from") else "not tracked yet")
     pc = "<br>".join(f'{ts(c["ts"])}: {e(c.get("why") or "")}' for c in s.get("pc_crashes") or []) or "never"
     return (f'<h2>Stability</h2><table><tbody><tr><td>Router restarts</td><td>{rr}</td></tr><tr><td>This PC froze or crashed</td><td>{pc}</td></tr>'
-            f'<tr><td>NetCheck crashes</td><td>{s.get("netcheck_crashes") if s.get("tracked_from") else "not tracked yet"}</td></tr>'
+            f'<tr><td>Theta crashes</td><td>{s.get("netcheck_crashes") if s.get("tracked_from") else "not tracked yet"}</td></tr>'
             f'<tr><td>Time not recorded</td><td>{gaps}</td></tr><tr><td>Failed router reads</td><td>{s.get("failed_reads") if s.get("failed_reads") is not None else "–"}</td></tr>'
             f'</tbody></table>')
 

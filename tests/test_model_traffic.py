@@ -1,4 +1,4 @@
-"""How NetCheck talks to Ollama (Phase 2), against a small fake Ollama on localhost: streaming, who goes first, Stop,
+"""How Theta talks to Ollama (Phase 2), against a small fake Ollama on localhost: streaming, who goes first, Stop,
 what stays fixed at the start of every prompt, and how long the model is kept loaded."""
 import json
 import threading

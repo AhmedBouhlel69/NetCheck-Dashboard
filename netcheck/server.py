@@ -1,4 +1,4 @@
-"""NetCheck - local dashboard for your internet connection and the devices on your Wi-Fi."""
+"""Theta - local dashboard for your internet connection and the devices on your Wi-Fi."""
 import asyncio
 import collections
 import ipaddress
@@ -76,7 +76,7 @@ STARTED = time.time()
 
 
 def _investigation_router_snapshot() -> dict:
-    """Use NetCheck's continuously refreshed, read-only router and radio snapshots."""
+    """Use Theta's continuously refreshed, read-only router and radio snapshots."""
     now = time.time()
     system = state.get("router_system") or {}
     system_at = float(system.get("read_at") or state.get("system_at") or 0)
@@ -110,7 +110,7 @@ def gateway_mac() -> str | None:
 
 
 def _router_read(gw_ip: str) -> float | None:
-    """When the router NetCheck is logged in to was last read through this gateway: proof that it's the home network."""
+    """When the router Theta is logged in to was last read through this gateway: proof that it's the home network."""
     return state["router_polled"] if router.logged_in and router.host == gw_ip else None
 
 
@@ -180,7 +180,7 @@ def check_alerts(ins: dict):
         if crossed:
             top = crossed[-1]
             notifier.send("quota", "Data plan used up" if top == 100 else f"Data plan {top}% used",
-                          f"{_fmt_bytes(mo['used'])} of {mo['quota_gb']:g} GB since {mo['period_start']} (measured by NetCheck)."
+                          f"{_fmt_bytes(mo['used'])} of {mo['quota_gb']:g} GB since {mo['period_start']} (measured by Theta)."
                           + (f" At this pace it runs out {mo['quota_date']}." if mo.get("quota_date") and top < 100 else ""),
                           key=f"quota-{mo['period_start']}-{mo['quota_gb']}-{top}")
     for a in (ins.get("devices") or {}).get("anomalies", []):
@@ -477,7 +477,7 @@ def stability_loop():
         except Exception as e:
             print("heartbeat error:", e)
         if narrator.last_state != "ready":
-            try:  # notices Ollama started after NetCheck; becoming ready retries the standard-text fallbacks
+            try:  # notices Ollama started after Theta; becoming ready retries the standard-text fallbacks
                 narrator.status()
             except Exception as e:
                 print("narrator status error:", e)
@@ -580,7 +580,7 @@ async def lifespan(app):
     investigations.resume_pending()
     for incident_id in qhist.recovered_incident_ids:
         try:
-            investigations.start_incident(incident_id, "Automatic investigation for an incident closed while NetCheck was stopped")
+            investigations.start_incident(incident_id, "Automatic investigation for an incident closed while Theta was stopped")
         except Exception as e:
             print("recovered incident investigation enqueue error:", e)
     threading.Thread(target=_investigate_past_incidents, daemon=True, name="investigation-backfill").start()
@@ -596,7 +596,7 @@ async def lifespan(app):
         pass
 
 
-app = FastAPI(title="NetCheck", lifespan=lifespan)
+app = FastAPI(title="Theta", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
@@ -614,14 +614,14 @@ async def phone_gate(request: Request, call_next):
     if client in LOCAL_HOSTS:
         server_port = (request.scope.get("server") or ("", 0))[1]
         if not await asyncio.to_thread(localuser.same_user, client, request.client.port, server_port):
-            return JSONResponse({"detail": "Only the account that runs NetCheck on this PC can use it"}, status_code=403)
+            return JSONResponse({"detail": "Only the account that runs Theta on this PC can use it"}, status_code=403)
     verdict = lan.gate(client, request.method, request.url.path, request.cookies.get("nc_lan"))
     if verdict is None:
         return await call_next(request)
     if verdict == "pin":
         return FileResponse(STATIC / "pin.html", headers={"Cache-Control": "no-cache"})
     return JSONResponse({"detail": {"auth": "Enter the PIN first", "off": "Phone view is off"}.get(
-        verdict, "Only available on the PC running NetCheck")}, status_code=401 if verdict == "auth" else 403)
+        verdict, "Only available on the PC running Theta")}, status_code=401 if verdict == "auth" else 403)
 
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
@@ -638,7 +638,7 @@ def _hostname(host: str) -> str:
 
 def _host_ok(host: str) -> bool:
     """Only addresses that can't be a website's name: an IP, localhost or this PC's own name. This stops DNS
-    rebinding, where a website points its own domain at 127.0.0.1 to read NetCheck's pages as if it were NetCheck."""
+    rebinding, where a website points its own domain at 127.0.0.1 to read Theta's pages as if it were Theta."""
     name = _hostname(host)
     if name == "localhost" or name in _OWN_NAMES:
         return True
@@ -650,9 +650,9 @@ def _host_ok(host: str) -> bool:
 
 
 def request_guard(method: str, path: str, headers) -> str | None:
-    """None = allow, else the reason for refusing. Other websites must not drive NetCheck through your browser:
-    no changes (quit, phone view, router logout, load test...) and no API reads from a page that isn't NetCheck's own.
-    Tools without a browser (NetCheck.bat, curl) send neither Origin nor Sec-Fetch-Site and are allowed."""
+    """None = allow, else the reason for refusing. Other websites must not drive Theta through your browser:
+    no changes (quit, phone view, router logout, load test...) and no API reads from a page that isn't Theta's own.
+    Tools without a browser (Theta.bat, curl) send neither Origin nor Sec-Fetch-Site and are allowed."""
     host = headers.get("host", "")
     if not _host_ok(host):
         return "Unknown host name"
@@ -681,7 +681,7 @@ FRAME_HEADERS = {"X-Frame-Options": "DENY", "Content-Security-Policy": "frame-an
 @app.middleware("http")
 async def frame_guard(request: Request, call_next):
     """Outermost (added last), so every answer carries it: the dashboard, the PIN page and the refusals above.
-    No page of NetCheck may be shown inside another site's frame: a hidden frame over a decoy page could otherwise
+    No page of Theta may be shown inside another site's frame: a hidden frame over a decoy page could otherwise
     turn your clicks into blocking a device, rebooting the router or turning on phone view (clickjacking)."""
     resp = await call_next(request)
     resp.headers.update(FRAME_HEADERS)
@@ -843,7 +843,7 @@ def auto_recover_check(now: float, rtr=None, hist=None, ntf=None) -> str | None:
         ntf.send("outage", "Automatic router restart failed", f"The internet had been down for {down_for}; the restart "
                  f"didn't go through ({type(e).__name__}).", key=f"autorestart-{cur['id']}")
         return "failed"
-    ntf.send("outage", "NetCheck restarted the router", f"The internet had been down for {down_for} while the router still "
+    ntf.send("outage", "Theta restarted the router", f"The internet had been down for {down_for} while the router still "
              "answered. It's back in about 2 minutes.", key=f"autorestart-{cur['id']}")
     return "restarted"
 
@@ -1371,11 +1371,11 @@ def home():
         attention.append({"level": "critical", "title": cur["label"], "text": f"For {fmt_dur(now - cur['start'])} so far.", "href": "#reliability", "action": "Outage log"})
     if not router.logged_in and not away:
         attention.append({"level": "warning", "title": "Not logged in to the router",
-                          "text": "Per-device data, the 4G/5G signal and router health are paused until NetCheck logs in.", "href": "#connection", "action": "Log in"})
+                          "text": "Per-device data, the 4G/5G signal and router health are paused until Theta logs in.", "href": "#connection", "action": "Log in"})
     crashes = [c for c in stab.get("pc_crashes") or [] if c["ts"] >= now - 7 * 86400]
     if crashes:
         attention.append({"level": "critical", "title": f"This PC froze or crashed {len(crashes)} time{'s' if len(crashes) != 1 else ''} this week.",
-                          "text": "It isn't the router: it's why NetCheck stops recording.", "href": "#reliability", "action": "See why"})
+                          "text": "It isn't the router: it's why Theta stops recording.", "href": "#reliability", "action": "See why"})
     own = [e for e in stab.get("events") or [] if e["source"] == "router" and e["kind"] == "reboot"
            and (e["data"].get("cause") or "").startswith("unexpected") and e["ts"] >= now - 7 * 86400]
     if own:
@@ -1418,7 +1418,7 @@ def home():
 
 @app.get("/api/stability")
 def stability_report(days: int = 30):
-    """Why things stopped: NetCheck crashes and clean stops, PC sleep / shutdown / crashes, router restarts, and every
+    """Why things stopped: Theta crashes and clean stops, PC sleep / shutdown / crashes, router restarts, and every
     gap in the history labelled with its cause."""
     days = max(1, min(days, 90))
     hit = _stab_cache.get(days)
@@ -1598,7 +1598,7 @@ def audit_loop():
                 r = max(new, key=lambda r: r["start"])  # after a long break, announce only the latest week
                 sla = {True: "SLA met", False: "SLA not met", None: "SLA not judged"}[r["sla_met"]]
                 notifier.send("audit", f"Weekly router audit: grade {r['grade']}",
-                              f"Week {r['week']} scored {r['score']:.0f}/100, {sla}. Open NetCheck → Audit for the full report.",
+                              f"Week {r['week']} scored {r['score']:.0f}/100, {sla}. Open Theta → Audit for the full report.",
                               key=f"audit-{r['week']}")
         except Exception as e:
             print("audit error:", e)
@@ -1677,7 +1677,7 @@ def reliability():
         weekly = investigations.weekly_summary(timeline, 7)
     except Exception as e:
         print("weekly incident summary error:", e)
-        weekly = {"text": "NetCheck couldn't prepare this week's summary.", "source": "template", "facts": {}}
+        weekly = {"text": "Theta couldn't prepare this week's summary.", "source": "template", "facts": {}}
     return {"uptime": qhist.uptime(), "current": qhist.current_incident(),
             "incidents": qhist.incidents(time.time() - 30 * 86400)[:50], "speeds": qhist.speeds(30),
             "timeline": timeline, "summary": weekly,
@@ -1712,7 +1712,7 @@ def notify_settings(req: NotifyReq):
 @app.post("/api/notify/test")
 async def notify_test():
     from .notify import toast
-    err = await asyncio.to_thread(toast, "NetCheck notifications work",
+    err = await asyncio.to_thread(toast, "Theta notifications work",
                                   "You'll get alerts like this for outages, your data plan and new devices.")
     if err:
         raise HTTPException(500, f"Windows didn't accept the notification: {err}")
@@ -1731,10 +1731,10 @@ def auto_speed(req: AutoSpeedReq):
     return reliability()["auto_speed"]
 
 
-# ---------------- NetCheck as an app: start at logon, quit, phone view ----------------
+# ---------------- Theta as an app: start at logon, quit, phone view ----------------
 @app.get("/api/app")
 def app_info():
-    """Cheap: also used by NetCheck.bat / netcheck_service.pyw to see whether NetCheck already runs."""
+    """Cheap: also used by Theta.bat / netcheck_service.pyw to see whether Theta already runs."""
     return {"ok": True, "mode": os.environ.get("NETCHECK_MODE", "console"), "pid": os.getpid(), "started": STARTED,
             "platform": "windows" if scanner.IS_WIN else sys.platform}
 
@@ -1875,7 +1875,7 @@ def _csv(name: str, header: list[str], rows: list[list]) -> Response:
     w.writerow(header)
     w.writerows(rows)
     return Response(buf.getvalue(), media_type="text/csv",
-                    headers={"Content-Disposition": f'attachment; filename="netcheck-{name}-{date.today()}.csv"'})
+                    headers={"Content-Disposition": f'attachment; filename="theta-{name}-{date.today()}.csv"'})
 
 
 def _local(ts: float | None) -> str:
@@ -1943,7 +1943,7 @@ def audit_report_pdf(week: str | None = None):
     except RuntimeError as e:
         raise HTTPException(503, str(e))
     return Response(pdf, media_type="application/pdf",
-                    headers={"Content-Disposition": f'attachment; filename="netcheck-audit-{rep["week"]}.pdf"'})
+                    headers={"Content-Disposition": f'attachment; filename="theta-audit-{rep["week"]}.pdf"'})
 
 
 @app.get("/api/audit/report.csv")
@@ -1954,7 +1954,7 @@ def audit_report_csv(week: str | None = None):
     buf.seek(0, io.SEEK_END)
     csv.writer(buf).writerows([head, *rows])
     return Response(buf.getvalue(), media_type="text/csv",
-                    headers={"Content-Disposition": f'attachment; filename="netcheck-audit-{rep["week"]}.csv"'})
+                    headers={"Content-Disposition": f'attachment; filename="theta-audit-{rep["week"]}.csv"'})
 
 
 class AuditTargetsReq(BaseModel):
@@ -1970,7 +1970,7 @@ def audit_targets(req: AuditTargetsReq):
         raise HTTPException(400, str(e))
 
 
-# ---------------- analyst: NetCheck's own figures explained in plain English (netcheck/analyst; not a chatbot) ----------------
+# ---------------- analyst: Theta's own figures explained in plain English (netcheck/analyst; not a chatbot) ----------------
 from .analyst import Analyst, Sources as AnalystSources  # noqa: E402
 from .identify import DATA_DIR  # noqa: E402
 from .ml import _clean  # noqa: E402

@@ -118,7 +118,7 @@ a { color: var(--accent); }
 
   <!-- front of ring over the planet -->
   <path d="M6.800000000000001 29.3 a29.2 5.6 0 1 0 58.4 0 a29.2 5.6 0 1 0 -58.4 0Z M9.2 29.0 a26.8 4.3 0 1 0 53.6 0 a26.8 4.3 0 1 0 -53.6 0Z" fill="currentColor" fill-rule="evenodd" clip-path="url(#theta-front)"/>
-  <!-- the Î¸ crossbar: teal where the ring crosses the planet -->
+  <!-- the θ crossbar: teal where the ring crosses the planet -->
   <g clip-path="url(#theta-pclip)">
     <path d="M6.800000000000001 29.3 a29.2 5.6 0 1 0 58.4 0 a29.2 5.6 0 1 0 -58.4 0Z M9.2 29.0 a26.8 4.3 0 1 0 53.6 0 a26.8 4.3 0 1 0 -53.6 0Z" fill="#36BFA5" fill-rule="evenodd" clip-path="url(#theta-front)"/>
   </g>
@@ -180,7 +180,7 @@ function render() {
         ${r.ca ? `<span class="chip">${esc(r.ca)}</span>` : ""}${r.cqi != null ? `<span class="chip">CQI ${r.cqi}</span>` : ""}</div>
       <div class="two">${legHtml("4G anchor", r.lte, r.lte?.band ? `B${r.lte.band}` : "")}${legHtml("5G leg", r.nr, r.nr?.band || "")}</div>` +
       ([r.lte?.grades?.sinr, r.nr?.grades?.sinr].includes("poor") ? `<p class="note">SINR below 0 dB causes lag and packet loss. Try <b>Placement mode</b> while you move the router; aim for 5 dB or more on both.</p>` : "")
-      : `<p class="sub">${S.router?.logged_in ? "Waiting for the first radio reading…" : "NetCheck isn't logged in to the router."}</p>`;
+      : `<p class="sub">${S.router?.logged_in ? "Waiting for the first radio reading…" : "Theta isn't logged in to the router."}</p>`;
   }
   const t = S.today || {}, mo = S.month;
   const rows = [["Used today (whole network)", fmtB((t.today_down || 0) + (t.today_up || 0))],
@@ -237,7 +237,7 @@ $("#btnPlace").onclick = () => placing ? stopPlace() : startPlace();
 
 $("#logout").onclick = async e => { e.preventDefault(); await fetch("/api/lan/logout", {method: "POST"}); location.href = "/m"; };
 
-async function load() { try { S = await api("/api/summary"); render(); } catch (e) { $("#sText").textContent = "Can't reach NetCheck (" + e.message + ")"; } }
+async function load() { try { S = await api("/api/summary"); render(); } catch (e) { $("#sText").textContent = "Can't reach Theta (" + e.message + ")"; } }
 load(); setInterval(load, 5000);
 </script>
 <script src="/static/glossary.js"></script>

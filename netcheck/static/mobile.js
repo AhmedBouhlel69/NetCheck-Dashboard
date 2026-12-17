@@ -1,4 +1,4 @@
-// NetCheck mobile link (5G NSA): live 4G anchor + 5G leg readings, SINR timeline, link events,
+// Theta mobile link (5G NSA): live 4G anchor + 5G leg readings, SINR timeline, link events,
 // latency/loss by radio state, and placement mode. Uses helpers from index.html and timeChart from insights.js.
 (() => {
 const pad2 = n => String(n).padStart(2, "0");
@@ -92,7 +92,7 @@ function renderChart() {
     yFmt: v => `${Math.round(v)} dB`, xFmt: hm,
     tip: i => { const r = ser[i]; return `<b>${hm(r.t)}</b><br>4G SINR ${fmtV(r.lte_sinr)} dB · RSRP ${fmtV(r.lte_rsrp)} dBm<br>5G SINR ${fmtV(r.nr_sinr)} dB · RSRP ${fmtV(r.nr_rsrp)} dBm` +
       (r.endc != null && r.endc < 1 ? `<br>5G paired ${Math.round(r.endc * 100)}% of these 2 min` : ""); },
-    empty: "Readings arrive every 15 s while NetCheck is logged in to the router.",
+    empty: "Readings arrive every 15 s while Theta is logged in to the router.",
   });
 }
 

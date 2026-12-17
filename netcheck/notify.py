@@ -30,9 +30,9 @@ CATEGORIES = {  # id: (label, on by default)
 RULES = {
     "outage": "When “Internet down” or “Wi-Fi link lost” lasts 60 s, and again when it's over. Internet down means "
               "1.1.1.1, 8.8.8.8 and an HTTPS check all failed while the router answered. Only on your home network.",
-    "quota": "When the data NetCheck measured since your billing day passes 80%, 95% and 100% of the plan set on Insights. "
+    "quota": "When the data Theta measured since your billing day passes 80%, 95% and 100% of the plan set on Insights. "
              "Checked every 5 minutes.",
-    "new_device": "The first time a device's MAC address shows up in a scan (never on NetCheck's very first scan). "
+    "new_device": "The first time a device's MAC address shows up in a scan (never on Theta's very first scan). "
                   "Only on your home network: devices on other networks this PC joins are ignored.",
     "usage_spike": "When a device's hour is more than 4 usual spreads above its typical use for that hour, over 50 MB "
                    "and over 3× typical. Checked every 5 minutes, for hours in the last 2 hours.",
@@ -43,7 +43,7 @@ RULES = {
                 "direct SMTP) or to far more addresses at once than normal. Checked every 2 minutes, at most once a day per "
                 "device and reason.",
     "audit": "Once a week, early on Monday: last week's audit (score, grade and SLA verdict) has been generated and "
-             "saved. Only if NetCheck watched part of that week.",
+             "saved. Only if Theta watched part of that week.",
     "phone_pin": "When phone view gets 10 or more wrong PINs within an hour, from any devices. At most once an hour. "
                  "If it wasn't you, choose New PIN in Settings: the guesses so far are then worthless.",
 }

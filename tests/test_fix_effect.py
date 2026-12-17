@@ -68,7 +68,7 @@ def test_other_fixes_in_window_are_named_in_fixed_text_only():
 
 
 def test_too_early_has_no_model_facts_and_keeps_the_reason():
-    note = "NetCheck watched only 1.0 h after the fix; it needs 2 h on each side."
+    note = "Theta watched only 1.0 h after the fix; it needs 2 h on each side."
     rows = [{"key": "wifi_p95", "label": "x", "unit": "ms", "before": 20, "after": None, "result": "not enough data"}]
     words = fixcheck.effect_text(result("not enough data yet", rows, notes=[note]))
     assert words["facts"] is None
@@ -79,7 +79,7 @@ def test_dns_fix_says_it_cannot_be_checked():
     words = fixcheck.effect_text(result("can't be checked from history", [], action="dns",
                                         notes=[fixcheck.ACTION_NOTES["dns"]]))
     assert words["facts"] is None
-    assert words["fixed"].startswith("NetCheck can't check switching DNS servers from its history.")
+    assert words["fixed"].startswith("Theta can't check switching DNS servers from its history.")
 
 
 def test_accepted_model_text_follows_the_headline_not_the_fixed_details():
@@ -124,6 +124,6 @@ def test_service_caches_fix_text_and_uses_the_fix_prompt(tmp_path):
 
 def test_service_returns_fixed_text_without_saving_when_there_is_nothing_to_explain(tmp_path):
     service = InvestigationService(new_db(tmp_path), narrator=mocked_narrator("unused"))
-    out = service.fix_effect(result("not enough data yet", [], notes=["NetCheck watched only 1.0 h after the fix."]))
+    out = service.fix_effect(result("not enough data yet", [], notes=["Theta watched only 1.0 h after the fix."]))
     assert out["source"] == "template" and out["id"] is None
     assert service._summary_by_subject(f"fix:wifi:{int(AT)}") is None

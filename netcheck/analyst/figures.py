@@ -40,7 +40,7 @@ def conn_router(c: Ctx) -> Answer:
     L = c.data.src.live() or {}
     R = L.get("router") or {}
     if not R.get("logged_in"):
-        return Answer("Not logged in to the router", "warning").say("Without the login NetCheck can't see per-device data, the 4G/5G signal or the router's counters.")
+        return Answer("Not logged in to the router", "warning").say("Without the login Theta can't see per-device data, the 4G/5G signal or the router's counters.")
     wu, w, s, cov = L.get("wan_usage") or {}, L.get("wan") or {}, L.get("router_system") or {}, L.get("coverage") or {}
     a = Answer("Router: connected", "good")
     a.say(f"Today the whole network used {fb((wu.get('today_down') or 0) + (wu.get('today_up') or 0))}; since the router last started ({dur(s.get('uptime_s'))} ago) "
@@ -52,14 +52,14 @@ def conn_router(c: Ctx) -> Answer:
               "and traffic its hardware accelerator handles without counting.")
     P = L.get("polling") or {}
     if P.get("ct_interval"):
-        a.say(f"NetCheck reads the router's connection table every {P['ct_interval']:.0f} s" + (" (slowed down because the router answers slowly)." if P["ct_interval"] > 10 else "."))
+        a.say(f"Theta reads the router's connection table every {P['ct_interval']:.0f} s" + (" (slowed down because the router answers slowly)." if P["ct_interval"] > 10 else "."))
     return a.link("#connection", "Connection")
 
 
 def mob_sinr(c: Ctx) -> Answer:
     rs = c.data.radio_stats(deflt("day24", datetime.now()))
     if not rs:
-        return Answer("No signal readings in the last 24 hours").say("The radio is read from the router every 15 s while NetCheck is logged in to it.")
+        return Answer("No signal readings in the last 24 hours").say("The radio is read from the router every 15 s while Theta is logged in to it.")
     ser = np.array([[x[0], np.nan if x[1] is None else x[1], np.nan if x[2] is None else x[2]] for x in rs["series"]], dtype=float)
     a = Answer(f"Typical SINR: {rs['lte_sinr']:.0f} dB on 4G, {rs['nr_sinr']:.0f} dB on 5G"
                if rs["lte_sinr"] is not None and rs["nr_sinr"] is not None else "Signal over the last 24 hours", "")
@@ -96,16 +96,16 @@ def rel_router(c: Ctx) -> Answer:
     H = c.data.src.health() or {}
     s = H.get("series") or []
     if not s:
-        return Answer("No router readings yet").say("Fills in while NetCheck is logged in to the router.")
+        return Answer("No router readings yet").say("Fills in while Theta is logged in to the router.")
     fails = sum(b["fail"] for b in s)
     worst = max((b for b in s if b.get("ms") is not None), key=lambda b: b["ms"], default=None)
     a = Answer("Router responsiveness, last 24 hours", "warning" if fails > 10 else "good")
-    a.say(f"This chart shows how long the router takes to answer NetCheck's heaviest question (its list of connections).")
+    a.say(f"This chart shows how long the router takes to answer Theta's heaviest question (its list of connections).")
     if worst:
         a.say(f"The slowest answer was {fms(worst['ms'])} {when(worst['t'])}; {plural(fails, 'read')} failed in 24 hours.")
     if H.get("relogins"):
-        a.say(f"The router forgot NetCheck's login {plural(H['relogins'], 'time')}; NetCheck logged in again by itself.")
-    return a.say("When the router is slow, NetCheck asks less often (up to every 60 s) so it doesn't make things worse.").link("#reliability", "Reliability")
+        a.say(f"The router forgot Theta's login {plural(H['relogins'], 'time')}; Theta logged in again by itself.")
+    return a.say("When the router is slow, Theta asks less often (up to every 60 s) so it doesn't make things worse.").link("#reliability", "Reliability")
 
 
 def rel_alerts(c: Ctx) -> Answer:
@@ -189,7 +189,7 @@ def ins_heatmap(c: Ctx) -> Answer:
           f"The network is usually quietest around {join([f'{x:02d}:00' for x in sorted(quiet)])}: a good time for big downloads.")
     miss = sum(1 for row in g for x in row if x is None)
     if miss:
-        a.say(f"{plural(miss, 'hatched square')}: NetCheck wasn't running then.")
+        a.say(f"{plural(miss, 'hatched square')}: Theta wasn't running then.")
     return a.link("#insights", "Insights")
 
 
@@ -238,9 +238,9 @@ FIGS = {
     "ov-data": ("Data use card", "How much data the whole network used today and this billing period.", lambda c: run("plan" if (c.data.insights().get("month") or {}).get("quota_gb") else "data_used", c)),
     "ov-dev": ("Devices card", "How many devices are online, and which used the most data today.", lambda c: run("top_devices", c)),
     "ov-opt": ("Optimize card", "What the last Optimize analysis found to improve.", lambda c: run("optimize", c)),
-    "ov-alerts": ("Recent alerts", "The latest alerts NetCheck raised.", rel_alerts),
+    "ov-alerts": ("Recent alerts", "The latest alerts Theta raised.", rel_alerts),
     "conn-check": ("Connection check", "A full test of the connection: pings to the router and two internet servers, DNS and a web page.", conn_check),
-    "conn-router": ("Router card", "The router's own counters and how NetCheck reads them.", conn_router),
+    "conn-router": ("Router card", "The router's own counters and how Theta reads them.", conn_router),
     "mob-now": ("Mobile link", "The live readings of the 4G anchor and the 5G leg.", lambda c: run("signal", c)),
     "mob-sinr": ("SINR chart", "Signal quality (SINR) of both connections over the last 24 hours; higher is better, below the red line is poor.", mob_sinr),
     "mob-compare": ("Radio vs. lag", "Whether latency and loss are worse in some radio states (4G only, weak signal).", mob_compare),
@@ -249,8 +249,8 @@ FIGS = {
     "rel-uptime": ("Uptime tiles", "The share of time the internet worked over 24 hours, 7 days and 30 days.", lambda c: run("uptime", c)),
     "rel-outages": ("Outage log", "Every time the internet went down, or the connection was very bad, in the last 30 days.", lambda c: run("outages", c, deflt("month30", datetime.now()))),
     "rel-speed": ("Speed test history", "The results of your speed tests.", lambda c: run("speed", c)),
-    "rel-router": ("Router responsiveness", "How quickly the router answers NetCheck.", rel_router),
-    "rel-alerts": ("Recent alerts", "The latest alerts NetCheck raised.", rel_alerts),
+    "rel-router": ("Router responsiveness", "How quickly the router answers Theta.", rel_router),
+    "rel-alerts": ("Recent alerts", "The latest alerts Theta raised.", rel_alerts),
     "ins-tiles": ("Headline numbers", "Today's data, the billing period, latency and the effect of traffic.", ins_tiles),
     "ins-forecast": ("Usage forecast chart", "Data used per hour over the last 48 hours (bars) and the forecast for the next 24 (dashed line, with its range).", lambda c: run("forecast", c)),
     "ins-fcwhy": ("Why this forecast?", "How much each input raised or lowered the forecast (SHAP).", ins_fcwhy),

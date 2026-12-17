@@ -1,6 +1,6 @@
-// NetCheck Assistant: the floating button, the "/" key, an "Explain" button on every chart and card, and the pieces the
+// Theta Assistant: the floating button, the "/" key, an "Explain" button on every chart and card, and the pieces the
 // panel (interpreter.js) draws history answers with. There is one panel: this file no longer has a window of its own.
-// Everything it explains is NetCheck's own figures, in plain English, and works offline.
+// Everything it explains is Theta's own figures, in plain English, and works offline.
 (() => {
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const get = url => fetch(url).then(r => r.ok ? r.json() : Promise.reject(new Error(r.statusText)));
@@ -46,13 +46,13 @@ function card(a) {
     d.querySelector("[data-copy]").onclick = e => navigator.clipboard.writeText(a.text).then(() => { e.target.textContent = "Copied ✓"; }, () => { e.target.textContent = "Copy failed"; });
     d.querySelector("[data-download]").onclick = () => {
       const url = URL.createObjectURL(new Blob([a.text], {type: "text/plain"})), link = document.createElement("a");
-      link.href = url; link.download = `netcheck-report-${new Date().toISOString().slice(0, 10)}.txt`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+      link.href = url; link.download = `theta-report-${new Date().toISOString().slice(0, 10)}.txt`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
   }
   return d;
 }
 
-// small charts: a line over time or bars, sized to the window, coloured like the rest of NetCheck
+// small charts: a line over time or bars, sized to the window, coloured like the rest of Theta
 function chart(c) {
   const W = 340, H = 92, pl = 34, pb = 16, pt = 6, iw = W - pl - 6, ih = H - pt - pb, P = c.points;
   const vals = P.map(p => p[1]).filter(v => v != null);

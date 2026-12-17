@@ -2,7 +2,7 @@
 
 Every number in an answer goes through these helpers, so the same thing always reads the same way ("47 ms",
 "1.2 GB", "about 2× your usual"). Wording ladders (excellent / good / noticeable lag ...) are written for people who
-aren't IT experts and match the thresholds the rest of NetCheck uses.
+aren't IT experts and match the thresholds the rest of Theta uses.
 """
 import math
 from datetime import datetime
@@ -73,7 +73,7 @@ def cap(s: str) -> str:
     return s[:1].upper() + s[1:] if s else s
 
 
-# ---------------------------------------------------------------- judging numbers (same limits as the rest of NetCheck)
+# ---------------------------------------------------------------- judging numbers (same limits as the rest of Theta)
 def lat_word(ms) -> tuple[str, str]:
     if ms is None:
         return "no reply", "critical"
