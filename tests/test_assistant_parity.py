@@ -108,3 +108,32 @@ def test_dock_and_float_are_one_button_that_shows_the_other_layout():
     assert 'tool("mode"' in PANEL and 'tool("dock"' not in PANEL and 'tool("float"' not in PANEL
     assert 'case "mode": mode = mode === "dock" ? "float" : "dock"' in PANEL
     assert 'icon(toFloat ? "float" : "dock")' in PANEL
+
+
+def test_the_window_motion_is_wired_in_and_respects_reduced_motion():
+    motion = (STATIC / "assistant-motion.js").read_text(encoding="utf-8")
+    assert HTML.index("assistant-motion.js") < HTML.index("interpreter.js"), "the motion script loads first"
+    assert "prefers-reduced-motion: reduce" in motion
+    # leaving plays the genie into the Assistant button, arriving plays it back out, dragging wobbles
+    assert 'genie(win, fab, "out")' in PANEL and 'genie(win, fab, "in")' in PANEL and ".wobble(win" in PANEL
+    # the panel works without the motion script: every call is optional-chained and hiding does not wait for it
+    assert "const m = motion();\n  if (!m) return done();" in PANEL
+
+
+def test_the_genie_pinches_towards_the_button_and_ends_gone():
+    import json, shutil, subprocess
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    code = (
+        "global.window={};global.matchMedia=()=>({matches:false});"
+        f"require({json.dumps(str(STATIC / 'assistant-motion.js'))});"
+        "const g=window.NC.assistantMotion.genieFrame;"
+        "console.log(JSON.stringify([g(0,400,600,380,560),g(.5,400,600,380,560),g(1,400,600,380,560)]));"
+    )
+    start, mid, end = json.loads(subprocess.check_output([node, "-e", code], text=True))
+    assert start["scale"] == [1, 1] and start["opacity"] == 1
+    assert mid["scale"][0] < 1 and mid["scale"][1] < 1, "it shrinks as it goes"
+    assert end["opacity"] == 0 and end["scale"][0] < .1 and end["scale"][1] < .05
+    first = mid["clip"].split("(")[1].split(",")[0]
+    assert float(first.split("%")[0]) > 0, "the top edge has already narrowed towards the button"

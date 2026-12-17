@@ -74,19 +74,23 @@ function layout() {
   } else win.removeAttribute("style");
   paintMarks();
 }
+const motion = () => window.NC?.assistantMotion;
 function drag(handle, resize) {
   handle.addEventListener("pointerdown",e => {
     if (win.dataset.layout !== "float" || e.button !== 0 || e.target.closest("button")) return;
     e.preventDefault();
     const start = win.getBoundingClientRect();
     handle.setPointerCapture(e.pointerId);
+    // Moving the window wobbles it like jelly (assistant-motion.js); resizing does not.
+    const jelly = !resize && motion()?.wobble(win, e.clientX - start.x, e.clientY - start.y);
     handle.onpointermove = t => {
       const dx = t.clientX-e.clientX, dy = t.clientY-e.clientY;
       box = resize ? {x:start.x,y:start.y,w:clamp(start.width+dx,340,innerWidth-start.x-8),h:clamp(start.height+dy,360,innerHeight-start.y-8)}
         : {x:clamp(start.x+dx,8,innerWidth-start.width-8),y:clamp(start.y+dy,8,innerHeight-start.height-8),w:start.width,h:start.height};
       layout();
+      jelly?.at(box.x, box.y);
     };
-    handle.onlostpointercapture = () => { handle.onpointermove = null; save(); };
+    handle.onlostpointercapture = () => { handle.onpointermove = null; jelly?.release(); save(); };
   });
 }
 drag(find(".ip-head"), false); drag(find(".ip-resize"), true);
@@ -233,9 +237,19 @@ function unpark() {
 }
 // Minimize hides the panel and keeps the conversation: the thread, the picked charts and the server's memory of it stay, and
 // the Assistant button (with a dot) brings it back as it was. Close ends the conversation.
+// Both ways of leaving play the Magic Lamp: the window is drawn into the button, and is hidden when that ends.
+let leaving = 0, going = false;
+function vanish(after) {
+  const id = ++leaving;
+  going = true;
+  const done = () => { if (id !== leaving) return; going = false; after?.(); win.hidden = true; layout(); };
+  const m = motion();
+  if (!m) return done();
+  m.genie(win, fab, "out").then(done);
+}
 function minimize() {
-  if (win.hidden) return;
-  clearInterval(timer); win.hidden = true; kept = true; layout(); hold(false);
+  if (win.hidden || going) return;
+  clearInterval(timer); kept = true; hold(false); vanish();
   fab.classList.remove("is-away"); fab.inert = false;
   fab.classList.add("has-session");
   fab.title = "Back to your conversation (/)"; fab.setAttribute("aria-label", "Assistant: back to your conversation");
@@ -245,19 +259,23 @@ function keptOff() {
   kept = false; fab.classList.remove("has-session"); fab.title = FAB_TITLE; fab.setAttribute("aria-label", "Assistant");
 }
 function close() {
-  if (win.hidden && !kept) return;
+  if (going || win.hidden && !kept) return;
   keptOff();
-  clearInterval(timer); win.hidden = true; full = false; reset(); layout(); hold(false);
+  clearInterval(timer); reset(); hold(false);
+  if (win.hidden) { full = false; layout(); } else vanish(() => { full = false; });
   fab.classList.remove("is-away"); fab.inert = false;
   (fab.offsetWidth ? fab : document.getElementById("navMore"))?.focus({preventScroll:true});
 }
 addEventListener("nc:interpreter-close",close);
 // The Assistant button, "/", and the old entry points all open the same panel. Reading charts opens it on the chart picker.
 function open(opts = {}) {
-  const was = !win.hidden || kept;   // a minimized conversation is still the one that is open
+  const was = (!win.hidden && !going) || kept;   // a minimized conversation is still the one that is open
+  const appearing = win.hidden || going;   // already open: no animation, just focus
+  leaving++; going = false; motion()?.stop();
   win.hidden = false; hold(true); keptOff();
   fab.classList.add("is-away"); fab.inert = true;
   layout();
+  if (appearing) motion()?.genie(win, fab, "in");
   if (!was) { reset(); startChat(opts.quiet || opts.charts); }
   else if (!snapshot && parked && !opts.charts) unpark();
   if (opts.charts) park();
