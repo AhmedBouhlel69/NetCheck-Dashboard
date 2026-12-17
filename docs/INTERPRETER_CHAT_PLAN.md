@@ -217,7 +217,7 @@ Nothing else changes until we can tell whether a change helped. **Built 2026-12-
       |---|---|
       | wrong facts | a shown claim that does not match a gold claim on reading, role, value, time, rating or polarity. **Must stay 0.** |
       | validator misses | wrong wording `accepts` let through (mocked run). **Must stay 0.** |
-      | dead ends | "I can't tell you that" when NetCheck has it somewhere |
+      | dead ends | "I can't tell you that" when Theta has it somewhere |
       | follow-up resolved | the follow-up was answered about the right reading, time and device |
       | wrong source | the router picked a source other than the gold one |
       | repeats | an answer that repeats the previous one word for word |
@@ -480,7 +480,7 @@ The biggest change and the biggest gain: dead ends become answers.
       with hostile names on the server path, not only in `chart-reader.js`.
 - [x] Two-part questions ("is my ping OK and who's using the data?"): code splits on "and"/"also" when both halves
       find a source and answers both in order. At most two parts.
-- [x] Off-topic questions get a short friendly reply about what NetCheck can help with, plus buttons.
+- [x] Off-topic questions get a short friendly reply about what Theta can help with, plus buttons.
 - [x] The panel: one Assistant panel with the Analyst's autocomplete and suggestions. The Assistant button and `/`
       open it; Briefing, Explain and Report open it with their result.
 - [x] **Parity checklist** before the separate Analyst chat panel goes, each with a test or a recorded manual check:
@@ -528,7 +528,7 @@ in the preview browser on 2026-12-16/17).**
 
 | Item | Check |
 |---|---|
-| Explain buttons | 27 buttons on the Internet page; clicking one opens the panel with "NetCheck · Explain" cards (manual) |
+| Explain buttons | 27 buttons on the Internet page; clicking one opens the panel with "Theta · Explain" cards (manual) |
 | Report | header button asks for the 7-day report; copy and download buttons render (manual) |
 | Briefing | opens with it; "Brief me" chip on a quiet open (manual) |
 | Page chips | `/api/analyst/suggest` chips under the input (manual) |

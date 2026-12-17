@@ -32,7 +32,7 @@ Planned 2026-12-06. Covers seven requests:
   - A guest network exists but is off.
   - `auto` means the actual channel has to be read live. `iwinfo` is known to stall this router's API; `luci-rpc.getWirelessDevices` is allowed and needs one careful test.
 
-**What NetCheck already has:**
+**What Theta already has:**
 
 | Data | Kept for | Notes |
 |---|---|---|
@@ -45,8 +45,8 @@ Planned 2026-12-06. Covers seven requests:
 | Device type and maker | — | in `identify.py` |
 
 **Crash evidence so far:**
-- **NetCheck's log** has only one repeated error: `ConnectionResetError` from Windows asyncio. It's harmless noise, not a crash.
-- **13 gaps over 5 minutes** in sampling since 28 Nov, from 1 hour to 2.9 days. From the data alone they can't be told apart: PC asleep or off, NetCheck quit, or NetCheck crashed.
+- **Theta's log** has only one repeated error: `ConnectionResetError` from Windows asyncio. It's harmless noise, not a crash.
+- **13 gaps over 5 minutes** in sampling since 28 Nov, from 1 hour to 2.9 days. From the data alone they can't be told apart: PC asleep or off, Theta quit, or Theta crashed.
 - **The router restarted today.** `system.info` uptime was 5.3 h at about 21:10. One restart was requested from the dashboard (log line), and today's outage log has "PC lost the router" at 15:11.
 - **24 failed connection-table reads** in 5,203 health rows, the slowest at 15 s. So the router's API does stall at times.
 
@@ -70,19 +70,19 @@ Each phase ends usable and committed on its own.
 **Status: done 2026-12-06** (`netcheck/stability.py`, `netcheck/traffic.py`; `/api/stability`, `/api/router/health/full`,
 `/api/traffic`; a Stability panel on the Reliability page). What it showed on the first run:
 - **This PC is the main thing crashing.** It had 8 hard resets in 30 days (Kernel-Power 41). Seven had no blue screen: a freeze, power loss or a failed sleep/wake; one of those happened while going to sleep. One was a blue screen, `0x50` PAGE_FAULT_IN_NONPAGED_AREA (24 Nov), usually a driver or RAM. Worth checking: Windows Update / chipset and Wi-Fi drivers, sleep settings, `mdsched` (memory test), the power supply.
-- **Every recording gap is now explained.** Of the 169 h not recorded: 96 h the PC was frozen or crashed, 36 h asleep, 35 h switched off, and 1.5 h NetCheck wasn't running. NetCheck itself hasn't crashed so far (tracked from now on).
-- **The router** restarted once today. That was the restart requested from NetCheck at 15:11, not a crash. Its memory is fine (≈ 315 MB free of 657 MB, no swap in use) and its load sits at 8.3–8.5.
+- **Every recording gap is now explained.** Of the 169 h not recorded: 96 h the PC was frozen or crashed, 36 h asleep, 35 h switched off, and 1.5 h Theta wasn't running. Theta itself hasn't crashed so far (tracked from now on).
+- **The router** restarted once today. That was the restart requested from Theta at 15:11, not a crash. Its memory is fine (≈ 315 MB free of 657 MB, no swap in use) and its load sits at 8.3–8.5.
 - **The router's process list is empty for `admin`** (like `dmesg`), so per-process tracking isn't possible on this firmware. Storage is captured (overlay ≈ 20 MB free).
 - **Traffic:** the daily rollup has 6 days so far (per-service tracking started 30 Nov). Per-service bytes cover about 77% of the WAN counters on days that have both.
 
 ### 1a. Crash & stability tracking ("why things keep crashing")
 Three things can "crash", and each needs its own evidence:
 
-| What | How NetCheck will tell |
+| What | How Theta will tell |
 |---|---|
-| **NetCheck itself** | A crash log (`data/crash.log`): `sys.excepthook`, `threading.excepthook` (a background loop that dies silently today) and `faulthandler` (hard crashes). A **heartbeat** row every minute plus a **clean-shutdown marker** written on Quit/Restart. At startup NetCheck compares the last heartbeat with the marker: clean stop, crash (no marker) or PC asleep/off. |
+| **Theta itself** | A crash log (`data/crash.log`): `sys.excepthook`, `threading.excepthook` (a background loop that dies silently today) and `faulthandler` (hard crashes). A **heartbeat** row every minute plus a **clean-shutdown marker** written on Quit/Restart. At startup Theta compares the last heartbeat with the marker: clean stop, crash (no marker) or PC asleep/off. |
 | **The PC** | Windows event log: Kernel-Power 42 (sleep), 107 (resume), 41 / EventLog 6008 (unexpected shutdown), 6006 (clean shutdown). Linux: `journalctl --list-boots`, plus systemd sleep entries. These explain most gaps. |
-| **The router** | `system.info` uptime every minute. When uptime goes down, the router restarted at *now − uptime*. The cause is labelled with what NetCheck knows: requested from NetCheck or by automatic recovery, preceded by low memory / high load / API stalls, or no warning at all (power or firmware). The internet side is already logged (outages, 5G drops, cell changes). |
+| **The router** | `system.info` uptime every minute. When uptime goes down, the router restarted at *now − uptime*. The cause is labelled with what Theta knows: requested from Theta or by automatic recovery, preceded by low memory / high load / API stalls, or no warning at all (power or firmware). The internet side is already logged (outages, 5G drops, cell changes). |
 
 New table `stability_events (ts, source, kind, detail)`. Sources: netcheck, pc, router, link. Kinds: crash, clean_stop, sleep, resume, reboot, api_stall…
 
@@ -149,7 +149,7 @@ New table `stability_events (ts, source, kind, detail)`. Sources: netcheck, pc, 
 - **New scored KPI "Data plan on track"**, only when a plan is set on Insights: projected use by the billing date ≤ the plan.
 - **New section "Stability":**
   - router restarts (requested vs unexpected)
-  - NetCheck crashes, clean stops and PC sleep time (explains the coverage figure)
+  - Theta crashes, clean stops and PC sleep time (explains the coverage figure)
   - API stalls
 - **New KPI "Unexpected router restarts"**, target 0, warning 1 per week.
 - Saved (frozen) weeks keep their old layout; new weeks get the new sections.
@@ -191,7 +191,7 @@ New table `stability_events (ts, source, kind, detail)`. Sources: netcheck, pc, 
    - list size and last update
 5. **What it can't do here:**
    - **Per-query stats** ("1,234 blocked today") need dnsmasq's query log. `logread` isn't available to `admin`, so stats are limited to list size and spot checks unless query logging to a readable file turns out to be possible.
-   - **Devices using encrypted DNS** (Android Private DNS, Chrome or iOS secure DNS, iCloud Private Relay) bypass any router DNS blocking. NetCheck will say so, and `adb_forcedns` only catches plain DNS on port 53.
+   - **Devices using encrypted DNS** (Android Private DNS, Chrome or iOS secure DNS, iCloud Private Relay) bypass any router DNS blocking. Theta will say so, and `adb_forcedns` only catches plain DNS on port 53.
 6. **Fallback,** if adblock can't be configured with `admin`'s rights: put the list in dnsmasq's `confdir` (`/tmp/dnsmasq.d`, the directory adblock uses) through `file.write`, if allowed, and restart dnsmasq. Otherwise, document what's needed.
 
 **Needs your go-ahead before anything is changed** (every device on the Wi-Fi is affected). It can be switched off again in one click.
@@ -245,7 +245,7 @@ Each group uses tabs inside instead of more sidebar items.
 ---
 
 ## Questions for you
-1. **What keeps crashing?** The router restarting by itself, NetCheck stopping, the internet dropping, or a specific device or app? Phase 1a covers all of them; knowing which one matters most decides what gets looked at first.
+1. **What keeps crashing?** The router restarting by itself, Theta stopping, the internet dropping, or a specific device or app? Phase 1a covers all of them; knowing which one matters most decides what gets looked at first.
 2. **Block-list strength:** ads + trackers + malware as the default. Should adult content (or anything else) be an option?
 3. **Brand icons:** OK to download the Simple Icons set (CC0, about 60 SVGs) once into `static/icons/`?
 4. **UI rework:** mockup first, as planned, or straight to building?

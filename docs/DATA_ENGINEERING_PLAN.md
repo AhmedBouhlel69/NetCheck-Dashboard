@@ -1,11 +1,11 @@
-# NetCheck data engineering: implementation plan
+# Theta data engineering: implementation plan
 
-Written 2026-12-05 for you to build yourself. It turns NetCheck's single SQLite file into a small local data
+Written 2026-12-05 for you to build yourself. It turns Theta's single SQLite file into a small local data
 platform: versioned schemas, an append-only raw layer, a Parquet lake queried with DuckDB, tested
 transformations into marts and ML feature tables, a job runner with backfills, and data-quality checks.
 `MLOPS_PLAN.md` builds on phases 1–6 (see the order at the end of that file).
 
-## Where NetCheck is today
+## Where Theta is today
 
 One file, `data/netcheck.db` (about 1.8 MB, about 8 days of history). WAL mode, opened through `usage.open_db()`
 by five objects that each create their own tables with `CREATE TABLE IF NOT EXISTS`:
@@ -32,7 +32,7 @@ What makes this hard to build on:
   shifts or merges hours.
 - **No schema versions or migrations.** Schemas change by editing `CREATE TABLE` strings. Existing databases
   keep the old shape.
-- **Gaps are implicit.** When NetCheck isn't running nothing is written, and every consumer (uptime, ML,
+- **Gaps are implicit.** When Theta isn't running nothing is written, and every consumer (uptime, ML,
   charts) rediscovers gaps on its own.
 - **No data-quality checks, no lineage, no backups.**
 - **Retention deletes history** that the ML models would want later (radio after 30 days).
@@ -128,7 +128,7 @@ or make their constructors call `migrate()` idempotently.
       5–60 s: under 200,000 rows/day. Don't store every raw connection (around 3 M rows/day: too much for SQLite).
 - [ ] `raw_flows_sampled(ts, mac, remote, port, proto, bytes_delta)`: optional, the per-connection growth for 1 read
       in 12 (about 1/minute), for re-analysing services later.
-- [ ] `ingest_runs(id, started, collector, version)`: which NetCheck version wrote which rows (tag raw rows with it).
+- [ ] `ingest_runs(id, started, collector, version)`: which Theta version wrote which rows (tag raw rows with it).
 - [ ] Keep `usage_hourly` and `dest_hourly` for now, but rebuild them from bronze in phase 4 and compare.
 - [ ] Hot retention of bronze: 14–30 days in SQLite. Older days live in the lake (phase 3).
 
@@ -168,7 +168,7 @@ Plain SQL files run by `jobs.py` are fine too.
 Silver (clean, one row per real observation):
 - [ ] `silver_quality`: UTC, duplicates removed, `loss` clipped to 0–100, `rtt` NULL when 2000 ms means "no reply",
       plus a `gap_before_s` column.
-- [ ] `silver_gaps`: one row per period NetCheck wasn't running or the PC was off the Wi-Fi (from sample spacing
+- [ ] `silver_gaps`: one row per period Theta wasn't running or the PC was off the Wi-Fi (from sample spacing
       > 90 s and from `quality` rows with the router unreachable). **Every consumer uses this one table.**
 - [ ] `silver_device_usage`: from `raw_device_ticks`, with the download/upload split as an explicit, versioned
       assumption column (`split_rule = 'conntrack_90_10_v1'`).
@@ -226,7 +226,7 @@ can explain each difference as a bug fixed).
       (the sampler needs the CPU then).
 - [ ] A **Data pipeline** card in Settings: last run per job, status, duration, rows, a "Run now" and a "Backfill" button.
 - [ ] Stretch: re-declare the same DAG in **Dagster** (software-defined assets map well onto bronze/silver/gold)
-      to compare with your own runner. Don't make it a requirement for running NetCheck.
+      to compare with your own runner. Don't make it a requirement for running Theta.
 
 **Done when:** the PC can be off for three days, and on the next start the lake and gold tables catch up by themselves.
 
@@ -234,7 +234,7 @@ can explain each difference as a bug fixed).
 
 **Goal:** bad data is caught before it reaches a chart or a model.
 
-- [ ] `checks.py` with check types: freshness (newest row < N minutes old while NetCheck runs), volume (rows
+- [ ] `checks.py` with check types: freshness (newest row < N minutes old while Theta runs), volume (rows
       per day within the expected range given the gaps; e.g. `quality` ≈ covered seconds / 30), schema (matches
       `catalog.yml`), ranges and nulls from the phase 0 invariants, uniqueness of keys, referential integrity
       (every `mac` in usage exists in `seen`), and monotonic counters in `raw_wan_counters` except at reboots.

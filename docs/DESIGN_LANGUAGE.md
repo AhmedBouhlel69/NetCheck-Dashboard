@@ -1,8 +1,8 @@
-# NetCheck design language
+# Theta design language
 
-NetCheck answers three questions in order. **Is my connection working? What explains that result? What can I do next?** The same order guides a whole page, a warning row, and an answer from the Analyst.
+Theta answers three questions in order. **Is my connection working? What explains that result? What can I do next?** The same order guides a whole page, a warning row, and an answer from the Analyst.
 
-This guide records the existing interface from the source and the nine [sample screenshots](screenshots/). Use it to reproduce NetCheck’s visual and interaction patterns in future work. The values describe this checkout.
+This guide records the existing interface from the source and the nine [sample screenshots](screenshots/). Use it to reproduce Theta’s visual and interaction patterns in future work. The values describe this checkout.
 
 ## A brief for future screens
 
@@ -10,7 +10,7 @@ This guide records the existing interface from the source and the nine [sample s
 
 ## How a page tells its story
 
-![NetCheck Home in the light theme, with a verdict, health ring, alerts, daily figures and current activity](screenshots/home.png)
+![Theta Home in the light theme, with a verdict, health ring, alerts, daily figures and current activity](screenshots/home.png)
 
 On **Home**, the first sentence gives the verdict. A short paragraph explains what the user might experience. Ping, jitter, packet loss, and the Wi-Fi hop sit underneath. The health ring on the right summarises the connection, with a separate grade for each contributing part. A reader can see immediately why a healthy score might still deserve attention.
 

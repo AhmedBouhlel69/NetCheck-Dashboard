@@ -1,4 +1,4 @@
-# NetCheck motion system
+# Theta motion system
 
 Three files, no dependencies: the tokens and the reduced-motion policy live in `netcheck/static/design-tokens.css` with the rest of
 the theme; `netcheck/static/motion.css` holds the primitives' styles and `netcheck/static/motion.js` is `NC.motion`.
@@ -53,7 +53,7 @@ motion.js   scope() ─ once() registry ─ announce() ─ the ten primitives �
 | Primitive | Wired into |
 |---|---|
 | Toggle | Settings: Start with Windows, Phone view, Use Qwen (`agent.js`), every notification switch (`reliability.js`) |
-| Hold to confirm | Router reboot (header and Optimize), Block internet for a device, Quit NetCheck |
+| Hold to confirm | Router reboot (header and Optimize), Block internet for a device, Quit Theta |
 | Magnetic | Run check, Run speed test, Download PDF (weekly audit) |
 | Glide | Internet / Reports / all grouped tab strips, Traffic range, Devices filter, Outages filter, live-monitor range, usage share, notification filter |
 | Skeleton | Home (hero, today, attention, summary), Router health, Control card, Outages tiles and AI list, Audit body |
@@ -73,8 +73,8 @@ motion.js   scope() ─ once() registry ─ announce() ─ the ten primitives �
 ## Why some are not used everywhere
 
 * **Tilt** is shipped opt-in. Every Home card shows live readings, and tilting reading surfaces fits a game dashboard better than a diagnostic one; alerts, charts, tables, router controls and evidence are excluded by rule. Enable with `NC.motion.tilt.attach(card)`.
-* **Liquid fill** is shipped opt-in. NetCheck's stateful controls already have purpose-built feedback (the switch ring, the reboot countdown ring, the progress button); a liquid level adds nothing real to them.
-* **Hold to confirm** is not on "clear history" or "reset config": NetCheck has no such actions. The complaint pack has no button; it is produced by the Analyst, which this work does not touch.
+* **Liquid fill** is shipped opt-in. Theta's stateful controls already have purpose-built feedback (the switch ring, the reboot countdown ring, the progress button); a liquid level adds nothing real to them.
+* **Hold to confirm** is not on "clear history" or "reset config": Theta has no such actions. The complaint pack has no button; it is produced by the Analyst, which this work does not touch.
 * **Header search** stays an always-open box; only the Devices filter collapses, and only on phone widths.
 * **Exports** (CSV/PDF) are plain downloads with no backend state, so there is nothing real for a progress button to show.
 

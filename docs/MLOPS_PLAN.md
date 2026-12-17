@@ -1,10 +1,10 @@
-# NetCheck MLOps pipeline: implementation plan
+# Theta MLOps pipeline: implementation plan
 
 Written 2026-12-05 for you to build yourself. Each phase says what to build, where, and how you know it's done.
 Do the phases in order: each one leans on the one before. Read `DATA_ENGINEERING_PLAN.md` alongside: its
 phases 1–4 build the data this pipeline trains on (see "Order with the data plan" at the end).
 
-## Where NetCheck is today
+## Where Theta is today
 
 | Model | Where | Algorithm | How it's checked today |
 |---|---|---|---|
@@ -132,7 +132,7 @@ Make the fallback the `baseline()`, and give `predict()` the live router numbers
 - [ ] `registry.py`: `mlflow.set_tracking_uri("sqlite:///data/mlflow.db")`, artifacts in `data/mlartifacts/`.
       (Both are under `data/`, already git-ignored.)
 - [ ] Each training run logs:
-  - params (the model's hyperparameters, `as_of`, feature list), tags (git commit, NetCheck version, dataset fingerprint)
+  - params (the model's hyperparameters, `as_of`, feature list), tags (git commit, Theta version, dataset fingerprint)
   - metrics from `evaluate()` (phase 3), and the same metrics for the baseline
   - artifacts: the model (`mlflow.sklearn.log_model`, or `mlflow.pyfunc` for the recursive forecaster),
     the model card as markdown generated from `CARDS`, a SHAP summary plot where it applies, and the
@@ -227,7 +227,7 @@ the Models page shows "trained 04:00 · champion v7 · gate passed".
       the hour has happened.
 
 **Done when:** deleting `data/mlflow.db` leaves the dashboard working on baselines, and a promotion shows on
-the page within 5 minutes without restarting NetCheck.
+the page within 5 minutes without restarting Theta.
 
 ## Phase 6: monitoring (2 days)
 
@@ -238,7 +238,7 @@ the page within 5 minutes without restarting NetCheck.
       incidents.
 - [ ] **Data drift:** Population Stability Index of each input feature (last 7 days vs the training window).
       Rule of thumb: PSI > 0.25 is drift. Typical real causes here: router moved (SINR and latency shift),
-      new device (usage level), carrier changes, a new NetCheck version changing how a figure is measured.
+      new device (usage level), carrier changes, a new Theta version changing how a figure is measured.
 - [ ] **Freshness:** age of the newest training row and of the champion; "stale" after 3 days without a
       successful run.
 - [ ] **Training/serving skew:** recompute the features of a few served predictions through the training

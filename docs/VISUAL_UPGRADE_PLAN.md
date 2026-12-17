@@ -1,6 +1,6 @@
-# NetCheck visual upgrade: depth and atmosphere
+# Theta visual upgrade: depth and atmosphere
 
-Give NetCheck more depth and a little atmosphere without changing what it is: a calm diagnostic tool that answers *Is my connection working? What explains that? What can I do next?* ([DESIGN_LANGUAGE.md](DESIGN_LANGUAGE.md)).
+Give Theta more depth and a little atmosphere without changing what it is: a calm diagnostic tool that answers *Is my connection working? What explains that? What can I do next?* ([DESIGN_LANGUAGE.md](DESIGN_LANGUAGE.md)).
 
 Most of the foundations already exist. This work is mainly about **using them consistently**, then adding a small number of effects to Home, measuring them, and only then extending them to other pages.
 
@@ -144,5 +144,5 @@ Contrast was checked on the composited canvas, at the most tinted ambient pixel.
 - **Phase 2.** No ambient drift was added. The header dot stays the one idle movement and now runs on the compositor.
 - **Ambient light removed (2026-12-17).** After seeing it, you asked for the background glow to go. The layer, its grain and the `data-page` hook were removed. The canvas is plain `--bg` again. The contrast figures above were measured with the glow on; without it they are back to the "before" values.
 - **Change highlight.** The header's live rates and Traffic's "… now" rates don't get it. They change on every update, so a mark would carry no information. Ping and jitter on Home change on nearly every 10 s refresh, so expect a brief blue settle there most refreshes.
-- **Iridescent accent.** `--brand-gradient` is already on the NetCheck mark in the header, on every page, which fills the "at most one per page" allowance. Nothing else got it.
+- **Iridescent accent.** `--brand-gradient` is already on the Theta mark in the header, on every page, which fills the "at most one per page" allowance. Nothing else got it.
 - **Screenshots.** `docs/screenshots/` was left alone. The committed images use demo data, while the captures from this pass show real device names, MAC addresses and Wi-Fi names. Retake them on a demo-data instance.

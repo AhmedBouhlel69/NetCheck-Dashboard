@@ -2,9 +2,9 @@
 
 ## App and device icons
 
-NetCheck stores the icon paths and metadata in `netcheck/static/brand-icons.js` and
+Theta stores the icon paths and metadata in `netcheck/static/brand-icons.js` and
 `netcheck/static/icons/*.svg`. It draws them locally, scaling and colouring them for the tiles.
-Brand names and logos belong to their respective owners. NetCheck uses them for identification.
+Brand names and logos belong to their respective owners. Theta uses them for identification.
 Their appearance does not imply endorsement.
 
 ### Simple Icons

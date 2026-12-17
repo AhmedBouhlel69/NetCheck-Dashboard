@@ -1,7 +1,7 @@
 # Investigations (agent): plan
 
 Planned 2026-12-13. Covers what's left of the root-cause work after phase 0: an engine that works out why an
-incident happened from NetCheck's own measurements, an incident timeline that groups related events, and a local
+incident happened from Theta's own measurements, an incident timeline that groups related events, and a local
 model (Qwen 2.5 1.5B through Ollama) that explains the verdict in plain words.
 
 ## Where it stands
@@ -50,7 +50,7 @@ Rule fixes that got it there, each a general rule, not a per-incident patch:
   A timed-out read is the same lost link, not proof the router was fine (13, 22, 25, 26, 31).
 - A slow router read counts as router load only when this PC's own pings were fine around it; a failed read never does (7).
 - Many connections alone are a hint, not an overload (4).
-- NetCheck dying just before the incident means this PC was the disturbance (27, 28).
+- Theta dying just before the incident means this PC was the disturbance (27, 28).
 - The last radio reading before onset counts: readings stop while the PC can't reach the router (19).
 - Hints (a few cell changes, a connection burst) never become the verdict; only direct evidence or a score of 2 does.
   Otherwise the verdict is "not explained", at low confidence (12, 20).
@@ -73,7 +73,7 @@ New files in `netcheck/agent/`: `evidence.py`, `causes.py`, `engine.py`, `eval.p
   2. A drop to 4G is stored with no 5G cell, so it counted as two cell changes. Count changes only between two
      5G cells, and treat drops as `lte_fallback` (sim: `lte_only`; real: 3, 4).
   3. A spike that starts after the cut is an after-effect, not a cause (sim: `reconnect`; real: 1, 19).
-  4. Tell a restart you started from NetCheck from one the router did on its own; the minutes after a restart belong
+  4. Tell a restart you started from Theta from one the router did on its own; the minutes after a restart belong
      to the restart (real: 22, 23, 25, 26, 33).
   5. Pings to the router failing while its readings keep arriving means this PC (sim: `pc_restart`; real: 27, 28).
   6. Evidence more than 2 minutes before the start counts less (sim: `old_evidence`; real: 4).
@@ -97,7 +97,7 @@ drops 5G as this PC loses it" repeat signature (22–23 had it). Open: whether 4
 
 ## Phase 2: incident timeline and grouping (the main feature)
 
-- [x] Gather events in a window: incidents, alerts, router restarts, NetCheck runs, 5G drops and cell changes, router
+- [x] Gather events in a window: incidents, alerts, router restarts, Theta runs, 5G drops and cell changes, router
       memory and connection spikes, speed tests.
 - [x] Put them in one shape: time, category, component (Wi-Fi, router, mobile link, this PC, provider), metric,
       severity, source row.
@@ -161,7 +161,7 @@ a hedged explanation. Only the cause sentence is fixed in code; the model is bar
 
 - [x] Complaint packs (`complaint.py`): evidence summary, incident-by-incident report, formal complaint, short support
       message, all plain text built by code from the weekly audit's KPIs and the rules' verdicts. Contract values are
-      `[missing: ...]`; the audit's targets are labeled as NetCheck's own. Prepared, never sent; reads the database
+      `[missing: ...]`; the audit's targets are labeled as Theta's own. Prepared, never sent; reads the database
       read-only. `python -m netcheck.agent.complaint [--days N | --week 2026-W50] [--out folder]`
 - [x] Only incidents the measurements place outside the home are claimed: 4G fallback, 5G cell switching, weak 5G
       signal, and "not explained" while router and radio readings covered it. Wi-Fi drops ("PC lost the router"),
