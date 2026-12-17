@@ -165,7 +165,7 @@ def request_action(narrator: Narrator, obs: str, allowed: list[str]) -> str:
     return result["action"]
 
 
-def choose_live(narrator, incident, hypotheses, read, remaining, budget_left, can_finish=False):
+def choose_live(narrator, incident, hypotheses, read, remaining, budget_left, can_finish=False, prior=None):
     """Choose one step on a background worker. Code always has a safe next step."""
     fallback, _ = fixed_order("", remaining, read)
     if narrator is None:
@@ -179,6 +179,12 @@ def choose_live(narrator, incident, hypotheses, read, remaining, budget_left, ca
         if status.get("state") != "ready" or status.get("model") != DEFAULT_MODEL:
             return fallback, "fallback", "unavailable"
         obs = observation(incident, hypotheses, read, remaining, budget_left)
+        if prior and not read:
+            # Never put reviews, previous verdicts or free text into the prompt.
+            hints = ", ".join(f"{name} ({prior['checks'][name]})" for name in remaining if name in prior["checks"])
+            obs += (f"\nChecks relevant to {prior['cases']} similar incidents reviewed by the user "
+                    f"(counts): {hints}. Use this history only to prioritize a first check. "
+                    "It is not evidence about this incident.")
         allowed = remaining + (["finish"] if can_finish else [])
         action = request_action(narrator, obs, allowed)
         return action, "model", None

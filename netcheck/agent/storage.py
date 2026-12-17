@@ -52,6 +52,14 @@ def ensure_tables(connection: sqlite3.Connection, now: float | None = None) -> N
             created_at REAL NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_narrator_feedback_time ON narrator_feedback(created_at);
+        CREATE TABLE IF NOT EXISTS investigation_reviews (
+            incident_id INTEGER PRIMARY KEY,
+            investigation_id TEXT NOT NULL UNIQUE,
+            cause TEXT NOT NULL,
+            reviewed_at REAL NOT NULL,
+            expires_at REAL NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_investigation_reviews_expiry ON investigation_reviews(expires_at);
     """)
     columns = {row[1] for row in connection.execute("PRAGMA table_info(investigations)")}
     if "subject_id" not in columns:
@@ -59,6 +67,7 @@ def ensure_tables(connection: sqlite3.Connection, now: float | None = None) -> N
     connection.execute("CREATE INDEX IF NOT EXISTS idx_investigations_subject ON investigations(subject_id, updated_at)")
     now = time.time() if now is None else float(now)
     connection.execute("DELETE FROM investigations WHERE expires_at <= ?", (now,))
+    connection.execute("DELETE FROM investigation_reviews WHERE expires_at <= ?", (now,))
     connection.execute("DELETE FROM incident_links WHERE expires_at <= ?", (now,))
 
 

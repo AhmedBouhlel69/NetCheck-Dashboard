@@ -19,7 +19,7 @@ import time
 import uuid
 from pathlib import Path
 
-from . import planner
+from . import memory, planner
 from .evidence import MAX_WINDOW_S, open_readonly, read_evidence
 from .label import DB
 from .storage import ensure_tables, load_state, save_state
@@ -217,6 +217,7 @@ class Engine:
                   cancel_event: threading.Event | None = None, finalize: bool = True) -> dict:
         if cancel_event and cancel_event.is_set():
             return self._finish_cancelled(state, persist)
+        prior = None
         connection = self._connection()
         try:
             w = state["window"]
@@ -225,6 +226,13 @@ class Engine:
             baseline_end = float(inc["start"]) - 300
             baseline_start = baseline_end - MAX_WINDOW_S
             baseline = read_evidence(connection, baseline_start, baseline_end, self.row_cap)
+            rows = {name: planner.check_rows(evidence, name) for name in planner.CHECKS}
+            if not state["steps"] and self.narrator is not None and self.narrator.enabled():
+                try:
+                    prior = memory.recall(connection, state, [name for name in planner.FIXED_ORDER if rows[name]])
+                except (sqlite3.Error, ValueError, TypeError):
+                    # Optional history must never prevent an ordinary investigation.
+                    prior = None
         finally:
             connection.close()
 
@@ -270,11 +278,13 @@ class Engine:
                 else:
                     action, by, reason = planner.choose_live(
                         self.narrator, inc, evaluated, read, choices, budget_limit - len(steps),
-                        can_finish=bool(read) and not available)
+                        can_finish=bool(read) and not available, prior=prior if not read else None)
                 if cancel_event and cancel_event.is_set():
                     return self._finish_cancelled(state, persist)
                 if by == "model":
                     plan["model"] = planner.DEFAULT_MODEL
+                    if not read and prior:
+                        plan["memory"] = {**prior, "first": action}
                 if reason == "unavailable":
                     offline = True
                 if action == "finish":

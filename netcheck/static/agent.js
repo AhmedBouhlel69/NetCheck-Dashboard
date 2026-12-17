@@ -60,7 +60,14 @@
     if (by.childElementCount) box.append(by);
     return box;
   }
-  window.NCAI = {block, badge, icon, detail, causeName: key => CAUSES[key] || (key ? String(key).replaceAll("_", " ") : "")};
+  const checkNames = {restarts: "restart history", router_health: "router health", wifi_path: "Wi-Fi link",
+    mobile_radio: "mobile signal", traffic: "traffic"};
+  function memoryNote(memory) {
+    if (!memory?.cases) return "";
+    const checks = Object.entries(memory.checks).map(([key, n]) => `${checkNames[key]} (${n})`).join(", ");
+    return `In ${memory.cases} similar ${memory.cases === 1 ? "case" : "cases"} you reviewed, the relevant checks were ${checks}. Qwen chose ${checkNames[memory.first]} first.`;
+  }
+  window.NCAI = {block, badge, icon, detail, memoryNote, causeName: key => CAUSES[key] || (key ? String(key).replaceAll("_", " ") : "")};
 
   // Settings: the panel's heading carries the sparkle like every other AI spot
   const panelHead = document.querySelector("#agentLlmPanel h3");

@@ -1666,7 +1666,7 @@ async def radio_live():
 
 # ---------------- reliability: outages, uptime, speed history, alerts ----------------
 @app.get("/api/reliability")
-def reliability():
+def reliability(request: Request = None):
     try:
         timeline = recent_timeline(qhist, 30)
         investigations.queue_group_summaries(timeline)
@@ -1678,8 +1678,15 @@ def reliability():
     except Exception as e:
         print("weekly incident summary error:", e)
         weekly = {"text": "Theta couldn't prepare this week's summary.", "source": "template", "facts": {}}
+    incidents = qhist.incidents(time.time() - 30 * 86400)[:50]
+    reviews = None
+    if request and request.client and request.client.host in LOCAL_HOSTS:
+        try:
+            reviews = investigations.review_overview([i["id"] for i in incidents if not i["ongoing"]])
+        except Exception as e:
+            print("incident review lookup error:", e)
     return {"uptime": qhist.uptime(), "current": qhist.current_incident(),
-            "incidents": qhist.incidents(time.time() - 30 * 86400)[:50], "speeds": qhist.speeds(30),
+            "incidents": incidents, "reviews": reviews, "speeds": qhist.speeds(30),
             "timeline": timeline, "summary": weekly,
             "alerts": notifier.recent(30), "notify": notifier.settings(),
             "auto_speed": {"hours": float(qhist.get("auto_speed_hours", 0) or 0),
@@ -2007,6 +2014,10 @@ class NarratorFeedbackReq(BaseModel):
     facts: dict | None = None
 
 
+class CauseReviewReq(BaseModel):
+    cause: str | None  # explicit null withdraws the review
+
+
 class LearnReq(BaseModel):
     q: str
     intent: str
@@ -2087,6 +2098,16 @@ def investigation_cancel(investigation_id: str):
         return investigation_summary(investigations.cancel(investigation_id))
     except LookupError as exc:
         raise HTTPException(404, str(exc))
+
+
+@app.post("/api/investigations/{investigation_id}/review")
+def investigation_review(investigation_id: str, req: CauseReviewReq):
+    try:
+        return investigations.review_cause(investigation_id, req.cause)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
 
 
 @app.post("/api/investigations/{investigation_id}/narrator-feedback")

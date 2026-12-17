@@ -10,6 +10,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 from typing import Callable
 
+from . import memory
 from .engine import DEFAULT_BUDGET, Engine, StateStore
 from .evidence import MAX_WINDOW_S, open_readonly
 from .live import run_live_checks
@@ -555,6 +556,14 @@ class InvestigationService:
                 "summary": {"text": summary.get("text"), "source": summary.get("source"),
                             "narrator": summary.get("narrator") or {}} if summary else None,
                 "latest": latest[:4]}
+
+    def review_cause(self, job_id: str, cause: str | None) -> dict:
+        with sqlite3.connect(self.db_path, timeout=10) as connection:
+            return memory.review(connection, job_id, cause)
+
+    def review_overview(self, incident_ids: list[int]) -> dict:
+        with sqlite3.connect(self.db_path, timeout=10) as connection:
+            return memory.overview(connection, incident_ids)
 
     def record_feedback(self, item_id: str, vote: int, displayed_text: str | None = None,
                         displayed_facts: dict | None = None) -> dict:

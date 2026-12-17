@@ -763,6 +763,7 @@ function paintJob(target, job) {
     return `<li${mark}><span>${esc(checkNames[s.check] || s.check)}<small>${esc(detail)}</small></span><em>${s.by === "model" ? "Qwen" : "Rules"}</em></li>`;
   }).join("");
   if (plan) html += '<ol class="ip-plan">' + plan + '</ol>';
+  if (job.planner?.memory) html += `<small>${esc(NCAI.memoryNote(job.planner.memory))}</small>`;
   if (steps.some(s => s.by === "fallback")) html += '<small>Theta used its rules where Qwen couldn’t choose a check.</small>';
   if (job.planner?.finished_early) html += '<small>No further recorded evidence was available.</small>';
   if (job.window_readings?.length && done) {
