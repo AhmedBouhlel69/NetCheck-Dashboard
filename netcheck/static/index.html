@@ -33,7 +33,9 @@
   background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none;
   box-shadow: var(--shadow-popover); }
 * { box-sizing: border-box; }
-html { overflow-x: clip; scrollbar-gutter: stable; } /* Wide content scrolls in its own table or tab strip. */
+/* Wide content scrolls in its own table or tab strip. The scrollbar track is always drawn: with only a reserved
+   gutter, a page that fits the window (Settings) left a blank strip beside the top bar's right end. */
+html { overflow-x: clip; overflow-y: scroll; scrollbar-gutter: stable; }
 body { margin: 0; min-block-size: var(--viewport-block); background: var(--bg); color: var(--text); font: 14px/1.48 system-ui, "Segoe UI", -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; text-wrap: pretty; }
 h1, h2, h3, .hm-title { text-wrap: balance; }
