@@ -174,7 +174,7 @@ body.ip-expanded { overflow:hidden; }
 .ip-typing { display:inline-flex; gap:3px; margin-left:6px; vertical-align:middle; }
 .ip-typing i { width:4px; height:4px; border-radius:50%; background:currentColor; opacity:.35; }
 .ip-w:not(.on) { opacity:0; }
-.ip-text { cursor:default; }
+.ip-text { white-space:pre-line; cursor:default; }
 #ipWindow form button.ip-stop { background:var(--ip-ink); }
 @keyframes ip-dot { 0%,80%,100% { opacity:.25; transform:translateY(0); } 40% { opacity:1; transform:translateY(-3px); } }
 @keyframes ip-open { from { transform:translateY(var(--mo-dist-1)); opacity:0; } }

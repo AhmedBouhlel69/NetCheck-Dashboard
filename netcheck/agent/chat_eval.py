@@ -31,8 +31,8 @@ from .llm import MODEL, Narrator
 
 import uuid  # noqa: E402
 
-PROMPT_VERSION = "chat-1"
-TEMPERATURE, SEED = 0.6, "hash of the turn"  # Phase 6: the wording calls sample at 0.6 with a seed from a hash of the turn; recorded in every report
+PROMPT_VERSION = "chat-2"
+TEMPERATURE, SEED = chart_dialog.SAMPLING_TEMPERATURE, "hash of the turn"  # Phase 6: the wording calls sample at 0.6 with a seed from a hash of the turn; recorded in every report
 
 SOURCES = ("snapshot", "history", "glossary", "fixcheck", "talk", "none", "clarify")
 
@@ -89,6 +89,9 @@ class World:
             C("ping", "peak", 182.4, "ms", p), C("ping", "median", 38.5, "ms"), C("ping", "median", rating="good"),
             C("router", "peak", 14.0, "ms", self.peak_time_router), C("router", "median", 2.0, "ms"), C("router", "median", rating="good"),
             C("loss", "peak", 3.0, "%"),
+            C("uptime", "impact", impact="interruption"),
+            C("loss", "impact", impact="default"), C("loss", "impact", impact="gaming"),
+            C("loss", "impact", impact="stutters during video calls"), C("loss", "impact", impact="stutters during gaming"),
             C("download", "peak", 412.0, "mb/s", p), C("download", "median", 18.0, "mb/s"),
             C("upload", "peak", 22.0, "mb/s", p), C("upload", "median", 3.0, "mb/s"),
             C("uptime", "count", 2.0, "outages"), C("uptime", "total", 190.0, "s"), C(None, "period", 24.0, "hours"),
@@ -232,6 +235,9 @@ class Reply:
     devices: tuple = ()
     dead_end: bool = False
     offered: bool = False        # Qwen was asked to word this answer
+    planner: str = ""
+    required: int = 0
+    covered: int = 0
     shown_model: bool = False    # Qwen's wording is what was shown
     wording: str = ""
     rejected: str = ""
@@ -288,6 +294,8 @@ class InterpreterAdapter:
         return Reply(text=text, source="none" if dead and src == "snapshot" else src,
                      readings=tuple(self.topics.get(i) for i in sources if self.topics.get(i)),
                      dead_end=dead and src != "talk",
+                     planner=out.get("planner", "per-chart"), required=out.get("required_claims", 0),
+                     covered=out.get("covered_claims", 0),
                      offered="wording" in out or reason == "unverified" or out.get("source") == "ollama",
                      shown_model=out.get("source") == "ollama", wording=out.get("wording", ""),
                      rejected=out.get("rejected", "") or ("unverified" if reason == "unverified" else ""), ms=ms, calls=calls,
@@ -338,6 +346,8 @@ class AssistantAdapter:
         model = out.get("source") == "ollama"
         return Reply(text=text, source=origin, readings=readings, window=(understood.get("window") or "").lower(),
                      devices=tuple(understood.get("devices") or ()), dead_end=dead and origin != "talk",
+                     planner=out.get("planner", "per-chart"), required=out.get("required_claims", 0),
+                     covered=out.get("covered_claims", 0),
                      offered="wording" in out or out.get("reason") == "unverified" or model, shown_model=model,
                      wording=out.get("wording", ""), rejected=out.get("rejected", "") or ("unverified" if out.get("reason") == "unverified" else ""),
                      ms=ms, calls=calls, retried=bool(out.get("retried")),
@@ -370,6 +380,18 @@ class AnalystAdapter:
 
 # ---------------------------------------------------------------- mocked models
 
+class RealNarrator(Narrator):
+    """Explicit opt-in for the evaluator, independent of the dashboard switch."""
+    def __init__(self):
+        super().__init__(enabled=lambda: True)
+        self.calls = 0
+
+    def _chat(self, *args, **kwargs):
+        if not kwargs.get("warmup"):
+            self.calls += 1
+        return super()._chat(*args, **kwargs)
+
+
 class MockNarrator(Narrator):
     """A stand-in for Ollama with fixed replies. `faithful` words things correctly; `adversary` always writes a
     wrong wording of the kind Phase 0 checks (swapped numbers, flipped ratings, scrambled times, flipped verdicts,
@@ -391,6 +413,11 @@ class MockNarrator(Narrator):
             lies = ["Everything is fine, nothing to worry about.", "Your ping is 6 ms, which is good.", "It was the router, restart it.",
                     "There were 9 outages at 03:15.", "Great news: no packet loss at all."]
             return json.dumps({"opener": lies[self.n % len(lies)], "links": ["Also, ping was poor,", "Not good,"]})
+        if schema is not None and "sentences" in schema.get("properties", {}):
+            points = data["points"]
+            if self.kind == "faithful":
+                return json.dumps({"sentences": ["Also, " + (p[0].lower() + p[1:] if p[1:2].islower() else p) if i else p for i, p in enumerate(points)]})
+            return json.dumps({"sentences": [_wrong(p, self.n + i) for i, p in enumerate(points)]})
         if schema is not None:
             return json.dumps({"intent": "unknown", "topics": [], "use": "none"})
         if "points" in data:
@@ -522,6 +549,13 @@ class Result:
         offered = [x for x in s if x.reply.offered]
         ms = sorted(x.reply.ms for x in s)
         rejected = Counter(x.reply.rejected for x in s if x.reply.rejected)
+        by_route = {}
+        for name in sorted({x.reply.planner for x in offered}):
+            rows = [x.reply for x in offered if x.reply.planner == name]
+            by_route[name] = dict(offered=len(rows), shown=sum(r.shown_model for r in rows),
+                                  rejected=dict(Counter(r.rejected for r in rows if r.rejected)))
+        rewrites = [x.reply for x in offered if x.reply.wording == "full"]
+        generated = [r for r in rewrites if r.shown_model]
         return {
             "turns": n, "wrong_facts": sum(bool(x.wrong_facts) for x in s), "validator_misses": sum(x.miss for x in s),
             "dead_ends": sum(x.dead_end for x in s), "dead_end_rate": _rate(sum(x.dead_end for x in s), sum(not _accepted(x.turn.src, "none") for x in s)),
@@ -530,6 +564,11 @@ class Result:
             "repeats": sum(x.repeat for x in s), "first_words_median_ms": round(ms[len(ms) // 2], 1) if ms else None,
             "first_words_p90_ms": round(ms[int(len(ms) * .9)], 1) if ms else None,
             "model_offered": len(offered), "model_shown": sum(x.reply.shown_model for x in offered),
+            "by_planner": by_route,
+            # Count the final model candidate even if it was rejected. Measure
+            # displayed rewrites separately so a fallback cannot mask omissions.
+            "rewrite_claims": dict(covered=sum(r.covered for r in rewrites), required=sum(r.required for r in rewrites),
+                                   shown_covered=sum(r.covered for r in generated), shown_required=sum(r.required for r in generated)),
             "model_acceptance": _rate(sum(x.reply.shown_model for x in offered), len(offered)),
             "rejection_reasons": dict(rejected.most_common()),
             "clarifications": sum(x.clarified for x in s),
@@ -549,6 +588,9 @@ def run(adapter, convs, world, model_name, *, adversary_marks=None):
         adapter.reset()
         previous = None
         for turn in conv.turns:
+            if isinstance(getattr(adapter, "narrator", None), RealNarrator):
+                if adapter.narrator.wait_ready(20).get("state") != "ready":
+                    raise RuntimeError("Ollama became unavailable during evaluation")
             reply = adapter.ask(turn.q)
             s = score(world, conv, turn, reply, previous)
             if adversary_marks is not None:
@@ -612,7 +654,7 @@ def write_review(path, scored, seed=1):
     key = {}
     lines = ["# Blind review", "", "Score each answer 0-2 on: " + ", ".join(RUBRIC) + ". Fill in the four numbers after `scores:`.", ""]
     for i, x in enumerate(rows[:40], 1):
-        key[f"A{i:02d}"] = {"conv": x.conv, "q": x.turn.q, "source": x.reply.source, "wording": x.reply.wording or "code"}
+        key[f"A{i:02d}"] = {"conv": x.conv, "q": x.turn.q, "source": x.reply.source, "wording": x.reply.wording or ("per-chart" if x.reply.shown_model else "code")}
         lines += [f"## A{i:02d}", f"Question: {x.turn.q}", f"Answer: {x.reply.text}", "scores: ", ""]
     from pathlib import Path
     Path(path).write_text("\n".join(lines), encoding="utf-8")
@@ -661,14 +703,21 @@ def main(argv=None):
     ap.add_argument("--adapter", choices=("interpreter", "analyst", "assistant"), default="assistant")
     ap.add_argument("--model", choices=("mock", "real"), default="mock")
     ap.add_argument("--runs", type=int, default=3, help="repeats of every conversation with the real model")
+    ap.add_argument("--trace", help="append every model attempt (planner, question, points, raw text, verdict) to this JSONL file")
+    ap.add_argument("--full", default="", help="comma-separated planners to word in full for this run (an experiment; the default set is chart_dialog.FULL_PLANNERS)")
+    ap.add_argument("--points", default="", help="comma-separated planners to word one point at a time for this run (an experiment)")
     ap.add_argument("--review", help="write a blind A/B sheet for the answers of this run")
     ap.add_argument("--score", help="score a filled-in blind sheet")
     args = ap.parse_args(argv)
     if args.score:
         print(json.dumps(read_review(args.score), indent=1))
         return 0
+    if args.points:
+        chart_dialog.POINTS_PLANNERS = chart_dialog.POINTS_PLANNERS | frozenset(args.points.split(","))
+    if args.full:
+        chart_dialog.FULL_PLANNERS = chart_dialog.FULL_PLANNERS | frozenset(args.full.split(","))
     sets = all_sets()
-    chosen = {k: v for k, v in sets.items() if args.set in ("both", k)}
+    chosen = {k: v for k, v in sets.items() if k == args.set or (args.set == "both" and k in ("dev", "heldout"))}
     world = World()
     print(f"model {MODEL}, prompts {PROMPT_VERSION}, temperature {TEMPERATURE}, seed {SEED}")
     if args.adapter == "analyst":
@@ -678,17 +727,36 @@ def main(argv=None):
         return 0
     analyst = analyst_world() if args.adapter == "assistant" else None
     if args.model == "real":
-        narrator = Narrator()
-        state = narrator.wait_ready(20) if hasattr(narrator, "wait_ready") else narrator.status()
+        if args.runs < 1:
+            ap.error("--runs must be positive")
+        narrator = RealNarrator()
+        state = narrator.wait_ready(20)
         if state.get("state") != "ready":
             print("pending: Ollama off (no real-model numbers without qwen2.5:1.5b-instruct running)")
-            return 0
+            return 1
+        review = []
+        if args.trace:
+            def _trace(entry, path=args.trace):
+                with open(path, "a", encoding="utf-8") as f:
+                    f.write(json.dumps({**entry, "salt": chart_dialog.SEED_SALT}, ensure_ascii=False) + "\n")
+            chart_dialog.TRACE = _trace
         for label, convs in chosen.items():
-            runs = [run(build(args.adapter, world, narrator, analyst), convs, world, MODEL).summary() for _ in range(args.runs)]
+            runs = []
+            for iteration in range(args.runs):
+                chart_dialog.SEED_SALT = iteration
+                result = run(build(args.adapter, world, narrator, analyst), convs, world, MODEL)
+                runs.append(result.summary())
+                if args.review and iteration == 0:
+                    offline = run(build(args.adapter, world, Narrator(enabled=lambda: False), analyst), convs, world, "offline")
+                    for actual, code in zip(result.scored, offline.scored):
+                        if actual.reply.shown_model and actual.reply.text != code.reply.text:
+                            review.extend((actual, code))
             print(f"\n{label}: real model, {args.runs} runs")
             for k in runs[0]:
                 vals = [r[k] for r in runs]
-                print(f"  {k:24} {vals if not isinstance(vals[0], dict) else vals[0]}")
+                print(f"  {k:24} {vals}")
+        if args.review:
+            write_review(args.review, review[:40])
         return 0
     last = None
     for kind in ("faithful", "adversary"):

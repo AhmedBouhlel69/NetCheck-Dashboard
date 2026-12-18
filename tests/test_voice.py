@@ -111,3 +111,12 @@ def test_the_voice_falls_back_to_the_plain_points_when_a_variant_would_change_a_
 def test_a_per_chart_answer_asked_twice_is_not_repeated_word_for_word():
     texts = [out["answer"] for _, out in chat(["how's my ping"] * 4)]
     assert all(a != b for a, b in zip(texts, texts[1:])), texts
+
+
+def test_an_opener_is_not_repeated_when_the_conversation_keeps_only_fingerprints():
+    from netcheck.agent import investigation_state as inv
+    first = voice.candidates("overview", "how is it", "", ["Your ping was good."])[0][0]
+    previous = inv.memory(first + " Your ping was good.")
+    assert first not in previous and voice.said(first, previous)
+    assert voice.candidates("overview", "how is it", previous, ["Your ping was good."])[0][0] != first
+    assert voice.pick(["Hello.", "Hi there."], inv.memory("Hello."), "talk", "hi") == "Hi there."

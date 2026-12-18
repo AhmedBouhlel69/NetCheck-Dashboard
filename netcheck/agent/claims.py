@@ -7,6 +7,7 @@ claim ties the parts together: this number, for this reading, in this role, at t
 """
 import re
 from dataclasses import dataclass, replace
+from collections import Counter
 
 # Roles a number or rating can have. None means the sentence did not say.
 ROLES = ("median", "peak", "current", "latest", "total", "count", "period", "limit", "verdict")
@@ -25,6 +26,8 @@ class Claim:
     rating: str | None = None      # good, fair, poor, excellent, or a verdict class (ok, mostly, bad)
     negated: bool = False
     loose: bool = False            # one of several readings a single rating or verdict was spread over
+
+    impact: str | None = None
 
     @property
     def level(self):
@@ -85,9 +88,9 @@ _ACTIVITIES = (
     ("work", r"\bwork(?:ing)? from home\b"),
 )
 _ROLES = (
-    ("peak", r"\b(?:spik(?:e|es|ed|ing)|peak(?:s|ed|ing)?|reach(?:ed|es)?|hit|hits|topped|at its worst|worst|highest|"
-             r"maximum|max|rose to|jumped to|climbed to|up to)\b"),
-    ("median", r"\b(?:typical(?:ly)?|median|usual(?:ly)?|normal(?:ly)?|average|baseline)\b"),
+    ("peak", r"\b(?:spik(?:e|es|ed|ing)|peak(?:s|ed|ing)?|reach(?:ed|es)?|hit|hits|topped|at its worst|worst|highest(?: point)?|"
+             r"high point|maximum|max|rose to|jumped to|climbed to|up to)\b"),
+    ("median", r"\b(?:typical(?:ly)?|median|usual(?:ly)?|normal(?:ly)?|general(?:ly)?|common(?:ly)?|average|baseline)\b"),
     ("current", r"\b(?:current(?:ly)?|right now|at the moment)\b"),
     ("latest", r"\b(?:latest|most recent|last test)\b"),
     ("limit", r"\b(?:at most|at least|cut-?off|range|threshold|limit)\b"),
@@ -171,6 +174,8 @@ class _Reader:
         self.last_value = None
         self.value_end = -99
         self.target = []
+        self.recent = []        # the readings the last numbers in this sentence were about
+        self.clause_start = 0
         self.hard()
 
     def hard(self):
@@ -178,11 +183,13 @@ class _Reader:
         self.flush()
         self.soft()
         self.target = []
+        self.recent = []
         self.last_value = None
 
-    def soft(self):
+    def soft(self, start=0):
         """"But", "while": a new clause. The readings the last verdict was about stay in view."""
         self.flush()
+        self.clause_start = start
         self.group = []         # readings named since the last rating or verdict
         self.role = None
         self.role_end = -99
@@ -228,7 +235,7 @@ class _Reader:
         if kind == "hard":
             self.hard()
         elif kind == "soft":
-            self.soft()
+            self.soft(m.end())
         elif kind == "time":
             when = clean(token)
             index = self.last_value
@@ -300,7 +307,7 @@ class _Reader:
         self.role = None
 
     def value(self, value, unit, pos):
-        cue = self.role if 0 <= pos - self.role_end < 14 else None
+        cue = self.role if 0 <= pos - self.role_end < 18 else None
         before = self.text[max(0, pos - 9):pos]
         if unit in ("days", "hours", "weeks"):
             # "spiked to 7 days" is not a period: a cue for a peak or a typical value in front of it wins
@@ -313,7 +320,86 @@ class _Reader:
             return Claim("uptime", "count", value, unit)
         pool = self.group + [r for r in self.target if r not in self.group]
         reading = next((r for r in reversed(pool) if unit is None or r in _FITS.get(unit, {r})), None)
+        if reading is None and unit and re.search(
+                r"\b(?:it|they|(?:the|that|this|a) (?:spike|peak))\b", self.text[self.clause_start:pos], re.I):
+            # "..., while it peaked at 182 ms" or "..., but the spike to 182 ms": the pronoun or the noun stands for
+            # the reading the last number was about
+            reading = next((r for r in reversed(self.recent) if r in _FITS.get(unit, {r})), None)
+        if reading:
+            self.recent.append(reading)
+        if reading and cue is None:
+            cue = self.reading_role.pop(reading, None)
+        elif reading:
+            self.reading_role.pop(reading, None)
         return Claim(reading, cue, value, unit)
+
+
+IMPACT = {
+    "loss": {"gaming": "lost packets make the game skip or rubber-band", "default": "lost packets make voices cut out"},
+    "jitter": {"gaming": "uneven delays make movement jumpy", "default": "uneven delays make audio choppy"},
+    "ping": {"default": "a high ping adds a delay to everything you do"},
+    "uptime": {"default": "an outage drops you completely while it lasts"},
+    "speed": {"default": "the line's speed decides the video quality you can get"},
+}
+
+
+# Effects are distinct from ratings. Only a code-backed effect licenses the same
+# outcome, subject and modality. Unknown symptoms fail closed even without numbers.
+_EFFECT = re.compile(
+    r"\b(?:freez\w*|froze\w*|stutter\w*|buffer\w*|skip\w*|rubber.?band\w*|choppy|jumpy|"
+    r"cut(?:s|ting)? out|dropouts?|disconnect\w*|interrupt\w*|disrupt\w*|laggy|sluggish|"
+    r"break\w* up|unplayable|unusable|affect\w*|impact\w*|drop\w* (?:your |a )?calls?)\b", re.I)
+
+
+def effects(text):
+    residue = (text or "").lower()
+    for reading, choices in IMPACT.items():
+        for target, phrase in choices.items():
+            for _ in range(residue.count(phrase)):
+                yield Claim(reading, "impact", impact=target)
+            residue = residue.replace(phrase, "")
+    for match in re.finditer(r"\bcan cause stutters during (gaming|video calls|streaming)\b", residue):
+        yield Claim("loss", "impact", impact="stutters during " + match[1])
+    residue = re.sub(r"\bcan cause stutters during (gaming|video calls|streaming)\b", "", residue)
+    if "each one would have interrupted you" in residue:
+        yield Claim("uptime", "impact", impact="interruption")
+        residue = residue.replace("each one would have interrupted you", "")
+    for match in _EFFECT.finditer(residue):
+        yield Claim(role="impact", impact=match[0])
+
+
+def _unmatched(have, want, wild):
+    """What is left of `want` and of `have` after pairing equal claims. With `wild`, a claim that names no reading also
+    pairs with the same claim that names one: the sentence said nothing that contradicts it."""
+    have, want = list(have), list(want)
+    for a in list(want):
+        if a in have:
+            have.remove(a)
+            want.remove(a)
+    if wild:
+        for a in list(want):
+            same = next((b for b in have if (a.reading is None or b.reading is None) and replace(a, reading=None) == replace(b, reading=None)), None)
+            if same is not None:
+                have.remove(same)
+                want.remove(a)
+    return want, have
+
+
+def covered_count(answer, required, wild=False):
+    return len(required) - len(_unmatched(read(answer), required, wild)[0])
+
+
+def coverage(answer, required, optional=(), wild=False):
+    """Check both directions, including the role, unit, time, rating and scope.
+    An optional claim may disappear, but cannot replace a required one.
+    """
+    actual = read(answer)
+    missing, extra = _unmatched(actual, required, wild)
+    if missing:
+        return "missing_claim"
+    if _unmatched(extra, optional, wild)[1]:
+        return "extra_claim"
+    return None
 
 
 def read(text):
@@ -322,7 +408,7 @@ def read(text):
     for m in _MASTER.finditer(text or ""):
         reader.feed(m, text)
     reader.flush()
-    return reader.out
+    return reader.out + list(effects(text))
 
 
 # ---------------------------------------------------------------- comparing
@@ -343,6 +429,8 @@ def hedged(text):
 def mismatch(answer, planned, planned_text=""):
     """Name the first way the answer's claims depart from the planned ones, or None when every claim matches."""
     got = read(answer)
+    if any(a.impact and a not in planned for a in got):
+        return "impact"
     values = [p for p in planned if p.value is not None]
     times = {p.time for p in planned if p.time}
     levels = {}

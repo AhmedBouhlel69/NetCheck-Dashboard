@@ -632,14 +632,15 @@ class Narrator:
             return active
 
     def _chat(self, source: str, *, model: str | None = None, system: str | None = None,
-              warmup: bool = False, schema: dict | None = None, predict: int = 80,
+              warmup: bool = False, paragraphs: bool = False, schema: dict | None = None, predict: int = 80,
               temperature: float = 0, seed: int | None = None, priority: bool = False, wait: float | None = None,
               keep_alive: str | None = None) -> str:
         if model is not None and model != MODEL:
             raise ValueError("unsupported local model")
         model = MODEL
         options = {"temperature": min(max(float(temperature), 0.0), 1.0), "num_ctx": NUM_CTX,
-                   "num_predict": 1 if warmup else min(max(predict, 1), 200), "stop": ["\n\n", "</data>", "Example answer:"]}
+                   "num_predict": 1 if warmup else min(max(predict, 1), 340),
+                   "stop": ["</data>", "Example answer:"] if paragraphs else ["\n\n", "</data>", "Example answer:"]}
         if seed is not None:
             options["seed"] = int(seed)
         # The system prompt and its examples come first and never change between turns, so Ollama can reuse what it

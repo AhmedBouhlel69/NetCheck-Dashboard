@@ -130,6 +130,9 @@ def _interpret(req: ChartRequest, narrator: Narrator, investigation=None, now: f
             return {"source": "measurements", "reason": "outside", **context}
 
         if not finding:
+            expanded = chart_chat.explain_metric(req, narrator, indexes, _slot)
+            if expanded:
+                return expanded
             assessment = uptime_chat.assess(req, indexes) or chart_assessment.assess(req, indexes)
             if assessment:
                 context["assessment"] = True
@@ -171,7 +174,7 @@ def _interpret(req: ChartRequest, narrator: Narrator, investigation=None, now: f
                   "required": ["focus"], "additionalProperties": False}
         data = {"measurements": options, "question": req.question or "What stands out?"}
         if req.question and req.previous_question:
-            data["previous_question"] = req.previous_question
+            data["investigation_state"] = {"topic": sorted(chart_dialog.topics_in(req.previous_question))}
         source = json.dumps(data, ensure_ascii=False).replace("<", " ").replace(">", " ")
         raw = narrator._chat(source, model=MODEL, system=_SYSTEM, schema=schema, predict=30, **CHAT)
         result = json.loads(raw)

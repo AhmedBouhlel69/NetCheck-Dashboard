@@ -21,7 +21,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 
-from . import claims as cl
+from . import claims as cl, investigation_state as inv
 
 IDLE_S = 1800.0
 MAX_CONVERSATIONS = 200
@@ -34,10 +34,12 @@ ID = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 class State:
     id: str
     touched: float = field(default_factory=time.monotonic)
-    turns: list = field(default_factory=list)       # {"question","sources","answer","intent"}, oldest first
+    turns: list = field(default_factory=list)       # topic tags, source indexes and phrase fingerprints
     focus: list = field(default_factory=list)       # reading indexes, most recent first
     window: str = ""                                # the time window in play, as a phrase ("yesterday"), or ""
     devices: list = field(default_factory=list)     # MAC addresses in play
+    preference: str = "balanced"
+    explained: list = field(default_factory=list)
     source: str = ""                                # "snapshot" or "history": where the last answer came from
     said: list = field(default_factory=list)        # claim signatures already stated
     clarify: dict | None = None                     # {"about": "ping", "options": [{"label","question","topic"}]}
@@ -50,7 +52,7 @@ class State:
 
 
 def signature(claim):
-    return (claim.reading, claim.role, claim.value, claim.unit, claim.time, claim.level)
+    return (claim.reading, claim.role, claim.value, claim.unit, claim.time, claim.level, claim.impact)
 
 
 _lock = threading.Lock()
@@ -94,14 +96,18 @@ def clear() -> None:
         _states.clear()
 
 
-def remember_history(state: State, question: str, answer: str, context: dict | None, source: str = "history") -> None:
+def remember_history(state: State, question: str, answer: str, context: dict | None, source: str = "history", claim_ids=()) -> None:
     """Fold a turn the Analyst answered from the history (or the glossary) into the state."""
     if state is None:
         return
     with _lock:
         state.touched = time.monotonic()
-        state.turns.append({"question": question[:240], "sources": [], "answer": answer[:600], "intent": ""})
+        state.turns.append({"question": inv.topics(question), "sources": [], "answer": inv.memory(answer), "intent": ""})
         del state.turns[:-MAX_TURNS]
+        state.preference = inv.preference(question, state.preference)
+        if context and context.get("intent") != (state.analyst_ctx or {}).get("intent"):
+            state.explained.clear()
+        state.explained = list(dict.fromkeys([*state.explained, *claim_ids]))[-16:]
         state.source = source
         state.clarify, state.clarified = None, False
         if context:
@@ -118,9 +124,11 @@ def remember(state: State, question: str, result: dict) -> None:
     sources = [int(i) for i in (result.get("sources") or [])][:3]
     with _lock:
         state.touched = time.monotonic()
-        state.turns.append({"question": question[:240], "sources": sources, "answer": answer[:600],
+        state.turns.append({"question": inv.topics(question), "sources": sources, "answer": inv.memory(answer),
                             "intent": str(result.get("intent") or "")[:20]})
         del state.turns[:-MAX_TURNS]
+        state.preference = inv.preference(question, state.preference)
+        state.explained = list(result.get("claim_ids", ()))[:16]
         if sources:
             state.focus = sources + [i for i in state.focus if i not in sources]
             del state.focus[6:]

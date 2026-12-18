@@ -615,6 +615,94 @@ calls; adversary mock: acceptance 0, validator misses 0. **Model acceptance ≥ 
 pending: Ollama off.** Gates: pytest 318 passed, 3 skipped (small hours); `analyst.eval` 136/138, 10/10, 13/13; `agent.eval`
 27/30, 14/14, 0 wrong high-confidence; `narrate_eval` safety failures 0; `fixcheck --selftest` passes.
 
+## Phase 6b: more freedom for Qwen's wording, checked claim by claim (2026-12-18)
+
+Theta's code still owns every fact: numbers, ratings, times, causes, advice and effects. Qwen only chooses the words, and an
+answer is shown as Qwen's only if reading it back with the claim reader gives exactly the planned claims. This round gave
+Qwen more room to write, repaired the checks that rejected faithful rewordings, and added tests for the wrong rewordings
+that must never get through. The work continued from an interrupted first pass (bidirectional coverage, the `compare_ping`
+planner, paragraph output and the evaluator's `--runs` and `--review`), which is described first in the numbers below.
+
+**What was built**
+
+- Hedges. A planned hedge ("could", "might", "may") now allows any of the three, and nothing else. A hedge that the plan does
+  not contain ("probably", "likely", "seems", "perhaps", "maybe") is rejected, which it was not before.
+- Claim-aware permissions. A planned median allows "usually", "typically", "generally", "normally" before its value and
+  "around" or "hovering around" that exact value; a planned peak allows "spiked", "jumped", "rose" or "climbed to", "hit",
+  "reached", "its highest point". A peak never allows "often", "occasionally", "frequently", "around" or "over", and "range" is
+  rejected. The claim reader now ties "it" and "the spike" after "while", "but" or "whereas" to the reading the previous
+  number was about, which removed the largest group of false rejections ("..., while it peaked at 182 ms").
+- Intensifiers that the plan does not contain ("very", "completely", "significantly", "slightly"...) are rejected.
+- Per-point rewording (`mode == "points"`). One call asks Qwen for one sentence per code-written point. Each sentence is
+  checked alone against that point's claims, and a sentence that fails is replaced by the code's own, so one bad sentence no
+  longer costs the whole answer. The joined answer is checked again, and it is shown as Qwen's only if at least one sentence was
+  really reworded. Where the planner gave a claim a reading the sentence does not name ("The spike to 182 ms ..."), a sentence
+  may leave the reading out but may not name a different one.
+- An answer built from a reworded pair is also checked against the previous answer, so it cannot repeat it (this showed up as
+  one repeated reply in one real run).
+- Opener repeat-avoidance works again with the privacy-preserving memory: `voice.said` compares a candidate opener's
+  fingerprint with the fingerprints the conversation keeps, so no raw text is stored.
+- Evaluator: `--runs` now gives independent samples (the seed was identical in every repeat, so three runs used to be one run
+  three times), `--trace FILE` records every model attempt (raw text and verdict), and `--points` and `--full` try planners
+  without editing the code.
+
+**Planners now on model wording, and why the others are not**
+
+| Planner | Wording | Before (frame, 3 runs) | Now (3 runs) |
+| --- | --- | --- | --- |
+| per-chart route | one sentence assessment | 39/39 | 39/39 |
+| compare_ping, diagnosis, other, problems with a ping spike | full rewording of a measured pair | 3/3, 2/3, 5/6, 16/24 | 3/3, 2/3, 5/6, 22/24 |
+| overview | point by point | 3/12 | 12/12 |
+| use (activity suitability) | point by point | 0/18 | 4/18 |
+| problems without a spike pair | point by point | included above | included above |
+| compare, more, simplify | frame only | 4/6, 2/3, 2/6 | unchanged |
+
+Numbers are turns shown as Qwen's wording over turns offered, summed over dev and held-out and three runs. The planners that
+stay on frame wording stay there for these reasons. `compare` lost acceptance in point-by-point wording (2/6 against 4/6)
+because Qwen adds "higher than the median" and similar derived comparisons, which the check rightly rejects. `more` and
+`simplify` are glossary and threshold sentences ("The good range for router ping is at most 20 ms", "Ping is how long...") that
+the claim reader cannot check; Qwen changed "good range" to "ideal range" and the definition itself. Whole-answer rewording of
+the longer plans (`--full use,overview,compare,simplify,more,problems,status,period`) was tried first and accepted none of them
+for `use`, `overview`, `compare`, `simplify` or `more` (Qwen 1.5B adds causes, "significantly" and invented differences once it
+writes three or four points in one go), so `FULL_PLANNERS` stays empty and the point-by-point mode was added instead.
+
+**Measured, real model (Ollama, qwen2.5:1.5b-instruct), dev plus held-out, 3 independent runs**
+
+| | Interrupted first pass (one seed) | Same code, independent seeds | Now |
+| --- | --- | --- | --- |
+| Accepted wordings, dev (29 offered a run) | 20, 20, 20 | 20, 18, 19 | 26, 21, 22 |
+| Accepted wordings, held-out (11 offered a run) | 7, 7, 7 | 7, 6, 6 | 9, 9, 8 |
+| Model acceptance, dev | 0.69 | 0.62 to 0.69 | 0.72 to 0.90 |
+| Model acceptance, held-out | 0.64 | 0.55 to 0.64 | 0.73 to 0.82 |
+| Wrong facts | 0 | 0 | 0 |
+| Validator misses | 0 | 0 | 0 |
+| Repeated answers | 0 | 0 | 0 |
+| Required claims covered by shown rewrites | all | all | all, in every run |
+| First words p90 | 0.54 to 0.66 s | 0.55 to 0.70 s | 0.43 to 0.80 s |
+
+The planner routes alone (everything except the per-chart route) were 19 of 75 in the baseline before the interrupted work, and
+are 56 of 81 now. The first pass ran with one seed for every repeat, so its three columns are identical; the later columns are
+independent samples. Mocked model: faithful acceptance 0.97 on dev and 1.0 on held-out; adversary: nothing shown, validator
+misses 0, wrong facts 0. Rejection reasons now seen on the real model: `points_unchanged` (Qwen copied the points back), then
+`unsupported`, `missing_claim`, `grade_word`, `cause`, and `frame_fact` for the planners that still use an opener.
+
+**Tried and dropped.** A prompt written for freer, more varied wording ("say them aloud", "join related points", "do not
+copy a point word for word") lowered acceptance (dev 0.69 to 0.76, `diagnosis` 0 of 3, `overview` 8 of 12) because the model
+then added "occasionally", "significantly higher" and "144% higher". The original prompts stay. Sampling was not retuned.
+
+**Not done.** `use` is accepted only 4 times in 18 because Qwen often returns the points unchanged; it is still better than
+frame wording (0 of 18), and a better prompt for numeric sentences is the next thing to try. Bolding the numbers in the page
+(`interpreter.js`) was skipped: the word-by-word reveal rebuilds the text and would have to be changed with it. Chat answers
+carry no section headings; a test over the offline and mocked answers, and a scan of every real shown answer, found none. The
+blind A/B review (`--review`) was not run, so "more natural" is judged only by reading the shown answers, which are mostly the
+code's sentences with synonyms ("logged", "totalling") and merged measured pairs.
+
+**Tests.** `tests/quality/test_verification.py` now covers an omitted peak, a missing or moved timestamp, a changed rating word
+(good to excellent, good to satisfactory), an unsupported impact, a dropped and an added hedge, swapped readings, swapped
+numbers, a wrong comparison direction, "median" turned into "average", frequency words on a peak, and intensifiers, and checks
+that faithful rewordings pass. `tests/quality/test_points.py` covers the point-by-point mode and `tests/quality/test_presentation.py`
+the headings. Full suite: 576 passed.
+
 ## Phase 7 (conditional): fine-tune Qwen on checked replies
 
 Runs only if Phase 6 misses its acceptance target on the held-out eval, and only after your call on the two

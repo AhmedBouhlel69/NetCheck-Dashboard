@@ -146,8 +146,9 @@ def test_qwen_wording_is_used_only_when_every_claim_is_in_the_plan():
         assert not chart_dialog.accepts(bad, points), bad
 
 
-def test_dialog_keeps_codes_sentences_and_takes_only_an_opener_from_qwen():
-    """An answer with several claims is frame-only: code writes every sentence that states a fact."""
+def test_dialog_keeps_codes_sentences_and_takes_only_an_opener_from_qwen(monkeypatch):
+    """Frame wording (the planners not worded point by point): code writes every sentence that states a fact."""
+    monkeypatch.setattr(chart_dialog, "POINTS_PLANNERS", frozenset())
     n = Narrator()
     n.status = lambda: {"enabled": True, "state": "ready"}
     calls = []

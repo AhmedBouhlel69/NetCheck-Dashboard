@@ -406,9 +406,9 @@ function finishReveal() { revealing?.(); revealing = null; }
 function reveal(p) {
   finishReveal();
   if (!p || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const words = p.textContent.split(/\s+/).filter(Boolean);
-  if (words.length < 4) return;
-  p.innerHTML = words.map(w => '<span class="ip-w">' + esc(w) + '</span>').join(" ");
+  const words = p.textContent.split(/(\s+)/).filter(Boolean);
+  if (words.length < 7) return;
+  p.innerHTML = words.map(w => w.trim() ? '<span class="ip-w">' + esc(w) + '</span>' : w).join("");
   const spans = [...p.children], step = Math.min(40, 2400 / spans.length);
   let i = 0;
   const done = () => { clearInterval(tick); spans.forEach(w => w.classList.add("on")); revealing = null; };

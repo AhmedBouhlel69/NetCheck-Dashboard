@@ -84,5 +84,12 @@ def test_fillers_and_same_grade_synonyms_are_looked_past_but_a_changed_grade_is_
     assert out["source"] == "measurements" and out["rejected"]
 
 
-def test_full_rewording_is_still_off_for_every_planner_until_the_real_model_suite_passes():
-    assert cd.FULL_REWORDING == frozenset()
+def test_only_eligible_measurement_pairs_can_be_freely_reworded():
+    points = ["Your median internet ping was 24 ms.", "Your internet ping peaked at 148 ms."]
+    # Planners worded point by point are on the measured list; the rest (glossary, thresholds, derived comparisons) stay frame-only.
+    for intent in ("more", "simplify", "compare", "advice"):
+        assert cd.mode_for(cd.Plan(intent, points, [], claims=cd.gather(points))) == "frame"
+    for intent in ("overview", "use", "problems"):
+        assert cd.mode_for(cd.Plan(intent, points, [], claims=cd.gather(points))) == "points"
+    assert cd.mode_for(cd.Plan("overview", points[:1], [], claims=cd.gather(points[:1]))) == "full"
+    assert cd.mode_for(cd.Plan("diagnosis", points, [], claims=cd.gather(points))) == "full"

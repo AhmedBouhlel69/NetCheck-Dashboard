@@ -13,8 +13,7 @@ topic model makes of it, which times and devices it names), then ONE source answ
     8  both could answer                                                                 -> the snapshot, with a "From your history" button
 
 Small talk, off-topic questions, fix checks and the glossary are decided before the table. A window, device or topic named in
-this turn always replaces the one carried from earlier turns (the Analyst's own follow-up reading does that). Qwen only
-words what the snapshot route found, as before; history answers are shown as the Analyst writes them. Nothing from the
+this turn always replaces the one carried from earlier turns (the Analyst's own follow-up reading does that). Qwen words verified findings from selected charts and history. Nothing from the
 network reaches Qwen unmasked: device names and the like become "Device A" first (`masking.py`), whatever the page sent.
 """
 from __future__ import annotations
@@ -26,8 +25,9 @@ from datetime import datetime
 from types import SimpleNamespace
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import chart_chat, chart_dialog as cd, chat_state, masking, voice
-from .interpreter import ChartRequest, ReadingList, interpret
+from . import chart_chat, chart_dialog as cd, chat_state, masking, voice, evidence_planner, analyzers
+from .contracts import Preference
+from .interpreter import ChartRequest, ReadingList, interpret, _slot
 
 RULES = {1: "answers the question just asked", 2: "a device is named", 3: "the picked charts cover that time",
          4: "that time is not in the picked charts", 5: "a picked reading is named or pointed at", 6: "a follow-up",
@@ -58,6 +58,7 @@ class AssistantRequest(BaseModel):
     """One question to the Assistant: the snapshot (if charts are picked), the conversation id, and nothing else."""
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     question: str = Field(default="", max_length=240)
+    preference: Preference | None = None
     conversation: str | None = Field(default=None, pattern=chat_state.ID.pattern)
     facts: ReadingList | None = None
     notes: list[chart_chat.Note] | None = Field(default=None, max_length=chart_chat.MAX_NOTES)
@@ -140,6 +141,8 @@ def decide(req, snap, state, analyst, now, r=None, history=None):
     # ---- before the table: small talk, off-topic, fix checks
     if ask.intent in ("smalltalk", "help") or (intent in ("greeting", "capabilities") and not topics and prob >= .5 and ask.intent == "unknown"):
         return Route("talk", 0)
+    if state.source == "history" and ask.intent == "more" and state.turns and not _WHO.search(q) and not topics:
+        return Route("history", 6, "more")
     if ask.intent == "fixcheck" or (intent == "fixcheck" and prob >= .5):
         return Route("fixcheck", 0, "fixcheck")
     only_play = ask.intent == "use" and ask.use == "gaming" and bool(_PLAY.search(q)) and not re.search(
@@ -247,12 +250,68 @@ def _none(q, history):
             "suggest": [{"label": a, "question": b} for a, b in voice.OFF_TOPIC_BUTTONS]}
 
 
-def _more_history(state):
-    last = state.turns[-1]["answer"] if state.turns else ""
-    return {"title": "That's what I have on it", "level": "", "lines": ["I don't have more to add to that answer. Here's what I can look at next."],
-            "facts": [], "chart": None, "links": [], "sections": [], "basis": "", "kind": "answer",
-            "followups": ["Why is it slow?", "How much data did we use today?", "Is my connection ok?"], "context": state.analyst_ctx,
-            "understood": {"intent": "more", "topic": "More", "prob": 1.0, "rule": "follow-up", "window": None, "devices": [], "term": None}}
+def _history_card(out, reply):
+    first, _, rest = reply["answer"].partition("\n\n")
+    out.update(reply, title=first, lines=[rest] if rest else [], sections=[])
+    return out
+
+
+def _history_answer(analyst, narrator, route, state, r, q, masked_q):
+    from ..analyst.answers import Ctx
+    ctx = state.analyst_ctx or {}
+    more = route.intent == "more" and bool(state.turns)
+    if more:
+        topic = ctx.get("intent")
+        # Resolve device and time references using the Analyst's normal follow-up path.
+        r = dict(r)
+        if ctx.get("window"):
+            from ..analyst.nlu import Window
+            r["times"] = [Window.from_dict(ctx["window"])]
+        if ctx.get("devices"):
+            r["devices"] = [d for d in analyst.data.devices() if d.get("mac") in ctx["devices"]]
+        out = analyst.ask(q, ctx, topic, r=r)
+    else:
+        out = analyst.ask(q, route.context if route.context is not None else ctx, route.intent, r=r)
+    intent = (out.get("understood") or {}).get("intent")
+    details = r.get("details") or {}
+    scope, period = None, "now"
+    if more and intent in ("why_slow", "activity", "latency", "loss_jitter", "status", "wifi_or_internet"):
+        scope = "followup"
+        period = {"why_slow": "half", "activity": "day24"}.get(intent, "now")
+    elif more:
+        # Expand an existing card with its provenance or a related calculation.
+        if intent in ("top_devices", "data_used", "device"):
+            other = analyst.ask(q, ctx, "data_used" if intent == "device" else "top_devices", r=dict(r))
+            out["lines"] += [other["title"], *other["lines"][:2]]
+        elif out.get("facts"):
+            out["lines"] += [fact["how"] for fact in out["facts"][:2] if fact.get("how")]
+        elif out.get("basis"):
+            out["lines"].append(out["basis"])
+        out["followups"] = out.get("followups") or ["Anything unusual today?", "How is my connection?"]
+    elif intent == "status" and out.get("facts") and not (analyst.data.src.reliability() or {}).get("current"):
+        scope = "status"
+    elif intent == "why_slow":
+        scope, period = "diagnosis", "half"
+    elif intent == "activity" and re.search(r"\b(gam\w*|play\w*|fps)\b", q, re.I):
+        scope, period = "gaming", "day24"
+    elif intent == "latency" and not (details.get("threshold") or details.get("agg") in ("min", "max")):
+        if details.get("vs_usual") and len(r["times"]) <= 1:
+            scope = "comparison"
+        elif all(t.key == "now" for t in r["times"]) and re.search(r"\b(now|current\w*|latest)\b", q, re.I):
+            scope = "simple_measurement"
+    if intent == "define" and re.fullmatch(r"what is jitter[? ]*", q, re.I):
+        return _history_card(out, analyzers.respond(evidence_planner.collect("definition", {}, "guide"),
+                                                       _shim(masked_q, []), narrator, _slot, state.preference))
+    if scope:
+        window = Ctx(q, r, analyst.data, []).window(period)
+        bundle = evidence_planner.history(scope, analyst.data, window)
+        if more or bundle.items or not out.get("facts") or scope == "simple_measurement":
+            reply = analyzers.respond(bundle, _shim(masked_q, []), narrator, _slot, state.preference)
+            if more or not reply["missing"] or not out.get("facts") or scope == "simple_measurement":
+                _history_card(out, reply)
+                if out.get("context") is not None:
+                    out["context"]["window"] = window.to_dict()
+    return out
 
 
 def _finish(result, route, masker, now, analyst_out=None):
@@ -262,7 +321,7 @@ def _finish(result, route, masker, now, analyst_out=None):
         intent = (analyst_out.get("understood") or {}).get("intent")
         origin = {"define": "glossary", "fixcheck": "fixcheck", "greeting": "talk", "capabilities": "talk",
                   "out_of_scope": "none", None: "clarify"}.get(intent, "history")
-        result["answer"] = _text(analyst_out)
+        result["answer"] = analyst_out.get("answer") or _text(analyst_out)
         result["sources"] = []
         result["suggest"] = _buttons(analyst_out.get("followups") or [])
     else:
@@ -305,7 +364,7 @@ def interpret_masked(req: ChartRequest, narrator, analyst, investigation=None, n
 
 
 def ask(req: AssistantRequest, narrator, analyst, investigation=None, now: float | None = None) -> dict:
-    """Answer one question. `analyst` is the Analyst (history, devices, glossary); `narrator` words snapshot answers."""
+    """Answer one question. `analyst` is the Analyst (history, devices, glossary); `narrator` words verified findings."""
     now = now if now is not None else time.time()
     devices = analyst.data.devices()
     masker = masking.Masker(devices)
@@ -314,12 +373,15 @@ def ask(req: AssistantRequest, narrator, analyst, investigation=None, now: float
         out = _turn(req, narrator, analyst, investigation, now, masker)
     finally:
         masking.GUARD.reset(token)
-    return out
+    # Names are masked for Qwen only. The person sees them, except a name that reads like a sentence, which stays a label.
+    return masker.unmask_all(masker.mask_all(out))
 
 
 def _turn(req, narrator, analyst, investigation, now, masker):
     q = (req.question or "").strip()
     state = chat_state.get(req.conversation) or chat_state.State("")
+    if req.preference:
+        state.preference = req.preference
     if not state.analyst_ctx and req.context:
         state.analyst_ctx = req.context
     parts = None if req.intent or req.use else split_parts(q)
@@ -335,7 +397,7 @@ def _turn(req, narrator, analyst, investigation, now, masker):
         if done:
             merged = {"origin": "parts", "parts": done, "answer": "\n\n".join(p.get("answer") or p.get("excerpt") or "" for p in done),
                       "source_line": "", "sources": [], "source": "measurements", "rule": 0, "rule_why": "two questions in one"}
-            return masker.unmask_all(merged)
+            return merged
     return _one(req, narrator, analyst, investigation, now, masker, state)
 
 
@@ -352,8 +414,16 @@ def _one(req, narrator, analyst, investigation, now, masker, state, together=Fal
     if snap is not None:   # whatever the page sent, no name reaches the planner or the model
         snap = snap.model_copy(update={"facts": masker.mask_all(list(snap.facts)),
                                        "notes": [chart_chat.Note(**masker.mask_all(n.model_dump())) for n in snap.notes]})
-    r = analyst.read(q, state.analyst_ctx or req.context)
+    current_ping = re.search(r"\b(?:current|now|latest)\b", q, re.I) and re.search(r"\b(?:ping|latency)\b", q, re.I)
+    # Device labels in a suggestion resolve locally. Only the masked question enters a prompt.
+    lookup = masker.unmask(q)
+    r = analyst.read(lookup, None if current_ping else state.analyst_ctx or req.context)
     route = decide(req.model_copy(update={"question": masked_q}), snap, state, analyst, now, r, turns)
+    if current_ping and snap and route.source == "snapshot" and not req.use and not re.search(
+            r"\b(router|gateway|peak|median|worst|best)\b", q, re.I) and not any(
+            note.metric and note.metric.id == "hmHero" and note.metric.name.lower() in ("ping", "internet ping")
+            for note in snap.notes):
+        route = Route("history", 7, "latency", note="the selected chart has no current ping")
     if route.source == "snapshot" and snap is None:   # no charts picked: the history answers
         route = Route("history", 7, context=state.analyst_ctx)
     if route.source == "snapshot":
@@ -363,15 +433,15 @@ def _one(req, narrator, analyst, investigation, now, masker, state, together=Fal
         ctx = _ctx_from(state, shown, "ping" if result.get("clarify") else "")
         if ctx:
             state.analyst_ctx = ctx
-        return masker.unmask_all(_finish(result, route, masker, now))
+        return _finish(result, route, masker, now)
     if route.source in ("history", "glossary", "fixcheck"):
-        if route.intent == "more" and state.turns:
-            out = _more_history(state)
-        else:
-            out = analyst.ask(q, route.context if route.context is not None else (state.analyst_ctx or req.context), route.intent, r=r)
-        out = masker.tidy_all(out)   # names shown as the Analyst writes them, except the ones that read like sentences
-        chat_state.remember_history(state, masked_q, masker.mask(_text(out)), out.get("context") or state.analyst_ctx, "history")
+        out = _history_answer(analyst, narrator, route, state, r, q, masked_q)
+        # Names come back at the boundary in `ask`; the conversation's memory keeps only masked text.
+        chat_state.remember_history(state, masked_q, masker.mask(_text(out)), out.get("context") or state.analyst_ctx, "history", out.get("claim_ids", ()))
         return _finish({"source": "measurements", **out}, route, masker, now, analyst_out=out)
     result = _talk(masked_q, turns, snap) if route.source == "talk" else _none(masked_q, turns)
+    if route.source == "talk" and not turns and re.fullmatch(r"(hello|hi|hey)[!. ]*", q, re.I):
+        result.update(analyzers.respond(evidence_planner.collect("greeting", {}, "guide"),
+                                      _shim(masked_q, []), narrator, _slot))
     chat_state.remember_history(state, masked_q, result["answer"], state.analyst_ctx, state.source or "snapshot")
     return _finish(result, route, masker, now)

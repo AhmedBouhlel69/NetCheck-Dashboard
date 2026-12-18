@@ -25,7 +25,7 @@ def test_minimal_snapshot_request_and_followup():
     def answer(source, **kwargs):
         assert kwargs["model"] == MODEL
         assert json.loads(source) == {"measurements": {"1": facts[0], "2": facts[1], "0": "There is no information about this in the selected charts."}, "question": "What was it?",
-                                     "previous_question": "Was ping measured?"}
+                                     "investigation_state": {"topic": ["ping"]}}
         assert kwargs["schema"]["properties"]["focus"]["enum"] == ["1", "2", "0"]
         return '{"focus":"1"}'
 

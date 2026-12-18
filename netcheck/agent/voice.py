@@ -14,6 +14,8 @@ from __future__ import annotations
 import re
 import zlib
 
+from .investigation_state import fingerprint
+
 # One list of openers per answer shape. {act} is the activity the question named, when it named one.
 OPENERS = {
     "overview": ["Here's the big picture.", "Looking across everything you picked.", "Here's what the charts say overall.",
@@ -100,11 +102,17 @@ def rotation(options, *key):
     return options[start:] + options[:start]
 
 
+def said(text, previous):
+    """Whether the previous answer said this sentence. The conversation keeps only fingerprints of what it said (never the
+    text), so a sentence counts as said when its own fingerprint is among them; plain text is compared too."""
+    previous = previous or ""
+    return bool(_norm(text)) and (_norm(text) in _norm(previous) or fingerprint(text) in previous.split())
+
+
 def pick(options, previous, *key):
     """One option for this turn: the hash's choice, or the next one when it was what the previous answer said."""
     ring = rotation(options, *key)
-    seen = _norm(previous)
-    return next((o for o in ring if _norm(o) not in seen), ring[0])
+    return next((o for o in ring if not said(o, previous)), ring[0])
 
 
 def shape(intent, act=""):
@@ -119,8 +127,7 @@ def candidates(intent, question, previous, points, act=""):
     if not name or not points:
         return []
     openers = [o.format(act=act) for o in rotation(OPENERS[name], intent, question, previous)]
-    seen = _norm(previous)
-    openers.sort(key=lambda o: _norm(o) in seen)    # a different opener from the last answer's, when there is one
+    openers.sort(key=lambda o: said(o, previous))    # a different opener from the last answer's, when there is one
     out = []
     for n, opener in enumerate(openers):
         links = rotation(LINKS, "links", intent, question, previous, n)

@@ -405,6 +405,8 @@ def compose_why(req, narrator, indexes, finding, assessment=None):
         # A second sentence often introduces a new claim with this small model.
         answer = re.split(r"(?<=[.!?])\s+", answer, maxsplit=1)[0]
     evidence = " ".join(passages)
+    if any(effect not in list(cl.effects(evidence)) for effect in cl.effects(answer)):
+        return None, "impact"
     rating = re.search(r"rates the median internet ping as (good|fair|poor)", evidence, re.I)
     stated = set(re.findall(r"\b(?:good|fair|poor|bad|terrible|unacceptable|severe|excellent)\b", answer.lower()))
     if finding and "No incident was logged" in finding.statement:
@@ -439,3 +441,27 @@ def compose_why(req, narrator, indexes, finding, assessment=None):
     if why:
         return None, why
     return answer, None
+
+
+def explain_metric(req, narrator, indexes, slot):
+    """Use typed readings only. A peak cannot stand in for a current measurement."""
+    from . import analyzers, evidence_planner
+    if not indexes or not req.question or len(indexes) != 1:
+        return None
+    metric = req.notes[indexes[0]].metric
+    if not metric or metric.paired or metric.value is None or metric.name.lower() not in ("internet", "ping", "internet ping"):
+        return None
+    if metric.id == "hmHero" and re.search(r"\b(current|now|latest)\b", req.question, re.I):
+        intent, metrics = "simple_measurement", {"ping": metric.value}
+    elif (metric.id in chart_assessment._LATENCY and metric.median is not None
+          and metric.count != 1 and metric.value >= metric.median
+          and re.search(r"\b(explain|detail\w*|what does .*mean|why .*spike)\b", req.question, re.I)
+          and not re.search(r"\b(when|time|compare|router|upload|download|loss|rating|rated|grade)\b", req.question, re.I)):
+        intent, metrics = "chart_explain", {"median": metric.median, "peak": metric.value}
+    else:
+        return None
+    bundle = evidence_planner.collect(intent, metrics, "snapshot")
+    peak_time = next((c.time for c in cl.read(req.facts[indexes[0]]) if c.role == "peak"
+                      and c.value == metrics.get("peak") and c.reading == "ping"), None)
+    result = analyzers.respond(bundle, req, narrator, slot, peak_time=peak_time)
+    return dict(result, sources=indexes, assessment=True, intent="status", dialog=True)

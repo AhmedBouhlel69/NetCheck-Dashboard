@@ -44,7 +44,8 @@ def test_the_server_remembers_the_turns_so_the_page_need_not_resend_them():
     cid = "conv-follow-up-1"
     first = ask(cid, "how's my internet ping")
     state = chat_state.get(cid)
-    assert state.focus[:1] == first["sources"] and state.turns[-1]["question"] == "how's my internet ping"
+    assert state.focus[:1] == first["sources"] and state.turns[-1]["question"] == "ping"
+    assert first["answer"] not in str(state.turns)
     second = ask(cid, "tell me more")        # no history sent: "more" knows what the last answer was about
     assert second["intent"] == "more" and second["sources"] == first["sources"]
     assert second["answer"] != first["answer"]
